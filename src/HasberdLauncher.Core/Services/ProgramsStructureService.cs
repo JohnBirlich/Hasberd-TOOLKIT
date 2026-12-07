@@ -122,7 +122,7 @@ public sealed class ProgramsStructureService : IProgramsStructureService
         // (supports both root G:\PortableLauncher and nested dev folders like D:\VentoyTest\PortableLauncher).
         string launcherContainer = NormalizeRoot(_paths.UsbContainerDirectory);
         DetectedDriveInfo? launcherDriveMeta = detected.FirstOrDefault(d =>
-            string.Equals(NormalizeRoot(d.RootPath), launcherContainer, cmp))
+            cmp.Equals(NormalizeRoot(d.RootPath), launcherContainer))
             ?? detected.FirstOrDefault(d => d.IsLauncherDrive);
 
         seenRoots.Add(launcherContainer);

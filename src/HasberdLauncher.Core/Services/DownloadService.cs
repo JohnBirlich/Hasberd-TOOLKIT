@@ -168,12 +168,6 @@ public sealed class DownloadService : IDownloadService, IDisposable
                 }
             }
 
-            string? destDir = Path.GetDirectoryName(destinationFilePath);
-            if (!string.IsNullOrWhiteSpace(destDir))
-            {
-                Directory.CreateDirectory(destDir);
-            }
-
             try
             {
                 File.Move(tempFile, destinationFilePath, overwrite: true);
