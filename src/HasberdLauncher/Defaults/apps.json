@@ -1,0 +1,100 @@
+{
+  "applications": [
+    {
+      "name": "7-Zip",
+      "description": "Архиватор с поддержкой 7z, ZIP, RAR, TAR и ISO",
+      "category": "Archives",
+      "path": "../Programs/Archives/7-Zip/7zFM.exe",
+      "arguments": "",
+      "runAsAdmin": false
+    },
+    {
+      "name": "CPU-Z",
+      "description": "Диагностика процессора, материнской платы и памяти",
+      "category": "Diagnostics",
+      "path": "../Programs/Diagnostics/CPU-Z/cpuz_x64.exe",
+      "arguments": "",
+      "runAsAdmin": false
+    },
+    {
+      "name": "HWiNFO64",
+      "description": "Подробный мониторинг датчиков и оборудования ПК",
+      "category": "Diagnostics",
+      "path": "../Programs/Diagnostics/HWiNFO64/HWiNFO64.exe",
+      "arguments": "",
+      "runAsAdmin": false
+    },
+    {
+      "name": "CrystalDiskInfo",
+      "description": "Проверка состояния S.M.A.R.T. и температуры дисков SSD/HDD",
+      "category": "Diagnostics",
+      "path": "../Programs/Diagnostics/CrystalDiskInfo/DiskInfo64.exe",
+      "arguments": "",
+      "runAsAdmin": false
+    },
+    {
+      "name": "Firefox Portable",
+      "description": "Портативный веб-браузер без установки в систему",
+      "category": "Browsers",
+      "path": "../Programs/Browsers/FirefoxPortable/FirefoxPortable.exe",
+      "arguments": "",
+      "runAsAdmin": false
+    },
+    {
+      "name": "Everything",
+      "description": "Мгновенный поиск файлов и папок на дисках Windows",
+      "category": "Utilities",
+      "path": "../Programs/Utilities/Everything/Everything.exe",
+      "arguments": "",
+      "runAsAdmin": false
+    },
+    {
+      "name": "Process Explorer",
+      "description": "Расширенный диспетчер процессов и системных дескрипторов",
+      "category": "Utilities",
+      "path": "../Programs/Utilities/ProcessExplorer/procexp64.exe",
+      "arguments": "",
+      "runAsAdmin": false
+    },
+    {
+      "name": "VLC Media Player",
+      "description": "Универсальный портативный видео- и аудиоплеер",
+      "category": "Multimedia",
+      "path": "../Programs/Multimedia/VLC/vlc.exe",
+      "arguments": "",
+      "runAsAdmin": false
+    },
+    {
+      "name": "Notepad++",
+      "description": "Быстрый текстовый редактор и редактор кода",
+      "category": "Development",
+      "path": "../Programs/Development/Notepad++/notepad++.exe",
+      "arguments": "",
+      "runAsAdmin": false
+    },
+    {
+      "name": "PuTTY",
+      "description": "Лёгкий SSH- и Telnet-клиент для администрирования",
+      "category": "Network",
+      "path": "../Programs/Network/PuTTY/putty.exe",
+      "arguments": "",
+      "runAsAdmin": false
+    },
+    {
+      "name": "WinSCP",
+      "description": "Графический SFTP / FTP / SCP файловый клиент",
+      "category": "Network",
+      "path": "../Programs/Network/WinSCP/WinSCP.exe",
+      "arguments": "",
+      "runAsAdmin": false
+    },
+    {
+      "name": "Rufus",
+      "description": "Утилита для проверки и записи загрузочных образов",
+      "category": "Other",
+      "path": "../Programs/Other/Rufus/rufus.exe",
+      "arguments": "",
+      "runAsAdmin": false
+    }
+  ]
+}
