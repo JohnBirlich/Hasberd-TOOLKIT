@@ -1,0 +1,134 @@
+<UserControl x:Class="HasberdLauncher.Views.Pages.InstallCenterPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Selection Toolbar -->
+        <Border Padding="24,14" Background="#0F131D" BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="0,0,0,1">
+            <StackPanel>
+                <Grid Margin="0,0,0,10">
+                    <WrapPanel VerticalAlignment="Center">
+                        <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,0"
+                                Command="{Binding SelectRecommendedForInstallCommand}" Content="Рекомендуемые профиля" />
+                        <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,0"
+                                Command="{Binding SelectAvailableForInstallCommand}" Content="Только с файлами" />
+                        <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,0"
+                                Command="{Binding SelectAllForInstallCommand}" Content="Выбрать все" />
+                        <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5"
+                                Command="{Binding ClearInstallSelectionCommand}" Content="Снять выбор" />
+                    </WrapPanel>
+                    <Border HorizontalAlignment="Right" CornerRadius="6" Padding="9,4" Background="#247C3AED" BorderBrush="#44A78BFA" BorderThickness="1">
+                        <TextBlock Text="{Binding ActiveProfileDisplayName, StringFormat='Профиль: {0}'}" Foreground="#DDD6FE" FontSize="11" FontWeight="SemiBold" />
+                    </Border>
+                </Grid>
+
+                <WrapPanel VerticalAlignment="Center">
+                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}" Margin="0,0,18,0"
+                              IsChecked="{Binding IncludeSelectedBrowsersInInstall, Mode=TwoWay}"
+                              Content="{Binding SelectedBrowsersCount, StringFormat='Добавить выбранные браузеры ({0})'}" />
+                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}" Margin="0,0,18,0"
+                              IsChecked="{Binding IncludeVcRuntimesInInstall, Mode=TwoWay}"
+                              Content="Включить Visual C++ Runtimes (install_all.bat)" />
+                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}"
+                              IsChecked="{Binding PreferSilentInstall, Mode=TwoWay}"
+                              ToolTip="Используются только задокументированные официальные ключи (Firefox /S, VS Code /VERYSILENT, WinRAR /S, qBittorrent /S). Остальные установщики запускаются интерактивно."
+                              Content="Тихая установка (только с проверенными ключами)" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Checklist -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,14,24,18">
+            <ItemsControl ItemsSource="{Binding InstallableApps}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Margin="0,0,0,8" Padding="14,10" CornerRadius="10"
+                                Background="{StaticResource BrushCardBackground}"
+                                BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="1.25*" />
+                                    <ColumnDefinition Width="125" />
+                                    <ColumnDefinition Width="85" />
+                                    <ColumnDefinition Width="135" />
+                                    <ColumnDefinition Width="155" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <CheckBox Style="{StaticResource ModernCheckBoxStyle}"
+                                          IsChecked="{Binding IsInstallSelected, Mode=TwoWay}"
+                                          VerticalAlignment="Center" Margin="0,0,12,0" />
+
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource BrushTextPrimary}" />
+                                        <Border CornerRadius="4" Padding="5,1" Margin="6,0,0,0" Background="#2410B981"
+                                                Visibility="{Binding IsRecommended, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <TextBlock Text="Реком." FontSize="9" Foreground="#34D399" FontWeight="Bold" />
+                                        </Border>
+                                        <Path Data="{StaticResource IconShieldFilled}" Fill="#FBBF24" Width="10" Height="10" Stretch="Uniform" Margin="5,0,0,0"
+                                              ToolTip="Требует прав администратора"
+                                              Visibility="{Binding RunAsAdmin, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding DisplayDescription}" FontSize="11" Foreground="{StaticResource BrushTextMuted}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+
+                                <TextBlock Grid.Column="2" Text="{Binding CategoryDisplayName}" FontSize="11"
+                                           Foreground="{Binding CategoryAccentHex, Converter={StaticResource HexToBrushConverter}}" VerticalAlignment="Center" />
+
+                                <Border Grid.Column="3" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="5" Padding="6,2"
+                                        Background="{Binding ProgramTypeBgHex, Converter={StaticResource HexToBrushConverter}}">
+                                    <TextBlock Text="{Binding ProgramTypeLabel}" FontSize="10" FontWeight="SemiBold"
+                                               Foreground="{Binding ProgramTypeAccentHex, Converter={StaticResource HexToBrushConverter}}" />
+                                </Border>
+
+                                <Border Grid.Column="4" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="5" Padding="6,2"
+                                        Background="{Binding StateBgHex, Converter={StaticResource HexToBrushConverter}}">
+                                    <TextBlock Text="{Binding StateDisplayName}" FontSize="10" FontWeight="SemiBold"
+                                               Foreground="{Binding StateAccentHex, Converter={StaticResource HexToBrushConverter}}" />
+                                </Border>
+
+                                <TextBlock Grid.Column="5" Text="{Binding SilentModeLabel}" FontSize="10.5"
+                                           Foreground="{StaticResource BrushTextSubtle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+
+                                <Button Grid.Column="6" Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="10.5"
+                                        ToolTip="Открыть папку программы"
+                                        Command="{Binding DataContext.OpenAppFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}" Content="Папка" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- Bottom Action Bar -->
+        <Border Grid.Row="2" Padding="24,13" Background="#111520" BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="0,1,0,0">
+            <Grid>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding InstallPreviewSummary}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource BrushTextPrimary}" />
+                    <TextBlock Text="Нажатие создаст очередь без немедленного запуска. Перед установкой потребуется отдельное подтверждение."
+                               FontSize="11" Foreground="{StaticResource BrushTextMuted}" />
+                </StackPanel>
+                <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource SecondaryButtonStyle}" Padding="12,8" Margin="0,0,8,0"
+                            Command="{Binding NavigateCommand}" CommandParameter="InstallQueue"
+                            Content="{Binding QueueCount, StringFormat='Перейти к очереди ({0})'}" />
+                    <Button Style="{StaticResource PrimaryButtonStyle}" Padding="16,8"
+                            Command="{Binding BuildQueueFromSelectionCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconQueue}" Fill="White" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" />
+                            <TextBlock Text="Сформировать очередь" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

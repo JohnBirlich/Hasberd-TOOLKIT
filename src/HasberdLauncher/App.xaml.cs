@@ -1,0 +1,170 @@
+using System.Windows;
+using System.Windows.Threading;
+using HasberdLauncher.Core.Models;
+using HasberdLauncher.Core.Services;
+using HasberdLauncher.Native;
+using HasberdLauncher.Services;
+using HasberdLauncher.ViewModels;
+using HasberdLauncher.Views;
+
+namespace HasberdLauncher;
+
+public partial class App : Application
+{
+    private SingleInstanceGuard? _instanceGuard;
+    private ILoggerService? _logger;
+    private DownloadService? _downloadService;
+    private OnlineAppSearchService? _onlineSearchService;
+    private MainViewModel? _mainViewModel;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        var pathService = new PortablePathService();
+
+        // Enforce single instance per USB folder path; re-clicking HASBERD.exe restores tray window.
+        _instanceGuard = new SingleInstanceGuard(pathService.BaseDirectory);
+        if (!_instanceGuard.IsPrimaryInstance)
+        {
+            _instanceGuard.SignalExistingInstanceToRestore();
+            Shutdown(0);
+            return;
+        }
+
+        // Safely ensure portable Data/{Logs,Backups,Cache} directories next to HASBERD.exe.
+        try
+        {
+            pathService.EnsureLauncherDataDirectories();
+        }
+        catch
+        {
+            // Continue in read-only safe mode if the USB stick is write-protected.
+        }
+
+        _logger = new FileLoggerService(pathService);
+        RegisterGlobalExceptionHandlers();
+
+        _logger.Info("App", $"Запуск HASBERD TOOLKIT v2.1.0 из каталога: {pathService.BaseDirectory}");
+
+        var settingsService = new SettingsService(pathService, _logger);
+        LauncherSettings settings = settingsService.Load();
+        pathService.ApplyFolderOverrides(settings.FolderPaths);
+
+        var configService = new AppsConfigService(pathService, _logger);
+        var profilesService = new ProfilesService(pathService, _logger);
+        var sourcesService = new SourcesService(pathService, _logger);
+        var availabilityService = new AppAvailabilityService(pathService);
+        var verificationService = new FileVerificationService();
+        _downloadService = new DownloadService(pathService, _logger);
+        _onlineSearchService = new OnlineAppSearchService(_logger);
+        var driveMonitor = new DriveMonitorService(pathService, _logger);
+        var programsStructure = new ProgramsStructureService(pathService, _logger);
+        var launcherService = new ProgramLauncherService(pathService, _logger, availabilityService);
+        var scannerService = new ProgramScannerService(pathService);
+        var processRunner = new SystemProcessRunner();
+        var installQueueService = new InstallationQueueService(pathService, availabilityService, processRunner, _logger);
+        var vcRuntimesService = new VcRuntimesService(pathService, processRunner, installQueueService, _logger);
+        var driverCatalogService = new DriverCatalogService(pathService);
+        var iconExtractor = new IconExtractorService();
+
+        var dialogService = new DialogService(
+            pathService,
+            _logger,
+            driveMonitor,
+            launcherService,
+            scannerService,
+            iconExtractor,
+            programsStructure,
+            () => _mainViewModel?.CurrentSettings.LogRetentionDays ?? settings.LogRetentionDays);
+
+        _mainViewModel = new MainViewModel(
+            pathService,
+            _logger,
+            configService,
+            profilesService,
+            sourcesService,
+            availabilityService,
+            verificationService,
+            _downloadService,
+            settingsService,
+            driveMonitor,
+            programsStructure,
+            _onlineSearchService,
+            launcherService,
+            installQueueService,
+            vcRuntimesService,
+            driverCatalogService,
+            iconExtractor,
+            dialogService,
+            settings);
+
+        var mainWindow = new MainWindow(_mainViewModel, _instanceGuard.RestoreMessageId);
+        MainWindow = mainWindow;
+        mainWindow.Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _logger?.Info("App", "Завершение работы HASBERD TOOLKIT v2.1.0.");
+        _onlineSearchService?.Dispose();
+        _downloadService?.Dispose();
+        _instanceGuard?.Dispose();
+        base.OnExit(e);
+    }
+
+    private void RegisterGlobalExceptionHandlers()
+    {
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+    }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        _logger?.Error("UI", "Необработанное исключение интерфейса.", e.Exception);
+        e.Handled = true;
+
+        try
+        {
+            var dialog = new Views.Dialogs.MessageDialog(
+                "Непредвиденная ошибка",
+                "Произошла ошибка интерфейса, но приложение продолжает работу. Подробности сохранены в Data/Logs.",
+                $"{e.Exception.GetType().Name}: {e.Exception.Message}",
+                DialogTone.Error);
+
+            if (MainWindow is { IsVisible: true })
+            {
+                dialog.Owner = MainWindow;
+            }
+            else
+            {
+                dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            }
+
+            dialog.ShowDialog();
+        }
+        catch
+        {
+            MessageBox.Show(
+                $"Произошла ошибка: {e.Exception.Message}\nПодробности записаны в Data/Logs.",
+                "HASBERD TOOLKIT",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+    }
+
+    private void OnDomainUnhandledException(object sender, UnhandledExceptionEventArgs e)
+    {
+        if (e.ExceptionObject is Exception ex)
+        {
+            _logger?.Error("Runtime", "Критическая ошибка домена приложения.", ex);
+        }
+    }
+
+    private void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        _logger?.Error("Task", "Неотслеженная ошибка фоновой задачи.", e.Exception);
+        e.SetObserved();
+    }
+}

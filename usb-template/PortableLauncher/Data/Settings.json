@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 2,
+  "activeProfile": "Basic",
+  "selectedCategory": "All",
+  "sortAscending": true,
+  "viewMode": "Cards",
+  "showMissingApplications": true,
+  "preferSilentInstall": false,
+  "allowAlternativeSources": false,
+  "minimizeToTrayOnMinimize": false,
+  "minimizeToTrayOnClose": false,
+  "minimizeToTrayOnLaunch": false,
+  "showTrayNotifications": true,
+  "confirmBeforeDelete": true,
+  "usbRefreshIntervalSeconds": 10,
+  "logRetentionDays": 14,
+  "windowWidth": 1320,
+  "windowHeight": 820,
+  "windowLeft": null,
+  "windowTop": null,
+  "windowMaximized": false,
+  "folderPaths": {
+    "programs": "Programs",
+    "runtimes": "Runtimes",
+    "vcRuntimesSubfolder": "Visual-C-Runtimes-All-in-One-Jul-2025",
+    "drivers": "Drivers",
+    "scripts": "Scripts"
+  },
+  "profileStates": {
+    "Basic": {
+      "selectedCategory": "All",
+      "sortAscending": true,
+      "viewMode": "Cards",
+      "selectedBrowserIds": [],
+      "selectedInstallAppIds": [],
+      "includeVcRuntimesInInstall": true,
+      "preferredSearchBrowserId": "system-default"
+    },
+    "Advanced": {
+      "selectedCategory": "All",
+      "sortAscending": true,
+      "viewMode": "Cards",
+      "selectedBrowserIds": [],
+      "selectedInstallAppIds": [],
+      "includeVcRuntimesInInstall": false,
+      "preferredSearchBrowserId": "system-default"
+    }
+  },
+  "autoCheckDrivesForPrograms": true,
+  "autoCreateMissingSubfolders": true
+}

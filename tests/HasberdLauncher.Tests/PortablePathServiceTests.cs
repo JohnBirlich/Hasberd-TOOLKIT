@@ -1,0 +1,152 @@
+using HasberdLauncher.Core.Services;
+using Xunit;
+
+namespace HasberdLauncher.Tests;
+
+public sealed class PortablePathServiceTests : IDisposable
+{
+    private readonly string _tempUsbRoot;
+    private readonly string _launcherDir;
+
+    public PortablePathServiceTests()
+    {
+        _tempUsbRoot = Path.Combine(Path.GetTempPath(), $"hasberd-path-test-{Guid.NewGuid():N}");
+        _launcherDir = Path.Combine(_tempUsbRoot, "PortableLauncher");
+        Directory.CreateDirectory(_launcherDir);
+    }
+
+    [Fact]
+    public void InitializesExpectedSiblingAndDataPaths()
+    {
+        var service = new PortablePathService(_launcherDir);
+
+        Assert.Equal(_launcherDir, service.BaseDirectory);
+        Assert.Equal(_tempUsbRoot, service.UsbContainerDirectory);
+        Assert.Equal(Path.Combine(_launcherDir, "apps.json"), service.AppsConfigPath);
+        Assert.Equal(Path.Combine(_launcherDir, "Data", "Settings.json"), service.SettingsPath);
+        Assert.Equal(Path.Combine(_launcherDir, "Data", "Logs"), service.LogsDirectory);
+        Assert.Equal(Path.Combine(_tempUsbRoot, "Programs"), service.ProgramsDirectory);
+        Assert.Equal(Path.Combine(_tempUsbRoot, "Drivers"), service.DriversDirectory);
+    }
+
+    [Theory]
+    [InlineData("../Programs/Archives/7-Zip/7zFM.exe")]
+    [InlineData("..\\Programs\\Archives\\7-Zip\\7zFM.exe")]
+    [InlineData("  \"../Programs/Archives/7-Zip/7zFM.exe\"  ")]
+    public void TryResolvePath_NormalizesForwardAndBackSlashes(string raw)
+    {
+        var service = new PortablePathService(_launcherDir);
+        string? resolved = service.TryResolvePath(raw);
+
+        string expected = Path.Combine(_tempUsbRoot, "Programs", "Archives", "7-Zip", "7zFM.exe");
+        Assert.Equal(expected, resolved);
+    }
+
+    [Fact]
+    public void ToPortablePath_ReturnsForwardSlashRelativePathWithUnicodeAndSpaces()
+    {
+        var service = new PortablePathService(_launcherDir);
+        string exeFull = Path.Combine(_tempUsbRoot, "Programs", "Utilities", "Моя Утилита", "App 64.exe");
+
+        (string portable, bool isPortable) = service.ToPortablePath(exeFull);
+
+        Assert.True(isPortable);
+        Assert.Equal("../Programs/Utilities/Моя Утилита/App 64.exe", portable);
+        Assert.Equal(exeFull, service.TryResolvePath(portable));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("bad\0path.exe")]
+    public void TryResolvePath_ReturnsNullForInvalidOrBlankInput(string? invalid)
+    {
+        var service = new PortablePathService(_launcherDir);
+        Assert.Null(service.TryResolvePath(invalid));
+    }
+
+    [Fact]
+    public void RelativePathsStayValidWhenLauncherFolderMoves()
+    {
+        string movedRoot = Path.Combine(Path.GetTempPath(), $"hasberd-moved-{Guid.NewGuid():N}");
+        try
+        {
+            string movedLauncher = Path.Combine(movedRoot, "PortableLauncher");
+            Directory.CreateDirectory(movedLauncher);
+
+            var serviceA = new PortablePathService(_launcherDir);
+            string originalExe = Path.Combine(_tempUsbRoot, "Programs", "Diagnostics", "CPU-Z", "cpuz_x64.exe");
+            (string storedRelative, bool isPortable) = serviceA.ToPortablePath(originalExe);
+            Assert.True(isPortable);
+
+            var serviceB = new PortablePathService(movedLauncher);
+            string? resolvedOnNewMount = serviceB.TryResolvePath(storedRelative);
+            string expectedOnNewMount = Path.Combine(movedRoot, "Programs", "Diagnostics", "CPU-Z", "cpuz_x64.exe");
+            Assert.Equal(expectedOnNewMount, resolvedOnNewMount);
+        }
+        finally
+        {
+            if (Directory.Exists(movedRoot))
+            {
+                Directory.Delete(movedRoot, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void GetExpectedUsbRelativeFolders_ContainsV2ProgramsRuntimesDriversAndScriptsHierarchy()
+    {
+        var service = new PortablePathService(_launcherDir);
+        var folders = service.GetExpectedUsbRelativeFolders();
+
+        Assert.Contains("Programs/Shared", folders);
+        Assert.Contains("Programs/Shared/Browsers", folders);
+        Assert.Contains("Programs/Shared/Utilities", folders);
+        Assert.Contains("Programs/Shared/Network", folders);
+        Assert.Contains("Programs/Shared/Other", folders);
+        Assert.Contains("Programs/Basic/Utilities", folders);
+        Assert.Contains("Programs/Basic/Archives", folders);
+        Assert.Contains("Programs/Advanced/Utilities", folders);
+        Assert.Contains("Programs/Advanced/Network", folders);
+        Assert.Contains("Programs/Advanced/Development", folders);
+        Assert.Contains("Programs/Advanced/Diagnostics", folders);
+        Assert.Contains("Programs/Advanced/Other", folders);
+        Assert.Contains("Runtimes/Visual-C-Runtimes-All-in-One-Jul-2025", folders);
+        Assert.Contains("Drivers/WiFi", folders);
+        Assert.Contains("Drivers/Bluetooth", folders);
+        Assert.Contains("Drivers/Chipset", folders);
+        Assert.Contains("Drivers/Audio", folders);
+        Assert.Contains("Drivers/GPU", folders);
+        Assert.Contains("Drivers/Other", folders);
+        Assert.Contains("Scripts", folders);
+    }
+
+    [Fact]
+    public void SupportsConfigurableRelativeFolderOverridesWithoutTraversal()
+    {
+        var overrides = new HasberdLauncher.Core.Models.FolderPathOverrides
+        {
+            Programs = "CustomApps",
+            Runtimes = "CustomRuntimes",
+            VcRuntimesSubfolder = "VC2025",
+            Drivers = "MyDrivers",
+            Scripts = "../escape-attempt"
+        };
+
+        var service = new PortablePathService(_launcherDir, overrides);
+
+        Assert.Equal(Path.Combine(_tempUsbRoot, "CustomApps"), service.ProgramsDirectory);
+        Assert.Equal(Path.Combine(_tempUsbRoot, "CustomRuntimes", "VC2025"), service.VcRuntimesDirectory);
+        Assert.Equal(Path.Combine(_tempUsbRoot, "MyDrivers"), service.DriversDirectory);
+        Assert.Equal(Path.Combine(_tempUsbRoot, "Scripts"), service.ScriptsDirectory);
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_tempUsbRoot))
+        {
+            Directory.Delete(_tempUsbRoot, recursive: true);
+        }
+    }
+}

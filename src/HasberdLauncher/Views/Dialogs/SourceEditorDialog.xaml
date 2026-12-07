@@ -1,0 +1,159 @@
+<Window x:Class="HasberdLauncher.Views.Dialogs.SourceEditorDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding DialogTitle}"
+        Width="620"
+        Height="700"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BrushBgShell}"
+        Foreground="{StaticResource BrushTextPrimary}"
+        FontFamily="{StaticResource AppFontFamily}"
+        WindowStyle="SingleBorderWindow"
+        KeyDown="OnWindowKeyDown">
+    <Grid Margin="22,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="0,0,0,14">
+            <TextBlock Text="{Binding DialogTitle}" FontFamily="{StaticResource AppDisplayFontFamily}" FontSize="18" FontWeight="Bold" />
+            <TextBlock Text="Указывайте только проверенные официальные адреса. Прямая ссылка загрузки опциональна."
+                       FontSize="11.5" Foreground="{StaticResource BrushTextMuted}" Margin="0,2,0,0" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,6,0">
+            <StackPanel>
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.4*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Название *" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="ID (совпадает с apps.json)" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding Id, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.2*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="0.9*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="0.7*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Издатель (Publisher)" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding Publisher, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Лицензия" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding LicenseType, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                        <TextBlock Text="Архитектура" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding Architecture, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Text="Официальный сайт (HTTPS)" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Style="{StaticResource ModernTextBoxStyle}" Margin="0,0,0,10"
+                         Tag="https://example.org/"
+                         Text="{Binding OfficialWebsite, UpdateSourceTrigger=PropertyChanged}" />
+
+                <TextBlock Text="Прямая ссылка загрузки (только проверенная официальная, опционально)" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Style="{StaticResource ModernTextBoxStyle}" Margin="0,0,0,10"
+                         Tag="Оставьте пустым для поиска через GitHub / winget-pkgs"
+                         Text="{Binding DirectDownloadUrl, UpdateSourceTrigger=PropertyChanged}" />
+
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="GitHub repo (owner/repo)" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" FontFamily="{StaticResource AppMonoFontFamily}" FontSize="11"
+                                 Tag="например pbatard/rufus"
+                                 Text="{Binding GitHubRepo, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Microsoft Winget ID" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" FontFamily="{StaticResource AppMonoFontFamily}" FontSize="11"
+                                 Tag="например Valve.Steam"
+                                 Text="{Binding WingetId, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="0.85*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="1.15*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Формат распространения" Style="{StaticResource FieldLabelStyle}" />
+                        <ComboBox Style="{StaticResource ModernComboBoxStyle}"
+                                  ItemsSource="{Binding PortableModeOptions}"
+                                  SelectedItem="{Binding SelectedPortableMode, Mode=TwoWay}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Пояснение по формату (напр. Steam)" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}"
+                                 Tag="Только официальный установщик..."
+                                 Text="{Binding DistributionNote, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="0.55*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="1.45*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Альт. площадка" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding AlternativeSourceName, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Альтернативная ссылка (SoftPortal, опционально)" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding AlternativeSource, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Text="Эталонный SHA-256 (64 hex-символа, опционально)" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Style="{StaticResource ModernTextBoxStyle}" FontFamily="{StaticResource AppMonoFontFamily}" FontSize="11" Margin="0,0,0,10"
+                         Text="{Binding Sha256, UpdateSourceTrigger=PropertyChanged}" />
+
+                <CheckBox Style="{StaticResource ModernCheckBoxStyle}" Margin="0,0,0,10"
+                          IsChecked="{Binding RequiresAdmin, Mode=TwoWay}"
+                          Content="Установщику требуются права администратора" />
+
+                <TextBlock Text="Примечания" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Style="{StaticResource ModernTextBoxStyle}" AcceptsReturn="True" Height="64" TextWrapping="Wrap"
+                         Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" />
+
+                <Border Margin="0,10,0,0" Padding="10,7" CornerRadius="7" Background="#2AEF4444" BorderBrush="#66EF4444" BorderThickness="1"
+                        Visibility="{Binding HasValidationError, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <TextBlock Text="{Binding ValidationError}" Foreground="#FECACA" FontSize="11.5" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Style="{StaticResource SecondaryButtonStyle}" Content="Отмена" Padding="14,7" Margin="0,0,8,0"
+                    Command="{Binding CancelCommand}" />
+            <Button Style="{StaticResource PrimaryButtonStyle}" Content="{Binding SaveButtonText}" Padding="16,7"
+                    IsDefault="True" Command="{Binding SaveCommand}" />
+        </StackPanel>
+    </Grid>
+</Window>
