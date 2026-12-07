@@ -1307,7 +1307,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         // Update Sidebar category counts for the ACTIVE profile
         foreach (var catVm in Categories)
         {
-            catVm.Count = catVm.IsAllCategory
+            catVm.Count = catVm.IsAll
                 ? profileCards.Count
                 : profileCards.Count(c => string.Equals(c.CategoryKey, catVm.Key, StringComparison.OrdinalIgnoreCase));
             catVm.IsSelected = string.Equals(catVm.Key, SelectedCategoryKey, StringComparison.OrdinalIgnoreCase);
