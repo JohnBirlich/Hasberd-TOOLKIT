@@ -125,7 +125,7 @@ public sealed class DefaultsCatalogTests
 
         // Steam explicitly has no official Portable edition
         SourceEntry steam = sources.Sources.Single(s => s.Id == "steam");
-        Assert.Equal(false, steam.HasPortableVersion);
+        Assert.False(steam.HasPortableVersion);
         Assert.Equal("Valve.Steam", steam.WingetId);
     }
 

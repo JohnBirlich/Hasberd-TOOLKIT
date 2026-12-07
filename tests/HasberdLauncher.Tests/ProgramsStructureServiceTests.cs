@@ -1,6 +1,7 @@
 using HasberdLauncher.Core.Models;
 using HasberdLauncher.Core.Services;
 using HasberdLauncher.Core.Utilities;
+using Xunit;
 
 namespace HasberdLauncher.Tests;
 

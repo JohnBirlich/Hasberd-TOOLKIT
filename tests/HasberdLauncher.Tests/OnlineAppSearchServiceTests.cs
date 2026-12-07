@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using HasberdLauncher.Core.Models;
 using HasberdLauncher.Core.Services;
+using Xunit;
 
 namespace HasberdLauncher.Tests;
 
@@ -147,7 +148,7 @@ public sealed class OnlineAppSearchServiceTests : IDisposable
 
         OnlineResolveResult result = await service.ResolveAppOnlineAsync(app, src);
         Assert.True(result.Success);
-        Assert.Equal(false, result.HasPortableVersion);
+        Assert.False(result.HasPortableVersion);
         Assert.Single(result.Candidates);
         Assert.Equal("SteamSetup.exe", result.Candidates[0].FileName);
         Assert.False(result.Candidates[0].IsPortable);
