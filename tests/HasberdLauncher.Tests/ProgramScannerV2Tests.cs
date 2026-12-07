@@ -41,7 +41,7 @@ public sealed class ProgramScannerV2Tests : IDisposable
         ProgramType expectedType)
     {
         Assert.Equal(expectedCategory, CategoryCatalog.DetectFromPath(relPath));
-        Assert.Equal(expectedProfile, CategoryCatalog.DetectProfileBucketFromPath(relPath));
+        Assert.Equal(expectedProfile, CategoryCatalog.DetectProfileFromPath(relPath));
         Assert.Equal(expectedType, CategoryCatalog.DetectProgramTypeFromPath(relPath));
     }
 
