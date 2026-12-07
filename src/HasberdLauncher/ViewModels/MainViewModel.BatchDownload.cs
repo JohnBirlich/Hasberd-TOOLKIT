@@ -4,6 +4,7 @@ using System.Text;
 using System.Windows.Input;
 using HasberdLauncher.Core.Models;
 using HasberdLauncher.Core.Services;
+using HasberdLauncher.Core.Utilities;
 using HasberdLauncher.Services;
 
 namespace HasberdLauncher.ViewModels;
