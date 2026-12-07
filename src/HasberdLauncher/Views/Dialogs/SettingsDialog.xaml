@@ -1,0 +1,175 @@
+<Window x:Class="HasberdLauncher.Views.Dialogs.SettingsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Настройки HASBERD TOOLKIT"
+        Width="660"
+        Height="680"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BrushBgShell}"
+        Foreground="{StaticResource BrushTextPrimary}"
+        FontFamily="{StaticResource AppFontFamily}"
+        WindowStyle="SingleBorderWindow"
+        KeyDown="OnWindowKeyDown">
+    <Grid Margin="22,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="0,0,0,14">
+            <TextBlock Text="Портативные настройки (Data/Settings.json)" FontFamily="{StaticResource AppDisplayFontFamily}" FontSize="18" FontWeight="Bold" />
+            <TextBlock Text="Все настройки хранятся строго рядом с HASBERD.exe на USB. Реестр Windows и AppData не используются."
+                       FontSize="11.5" Foreground="{StaticResource BrushTextMuted}" Margin="0,2,0,0" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,6,0">
+            <StackPanel>
+                <!-- Active Default Profile & Catalog -->
+                <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Профиль и каталог" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,8" />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="Активный профиль:" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                            <RadioButton GroupName="SetProf" Style="{StaticResource ModernRadioButtonStyle}" Margin="0,0,14,0"
+                                         IsChecked="{Binding IsBasicDefaultProfile, Mode=TwoWay}" Content="Basic (Обычный)" />
+                            <RadioButton GroupName="SetProf" Style="{StaticResource ModernRadioButtonStyle}"
+                                         IsChecked="{Binding IsAdvancedDefaultProfile, Mode=TwoWay}" Content="Advanced (Продвинутый)" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <TextBlock Text="Вид по умолчанию:" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                            <RadioButton GroupName="SetView" Style="{StaticResource ModernRadioButtonStyle}" Margin="0,0,14,0"
+                                         IsChecked="{Binding IsCardsDefault, Mode=TwoWay}" Content="Карточки" />
+                            <RadioButton GroupName="SetView" Style="{StaticResource ModernRadioButtonStyle}"
+                                         IsChecked="{Binding IsListDefault, Mode=TwoWay}" Content="Список" />
+                        </StackPanel>
+                        <CheckBox Style="{StaticResource ToggleSwitchStyle}" Margin="0,0,0,6"
+                                  IsChecked="{Binding ShowMissingApplications, Mode=TwoWay}"
+                                  Content="Показывать программы с отсутствующими файлами" />
+                        <CheckBox Style="{StaticResource ToggleSwitchStyle}" Margin="0,0,0,6"
+                                  IsChecked="{Binding ConfirmBeforeDelete, Mode=TwoWay}"
+                                  Content="Запрашивать подтверждение перед удалением карточки" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Installation & Sources -->
+                <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Установка и источники" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,8" />
+                        <CheckBox Style="{StaticResource ToggleSwitchStyle}" Margin="0,0,0,6"
+                                  IsChecked="{Binding PreferSilentInstall, Mode=TwoWay}"
+                                  Content="Предпочитать тихую установку (только для проверенных ключей)" />
+                        <CheckBox Style="{StaticResource ToggleSwitchStyle}"
+                                  IsChecked="{Binding AllowAlternativeSources, Mode=TwoWay}"
+                                  Content="Разрешить альтернативные источники (SoftPortal, по запросу)" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Tray & Intervals -->
+                <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Системный трей и мониторинг USB" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,8" />
+                        <CheckBox Style="{StaticResource ToggleSwitchStyle}" Margin="0,0,0,6"
+                                  IsChecked="{Binding MinimizeToTrayOnMinimize, Mode=TwoWay}" Content="Сворачивать в трей при минимизации окна" />
+                        <CheckBox Style="{StaticResource ToggleSwitchStyle}" Margin="0,0,0,6"
+                                  IsChecked="{Binding MinimizeToTrayOnClose, Mode=TwoWay}" Content="Сворачивать в трей вместо закрытия" />
+                        <CheckBox Style="{StaticResource ToggleSwitchStyle}" Margin="0,0,0,6"
+                                  IsChecked="{Binding MinimizeToTrayOnLaunch, Mode=TwoWay}" Content="Сворачивать в трей после запуска программы" />
+                        <CheckBox Style="{StaticResource ToggleSwitchStyle}" Margin="0,0,0,10"
+                                  IsChecked="{Binding ShowTrayNotifications, Mode=TwoWay}" Content="Показывать уведомление трея" />
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Интервал проверки USB (3–120 сек)" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding UsbRefreshIntervalSeconds, UpdateSourceTrigger=LostFocus}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Хранение логов (1–90 дней)" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding LogRetentionDays, UpdateSourceTrigger=LostFocus}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Configurable Relative Folder Overrides -->
+                <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Относительные папки на USB (от корня флешки)" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,8" />
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Папка программ" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Style="{StaticResource ModernTextBoxStyle}" FontFamily="{StaticResource AppMonoFontFamily}" FontSize="11"
+                                         Text="{Binding ProgramsFolderOverride, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Папка Runtimes" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Style="{StaticResource ModernTextBoxStyle}" FontFamily="{StaticResource AppMonoFontFamily}" FontSize="11"
+                                         Text="{Binding RuntimesFolderOverride, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="Подпапка Visual C++ Runtimes" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" FontFamily="{StaticResource AppMonoFontFamily}" FontSize="11" Margin="0,0,0,8"
+                                 Text="{Binding VcRuntimesSubfolderOverride, UpdateSourceTrigger=PropertyChanged}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Папка драйверов" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Style="{StaticResource ModernTextBoxStyle}" FontFamily="{StaticResource AppMonoFontFamily}" FontSize="11"
+                                         Text="{Binding DriversFolderOverride, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Папка скриптов" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Style="{StaticResource ModernTextBoxStyle}" FontFamily="{StaticResource AppMonoFontFamily}" FontSize="11"
+                                         Text="{Binding ScriptsFolderOverride, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Config shortcuts -->
+                <Border Style="{StaticResource StatCardBorderStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Быстрый доступ к файлам конфигурации" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,8" />
+                        <WrapPanel>
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="9,5" FontSize="11" Margin="0,0,6,6" Command="{Binding OpenLauncherFolderCommand}" Content="Папка лаунчера" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="9,5" FontSize="11" Margin="0,0,6,6" Command="{Binding OpenAppsJsonCommand}" Content="apps.json" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="9,5" FontSize="11" Margin="0,0,6,6" Command="{Binding OpenProfilesJsonCommand}" Content="profiles.json" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="9,5" FontSize="11" Margin="0,0,6,6" Command="{Binding OpenSourcesJsonCommand}" Content="sources.json" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="9,5" FontSize="11" Margin="0,0,6,6" Command="{Binding OpenBackupsFolderCommand}" Content="Data/Backups" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="9,5" FontSize="11" Margin="0,0,6,6" Command="{Binding OpenReadmeCommand}" Content="README.txt" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="9,5" FontSize="11" Margin="0,0,0,6" Command="{Binding CreateUsbFoldersCommand}" Content="Создать папки USB v2.0" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding ActionFeedback}" FontSize="11" Foreground="#34D399" Margin="0,4,0,0" TextWrapping="Wrap"
+                                   Visibility="{Binding HasActionFeedback, Converter={StaticResource BoolToVisibilityConverter}}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Grid Grid.Row="2" Margin="0,14,0,0">
+            <Button HorizontalAlignment="Left" Style="{StaticResource SecondaryButtonStyle}" Content="Сбросить по умолчанию" Padding="12,7"
+                    Command="{Binding ResetDefaultsCommand}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource SecondaryButtonStyle}" Content="Отмена" Padding="14,7" Margin="0,0,8,0"
+                        Command="{Binding CancelCommand}" />
+                <Button Style="{StaticResource PrimaryButtonStyle}" Content="Сохранить" Padding="16,7"
+                        IsDefault="True" Command="{Binding SaveCommand}" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

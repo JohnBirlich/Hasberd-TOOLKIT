@@ -1,0 +1,113 @@
+<Window x:Class="HasberdLauncher.Views.Dialogs.MessageDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Сообщение"
+        Width="490"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStyle="None"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{StaticResource BrushBgShell}"
+        Foreground="{StaticResource BrushTextPrimary}"
+        FontFamily="{StaticResource AppFontFamily}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        KeyDown="OnWindowKeyDown">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="42"
+                      CornerRadius="0"
+                      GlassFrameThickness="0"
+                      ResizeBorderThickness="0" />
+    </WindowChrome.WindowChrome>
+
+    <Border BorderBrush="{StaticResource BrushBorderStrong}" BorderThickness="1" Background="{StaticResource BrushBgShell}">
+        <StackPanel>
+            <Rectangle x:Name="TopAccentBar" Height="2" Fill="{StaticResource BrushAccentGradient}" />
+
+            <Grid Height="42" Margin="18,4,8,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="TitleText"
+                           Text="Сообщение"
+                           FontSize="14.5"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource BrushTextPrimary}"
+                           VerticalAlignment="Center" />
+                <Button Grid.Column="1"
+                        Style="{StaticResource WindowCloseButtonStyle}"
+                        Width="32"
+                        Height="28"
+                        Click="OnOkClick"
+                        ToolTip="Закрыть (Esc)">
+                    <Path Data="{StaticResource IconClose}"
+                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          Stretch="Uniform"
+                          Width="10"
+                          Height="10" />
+                </Button>
+            </Grid>
+
+            <StackPanel Margin="20,10,20,18">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border x:Name="IconBadge"
+                            Width="40"
+                            Height="40"
+                            CornerRadius="10"
+                            Background="{StaticResource BrushPurpleDim}"
+                            VerticalAlignment="Top"
+                            Margin="0,0,14,0">
+                        <Path x:Name="BadgeIconPath"
+                              Data="{StaticResource IconInfo}"
+                              Fill="{StaticResource BrushCyanSoft}"
+                              Stretch="Uniform"
+                              Width="19"
+                              Height="19"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock x:Name="MessageText"
+                                   FontSize="13.5"
+                                   Foreground="{StaticResource BrushTextPrimary}"
+                                   TextWrapping="Wrap"
+                                   LineHeight="20" />
+                        <TextBox x:Name="DetailTextBox"
+                                 Margin="0,12,0,0"
+                                 Padding="10,8"
+                                 IsReadOnly="True"
+                                 TextWrapping="Wrap"
+                                 MaxHeight="150"
+                                 VerticalScrollBarVisibility="Auto"
+                                 FontFamily="{StaticResource AppMonoFontFamily}"
+                                 FontSize="11.5"
+                                 Background="{StaticResource BrushInputBg}"
+                                 Foreground="{StaticResource BrushTextMuted}"
+                                 BorderBrush="{StaticResource BrushBorderSubtle}"
+                                 BorderThickness="1"
+                                 Visibility="Collapsed" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+
+            <Border Background="#0D1018"
+                    BorderBrush="{StaticResource BrushBorderSubtle}"
+                    BorderThickness="0,1,0,0"
+                    Padding="20,13">
+                <Button Content="Понятно"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        MinWidth="112"
+                        HorizontalAlignment="Right"
+                        IsDefault="True"
+                        Click="OnOkClick" />
+            </Border>
+        </StackPanel>
+    </Border>
+</Window>

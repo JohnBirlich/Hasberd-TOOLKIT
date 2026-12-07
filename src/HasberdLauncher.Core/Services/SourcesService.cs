@@ -1,0 +1,216 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using HasberdLauncher.Core.Models;
+using HasberdLauncher.Core.Utilities;
+
+namespace HasberdLauncher.Core.Services;
+
+/// <summary>
+/// Manages sources.json next to HASBERD.exe using exFAT-safe atomic writes.
+/// Never auto-downloads files or populates unverified mirror links.
+/// </summary>
+public sealed class SourcesService : ISourcesService
+{
+    private static readonly JsonSerializerOptions ReadOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true
+    };
+
+    private static readonly JsonSerializerOptions WriteOptions = new()
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
+    private readonly IPathService _paths;
+    private readonly ILoggerService _logger;
+
+    public SourcesService(IPathService paths, ILoggerService logger)
+    {
+        _paths = paths;
+        _logger = logger;
+    }
+
+    public SourcesConfig Load(out string? warningMessage)
+    {
+        string path = _paths.SourcesConfigPath;
+        if (!File.Exists(path))
+        {
+            var empty = new SourcesConfig { SchemaVersion = SourcesConfig.CurrentSchemaVersion };
+            if (Save(empty, out string? err))
+            {
+                _logger.Info("Sources", "Файл sources.json не найден — создан новый пустой список источников.");
+                warningMessage = null;
+            }
+            else
+            {
+                warningMessage = $"Не удалось создать sources.json: {err}";
+                _logger.Warn("Sources", warningMessage);
+            }
+
+            return empty;
+        }
+
+        try
+        {
+            string json = File.ReadAllText(path);
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                warningMessage = null;
+                return new SourcesConfig { SchemaVersion = SourcesConfig.CurrentSchemaVersion };
+            }
+
+            SourcesConfig? parsed = JsonSerializer.Deserialize<SourcesConfig>(json, ReadOptions);
+            if (parsed?.Sources is null)
+            {
+                throw new JsonException("Корневой объект sources.json должен содержать массив \"sources\".");
+            }
+
+            var usedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var clean = new List<SourceEntry>(parsed.Sources.Count);
+
+            foreach (SourceEntry? raw in parsed.Sources)
+            {
+                if (raw is null || (string.IsNullOrWhiteSpace(raw.Id) && string.IsNullOrWhiteSpace(raw.Name)))
+                {
+                    continue;
+                }
+
+                string id = IdGenerator.EnsureUnique(raw.Id, raw.Name, usedIds);
+                clean.Add(new SourceEntry
+                {
+                    Id = id,
+                    Name = string.IsNullOrWhiteSpace(raw.Name) ? id : raw.Name.Trim(),
+                    OfficialWebsite = SanitizeHttpUrl(raw.OfficialWebsite),
+                    DirectDownloadUrl = SanitizeHttpUrl(raw.DirectDownloadUrl),
+                    AlternativeSource = SanitizeHttpUrl(raw.AlternativeSource),
+                    AlternativeSourceName = string.IsNullOrWhiteSpace(raw.AlternativeSourceName)
+                        ? "SoftPortal"
+                        : raw.AlternativeSourceName.Trim(),
+                    Publisher = raw.Publisher?.Trim() ?? string.Empty,
+                    LicenseType = string.IsNullOrWhiteSpace(raw.LicenseType) ? "Freeware" : raw.LicenseType.Trim(),
+                    Architecture = string.IsNullOrWhiteSpace(raw.Architecture) ? "x64" : raw.Architecture.Trim(),
+                    Sha256 = (raw.Sha256 ?? string.Empty).Trim().Replace(" ", string.Empty).ToUpperInvariant(),
+                    RequiresAdmin = raw.RequiresAdmin,
+                    Notes = raw.Notes?.Trim() ?? string.Empty
+                });
+            }
+
+            warningMessage = null;
+            _logger.Info("Sources", $"Загружено источников из sources.json: {clean.Count}.");
+            return new SourcesConfig
+            {
+                SchemaVersion = SourcesConfig.CurrentSchemaVersion,
+                Sources = clean
+            };
+        }
+        catch (JsonException ex)
+        {
+            TryBackupCorrupted(path);
+            warningMessage = $"Повреждён sources.json ({ex.Message}).";
+            _logger.Error("Sources", warningMessage, ex);
+            return new SourcesConfig { SchemaVersion = SourcesConfig.CurrentSchemaVersion };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            warningMessage = $"Ошибка чтения sources.json: {ex.Message}";
+            _logger.Error("Sources", warningMessage, ex);
+            return new SourcesConfig { SchemaVersion = SourcesConfig.CurrentSchemaVersion };
+        }
+    }
+
+    public bool Save(SourcesConfig config, out string? errorMessage)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+
+        try
+        {
+            var usedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var sanitized = new SourcesConfig
+            {
+                SchemaVersion = SourcesConfig.CurrentSchemaVersion,
+                Sources = config.Sources
+                    .Where(s => s is not null)
+                    .Select(s =>
+                    {
+                        string id = IdGenerator.EnsureUnique(s.Id, s.Name, usedIds);
+                        return new SourceEntry
+                        {
+                            Id = id,
+                            Name = string.IsNullOrWhiteSpace(s.Name) ? id : s.Name.Trim(),
+                            OfficialWebsite = SanitizeHttpUrl(s.OfficialWebsite),
+                            DirectDownloadUrl = SanitizeHttpUrl(s.DirectDownloadUrl),
+                            AlternativeSource = SanitizeHttpUrl(s.AlternativeSource),
+                            AlternativeSourceName = string.IsNullOrWhiteSpace(s.AlternativeSourceName)
+                                ? "SoftPortal"
+                                : s.AlternativeSourceName.Trim(),
+                            Publisher = s.Publisher?.Trim() ?? string.Empty,
+                            LicenseType = string.IsNullOrWhiteSpace(s.LicenseType) ? "Freeware" : s.LicenseType.Trim(),
+                            Architecture = string.IsNullOrWhiteSpace(s.Architecture) ? "x64" : s.Architecture.Trim(),
+                            Sha256 = (s.Sha256 ?? string.Empty).Trim().Replace(" ", string.Empty).ToUpperInvariant(),
+                            RequiresAdmin = s.RequiresAdmin,
+                            Notes = s.Notes?.Trim() ?? string.Empty
+                        };
+                    })
+                    .ToList()
+            };
+
+            string json = JsonSerializer.Serialize(sanitized, WriteOptions) + Environment.NewLine;
+            AtomicFileWriter.WriteAllText(_paths.SourcesConfigPath, json);
+            errorMessage = null;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            _logger.Error("Sources", "Не удалось сохранить sources.json.", ex);
+            errorMessage = ex.Message;
+            return false;
+        }
+    }
+
+    public SourceEntry? FindById(SourcesConfig config, string? sourceId)
+    {
+        if (config?.Sources is null || string.IsNullOrWhiteSpace(sourceId))
+        {
+            return null;
+        }
+
+        return config.Sources.FirstOrDefault(s =>
+            string.Equals(s.Id, sourceId.Trim(), StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static string SanitizeHttpUrl(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return string.Empty;
+        }
+
+        string trimmed = raw.Trim();
+        if (Uri.TryCreate(trimmed, UriKind.Absolute, out Uri? uri) &&
+            (uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+             uri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)))
+        {
+            return uri.ToString();
+        }
+
+        return string.Empty;
+    }
+
+    private void TryBackupCorrupted(string sourcePath)
+    {
+        try
+        {
+            Directory.CreateDirectory(_paths.BackupsDirectory);
+            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            string dest = Path.Combine(_paths.BackupsDirectory, $"sources.corrupted-{stamp}.bak");
+            File.Copy(sourcePath, dest, overwrite: true);
+        }
+        catch
+        {
+            // Ignore backup errors if drive is read-only.
+        }
+    }
+}

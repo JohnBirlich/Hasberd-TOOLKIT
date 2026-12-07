@@ -1,0 +1,465 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using HasberdLauncher.Core.Models;
+using HasberdLauncher.Core.Utilities;
+
+namespace HasberdLauncher.Core.Services;
+
+/// <summary>
+/// Sequential installation manager.
+/// Exit code contract:
+/// - 0 => Succeeded
+/// - 3010 / 1641 => SucceededRebootRequired
+/// - 1602 / 1223 => CancelledByUser
+/// - null (delegated handle) => LaunchedUnverified (never falsely reported as installed)
+/// - any other non-zero => Failed
+/// </summary>
+public sealed class InstallationQueueService : IInstallationQueueService
+{
+    private const int MaxHistoryRecords = 500;
+
+    private static readonly JsonSerializerOptions ReadOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true
+    };
+
+    private static readonly JsonSerializerOptions WriteOptions = new()
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
+    private readonly IPathService _paths;
+    private readonly IAppAvailabilityService _availability;
+    private readonly IProcessRunner _runner;
+    private readonly ILoggerService _logger;
+    private readonly Lock _historyLock = new();
+
+    private volatile bool _isRunning;
+    private volatile bool _stopRequested;
+
+    public InstallationQueueService(
+        IPathService paths,
+        IAppAvailabilityService availability,
+        IProcessRunner runner,
+        ILoggerService logger)
+    {
+        _paths = paths;
+        _availability = availability;
+        _runner = runner;
+        _logger = logger;
+    }
+
+    public bool IsRunning => _isRunning;
+    public bool IsStopRequested => _stopRequested;
+
+    public void RequestStopAfterCurrent()
+    {
+        if (_isRunning && !_stopRequested)
+        {
+            _stopRequested = true;
+            _logger.Warn("InstallQueue", "Запрошена остановка очереди. Текущий установщик завершит работу штатно (без принудительного закрытия).");
+        }
+    }
+
+    public async Task<InstallQueueProgress> ExecuteQueueAsync(
+        IReadOnlyList<InstallQueueItem> items,
+        InstallExecutionOptions options,
+        IProgress<InstallQueueProgress>? progress = null,
+        Action<InstallQueueItem>? onItemUpdated = null)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(options);
+
+        if (_isRunning)
+        {
+            throw new InvalidOperationException("Очередь установки уже выполняется.");
+        }
+
+        _isRunning = true;
+        _stopRequested = false;
+
+        int total = items.Count;
+        int succeeded = 0;
+        int failed = 0;
+        int skipped = 0;
+
+        _logger.Info("InstallQueue", $"Запуск очереди установки: элементов {total}, тихий режим при поддержке: {(options.PreferSilentWhenSupported ? "Да" : "Нет")}.");
+
+        try
+        {
+            for (int i = 0; i < total; i++)
+            {
+                InstallQueueItem item = items[i];
+
+                if (_stopRequested)
+                {
+                    item.Status = InstallItemStatus.StoppedBeforeStart;
+                    item.StatusMessage = "Остановлено пользователем до запуска";
+                    item.CompletedAt = DateTime.Now;
+                    skipped++;
+                    onItemUpdated?.Invoke(item);
+                    RecordItemHistory(item, "Stopped");
+                    ReportProgress(progress, i + 1, total, succeeded, failed, skipped, item, isRunning: true);
+                    continue;
+                }
+
+                // Skip entries that are already completed unless user explicitly re-queued them.
+                if (item.Status is InstallItemStatus.Succeeded or InstallItemStatus.SucceededRebootRequired)
+                {
+                    succeeded++;
+                    ReportProgress(progress, i + 1, total, succeeded, failed, skipped, item, isRunning: true);
+                    continue;
+                }
+
+                string? exePath = ResolveExecutable(item);
+                if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath))
+                {
+                    item.Status = InstallItemStatus.SkippedMissing;
+                    item.StatusMessage = "Установщик не найден на USB — пропущено";
+                    item.StartedAt = DateTime.Now;
+                    item.CompletedAt = item.StartedAt;
+                    item.ExitCode = null;
+                    skipped++;
+                    _logger.Warn("InstallQueue", $"Пропущено «{item.Entry.Name}»: файл не найден ({item.OverrideExecutableRelativePath ?? item.Entry.EffectiveExecutablePath}).");
+                    onItemUpdated?.Invoke(item);
+                    RecordItemHistory(item, "Skipped");
+                    ReportProgress(progress, i + 1, total, succeeded, failed, skipped, item, isRunning: true);
+                    continue;
+                }
+
+                string workingDir = ResolveWorkingDirectory(item.Entry, exePath);
+                bool canSilent = (options.PreferSilentWhenSupported || item.UseSilentMode) &&
+                                 item.Entry.SupportsSilentInstall &&
+                                 !string.IsNullOrWhiteSpace(item.Entry.SilentArguments);
+
+                bool isMsi = Path.GetExtension(exePath).Equals(".msi", StringComparison.OrdinalIgnoreCase);
+                bool isBatch = Path.GetExtension(exePath).Equals(".bat", StringComparison.OrdinalIgnoreCase) ||
+                               Path.GetExtension(exePath).Equals(".cmd", StringComparison.OrdinalIgnoreCase);
+
+                string launchFile;
+                string launchArgs;
+                string modeLabel;
+
+                if (isMsi)
+                {
+                    launchFile = "msiexec.exe";
+                    string msiExtra = canSilent
+                        ? item.Entry.SilentArguments.Trim()
+                        : item.Entry.Arguments.Trim();
+                    launchArgs = string.IsNullOrWhiteSpace(msiExtra)
+                        ? $"/i \"{exePath}\""
+                        : $"/i \"{exePath}\" {msiExtra}";
+                    modeLabel = canSilent ? "Silent (MSI)" : "Interactive (MSI)";
+                }
+                else if (isBatch)
+                {
+                    // Never send blind Enter keypresses; run the batch file natively from its own folder.
+                    launchFile = OperatingSystem.IsWindows() ? "cmd.exe" : exePath;
+                    string batExtra = item.Entry.Arguments.Trim();
+                    launchArgs = OperatingSystem.IsWindows()
+                        ? (string.IsNullOrWhiteSpace(batExtra)
+                            ? $"/c \"\"{exePath}\"\""
+                            : $"/c \"\"{exePath}\" {batExtra}\"")
+                        : batExtra;
+                    modeLabel = "Interactive (BAT)";
+                }
+                else
+                {
+                    launchFile = exePath;
+                    launchArgs = canSilent
+                        ? item.Entry.SilentArguments.Trim()
+                        : item.Entry.Arguments.Trim();
+                    modeLabel = canSilent ? "Silent" : "Interactive";
+                }
+
+                item.ResolvedExecutablePath = exePath;
+                item.WorkingDirectory = workingDir;
+                item.AppliedArguments = launchArgs;
+                item.StartedAt = DateTime.Now;
+                item.CompletedAt = null;
+                item.ExitCode = null;
+                item.Status = InstallItemStatus.Running;
+                item.StatusMessage = canSilent
+                    ? $"Выполняется тихая установка ({item.Entry.SilentArguments.Trim()})..."
+                    : "Выполняется интерактивная установка...";
+
+                onItemUpdated?.Invoke(item);
+                ReportProgress(progress, i, total, succeeded, failed, skipped, item, isRunning: true);
+
+                bool elevate = item.RunAsAdmin || item.Entry.RunAsAdmin;
+                string relDisplay = _paths.IsOnSameDrive(exePath) ? _paths.ToPortablePath(exePath).Path : exePath;
+                _logger.Info("InstallQueue", $"[{i + 1}/{total}] Запуск «{item.Entry.Name}» ({modeLabel}, Admin={elevate}): {relDisplay} | WD: {workingDir} | Args: {launchArgs}");
+
+                var request = new ProcessRunRequest(
+                    FileName: launchFile,
+                    Arguments: launchArgs,
+                    WorkingDirectory: workingDir,
+                    RunAsAdmin: elevate,
+                    CaptureOutput: false);
+
+                ProcessRunResult runResult = await _runner.RunAndWaitAsync(request).ConfigureAwait(false);
+                item.CompletedAt = DateTime.Now;
+                item.ExitCode = runResult.ExitCode;
+
+                ClassifyOutcome(item, runResult, ref succeeded, ref failed, ref skipped);
+                onItemUpdated?.Invoke(item);
+                RecordItemHistory(item, modeLabel);
+                ReportProgress(progress, i + 1, total, succeeded, failed, skipped, item, isRunning: true);
+            }
+        }
+        finally
+        {
+            _isRunning = false;
+        }
+
+        var finalProgress = new InstallQueueProgress(
+            CurrentIndex: total,
+            TotalCount: total,
+            SucceededCount: succeeded,
+            FailedCount: failed,
+            SkippedCount: skipped,
+            Percent: total > 0 ? 100.0 : 0.0,
+            ActiveItem: null,
+            IsRunning: false,
+            StopRequested: _stopRequested);
+
+        progress?.Report(finalProgress);
+        _logger.Info("InstallQueue", $"Очередь завершена. Успешно: {succeeded}, ошибок: {failed}, пропущено/остановлено: {skipped}.");
+        return finalProgress;
+    }
+
+    public IReadOnlyList<InstallHistoryRecord> LoadHistory()
+    {
+        lock (_historyLock)
+        {
+            try
+            {
+                if (!File.Exists(_paths.InstallHistoryPath))
+                {
+                    return [];
+                }
+
+                string json = File.ReadAllText(_paths.InstallHistoryPath);
+                if (string.IsNullOrWhiteSpace(json))
+                {
+                    return [];
+                }
+
+                InstallHistoryConfig? parsed = JsonSerializer.Deserialize<InstallHistoryConfig>(json, ReadOptions);
+                return parsed?.Records is { Count: > 0 }
+                    ? parsed.Records.AsReadOnly()
+                    : [];
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn("InstallHistory", $"Не удалось прочитать install-history.json: {ex.Message}");
+                return [];
+            }
+        }
+    }
+
+    public void AppendHistoryRecord(InstallHistoryRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+
+        lock (_historyLock)
+        {
+            try
+            {
+                Directory.CreateDirectory(_paths.LogsDirectory);
+                var records = new List<InstallHistoryRecord> { record };
+
+                if (File.Exists(_paths.InstallHistoryPath))
+                {
+                    try
+                    {
+                        string existing = File.ReadAllText(_paths.InstallHistoryPath);
+                        InstallHistoryConfig? parsed = JsonSerializer.Deserialize<InstallHistoryConfig>(existing, ReadOptions);
+                        if (parsed?.Records is not null)
+                        {
+                            records.AddRange(parsed.Records.Take(MaxHistoryRecords - 1));
+                        }
+                    }
+                    catch
+                    {
+                        // Keep the new record even if an older history file was malformed.
+                    }
+                }
+
+                var payload = new InstallHistoryConfig { Records = records };
+                string json = JsonSerializer.Serialize(payload, WriteOptions) + Environment.NewLine;
+                AtomicFileWriter.WriteAllText(_paths.InstallHistoryPath, json);
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn("InstallHistory", $"Не удалось сохранить запись в install-history.json: {ex.Message}");
+            }
+        }
+    }
+
+    public bool ClearHistory(out string? errorMessage)
+    {
+        lock (_historyLock)
+        {
+            try
+            {
+                Directory.CreateDirectory(_paths.LogsDirectory);
+                var payload = new InstallHistoryConfig { Records = [] };
+                string json = JsonSerializer.Serialize(payload, WriteOptions) + Environment.NewLine;
+                AtomicFileWriter.WriteAllText(_paths.InstallHistoryPath, json);
+                _logger.Info("InstallHistory", "История установок очищена пользователем.");
+                errorMessage = null;
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                errorMessage = ex.Message;
+                return false;
+            }
+        }
+    }
+
+    private string? ResolveExecutable(InstallQueueItem item)
+    {
+        if (!string.IsNullOrWhiteSpace(item.OverrideExecutableRelativePath))
+        {
+            return _paths.TryResolvePath(item.OverrideExecutableRelativePath);
+        }
+
+        var snap = _availability.Inspect(item.Entry);
+        if (item.Entry.ParsedProgramType == ProgramType.Installer || item.Entry.IsBrowser)
+        {
+            return snap.InstallerExecutablePath ?? snap.ResolvedPrimaryExecutable;
+        }
+
+        return snap.ResolvedPrimaryExecutable;
+    }
+
+    private string ResolveWorkingDirectory(AppEntry entry, string resolvedExePath)
+    {
+        if (!string.IsNullOrWhiteSpace(entry.WorkingDirectory))
+        {
+            string? custom = _paths.TryResolvePath(entry.WorkingDirectory);
+            if (custom is not null && Directory.Exists(custom))
+            {
+                return custom;
+            }
+        }
+
+        return Path.GetDirectoryName(resolvedExePath) ?? _paths.BaseDirectory;
+    }
+
+    private void ClassifyOutcome(
+        InstallQueueItem item,
+        ProcessRunResult result,
+        ref int succeeded,
+        ref int failed,
+        ref int skipped)
+    {
+        if (result.CancelledByUac || result.ExitCode is 1602 or 1223)
+        {
+            item.Status = InstallItemStatus.CancelledByUser;
+            item.StatusMessage = result.CancelledByUac
+                ? "Отменено пользователем (UAC)"
+                : $"Установка отменена пользователем (код {result.ExitCode})";
+            skipped++;
+            _logger.Warn("InstallQueue", $"«{item.Entry.Name}»: {item.StatusMessage}");
+            return;
+        }
+
+        if (!result.Started)
+        {
+            item.Status = InstallItemStatus.Failed;
+            item.StatusMessage = string.IsNullOrWhiteSpace(result.ErrorMessage)
+                ? "Не удалось запустить установщик"
+                : $"Ошибка запуска: {result.ErrorMessage}";
+            failed++;
+            _logger.Error("InstallQueue", $"«{item.Entry.Name}»: {item.StatusMessage}");
+            return;
+        }
+
+        if (result.ExitCode is null)
+        {
+            // Never falsely equate process delegation with verified installation success.
+            item.Status = InstallItemStatus.LaunchedUnverified;
+            item.StatusMessage = "Запущено (код завершения недоступен — проверьте установку вручную)";
+            skipped++;
+            _logger.Warn("InstallQueue", $"«{item.Entry.Name}»: {item.StatusMessage}");
+            return;
+        }
+
+        if (result.ExitCode.Value == 0)
+        {
+            item.Status = InstallItemStatus.Succeeded;
+            item.StatusMessage = $"Завершено успешно (код 0, {item.DurationSeconds:F1} с)";
+            succeeded++;
+            _logger.Info("InstallQueue", $"«{item.Entry.Name}»: {item.StatusMessage}");
+            return;
+        }
+
+        if (result.ExitCode.Value is 3010 or 1641)
+        {
+            item.Status = InstallItemStatus.SucceededRebootRequired;
+            item.StatusMessage = $"Установлено, требуется перезагрузка ПК (код {result.ExitCode.Value})";
+            succeeded++;
+            _logger.Info("InstallQueue", $"«{item.Entry.Name}»: {item.StatusMessage}");
+            return;
+        }
+
+        item.Status = InstallItemStatus.Failed;
+        item.StatusMessage = string.IsNullOrWhiteSpace(result.ErrorMessage)
+            ? $"Завершено с ошибкой (код {result.ExitCode.Value})"
+            : $"Ошибка (код {result.ExitCode.Value}): {result.ErrorMessage}";
+        failed++;
+        _logger.Error("InstallQueue", $"«{item.Entry.Name}»: {item.StatusMessage}");
+    }
+
+    private void RecordItemHistory(InstallQueueItem item, string mode)
+    {
+        string relPath = !string.IsNullOrWhiteSpace(item.ResolvedExecutablePath) && _paths.IsOnSameDrive(item.ResolvedExecutablePath)
+            ? _paths.ToPortablePath(item.ResolvedExecutablePath).Path
+            : (item.OverrideExecutableRelativePath ?? item.Entry.EffectiveExecutablePath);
+
+        AppendHistoryRecord(new InstallHistoryRecord
+        {
+            Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+            Profile = item.ProfileKey,
+            AppId = item.Entry.Id,
+            AppName = item.Entry.Name,
+            ProgramType = item.Entry.ProgramType,
+            Mode = mode,
+            RelativePath = relPath,
+            Arguments = item.AppliedArguments,
+            Status = item.Status.ToString(),
+            ExitCode = item.ExitCode,
+            DurationSeconds = Math.Round(item.DurationSeconds, 1),
+            Message = item.StatusMessage
+        });
+    }
+
+    private void ReportProgress(
+        IProgress<InstallQueueProgress>? progress,
+        int completedOrCurrent,
+        int total,
+        int succeeded,
+        int failed,
+        int skipped,
+        InstallQueueItem? activeItem,
+        bool isRunning)
+    {
+        double pct = total > 0 ? Math.Clamp(completedOrCurrent * 100.0 / total, 0.0, 100.0) : 0.0;
+        progress?.Report(new InstallQueueProgress(
+            CurrentIndex: completedOrCurrent,
+            TotalCount: total,
+            SucceededCount: succeeded,
+            FailedCount: failed,
+            SkippedCount: skipped,
+            Percent: pct,
+            ActiveItem: activeItem,
+            IsRunning: isRunning,
+            StopRequested: _stopRequested));
+    }
+}
