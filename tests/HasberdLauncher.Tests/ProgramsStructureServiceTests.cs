@@ -141,9 +141,9 @@ public sealed class ProgramsStructureServiceTests : IDisposable
     }
 
     [Fact]
-    public void UsbHierarchyCatalog_SanitizesInvalidFolderSegmentsAndLists39Apps()
+    public void UsbHierarchyCatalog_SanitizesInvalidFolderSegmentsAndLists52Apps()
     {
-        Assert.Equal(39, UsbHierarchyCatalog.BuiltInProgramFolders.Count);
+        Assert.Equal(52, UsbHierarchyCatalog.BuiltInProgramFolders.Count);
         string sanitized = UsbHierarchyCatalog.SanitizeFolderSegment("foo/bar\\baz");
         Assert.DoesNotContain('/', sanitized);
         Assert.DoesNotContain('\\', sanitized);

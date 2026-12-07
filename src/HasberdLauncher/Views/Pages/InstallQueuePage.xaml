@@ -59,6 +59,11 @@
                     <Button HorizontalAlignment="Right" Style="{StaticResource SecondaryButtonStyle}" Padding="10,7" FontSize="11.5"
                             Command="{Binding NavigateCommand}" CommandParameter="InstallCenter" Content="+ Добавить из Центра" />
                 </Grid>
+
+                <CheckBox Style="{StaticResource ModernCheckBoxStyle}" Margin="0,10,0,0"
+                          IsChecked="{Binding DownloadMissingBeforeInstall, Mode=TwoWay}"
+                          ToolTip="При отсутствии файла на USB загружать с проверенного официального источника. Если сервер не отвечает — автоматически пропускать к следующему приложению."
+                          Content="Если файла нет на флешке — докачать с официального сайта (при ошибке сервера перейти к следующему)" />
             </StackPanel>
         </Border>
 

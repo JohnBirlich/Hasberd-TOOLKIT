@@ -34,11 +34,13 @@ public sealed class SourceItemViewModel : ObservableObject
     public bool HasOfficialWebsite => !string.IsNullOrWhiteSpace(Entry.OfficialWebsite);
     public string DirectDownloadUrl => Entry.DirectDownloadUrl;
     public bool HasDirectDownloadUrl => !string.IsNullOrWhiteSpace(Entry.DirectDownloadUrl);
+    public bool HasFallbackDownloadUrls => Entry.FallbackDownloadUrls.Count > 0;
+    public bool IsUserFile => Entry.IsUserFile;
     public string GitHubRepo => Entry.GitHubRepo;
     public bool HasGitHubRepo => !string.IsNullOrWhiteSpace(Entry.GitHubRepo);
     public string WingetId => Entry.WingetId;
     public bool HasWingetId => !string.IsNullOrWhiteSpace(Entry.WingetId);
-    public bool CanResolveOnline => HasDirectDownloadUrl || HasGitHubRepo || HasWingetId;
+    public bool CanResolveOnline => !IsUserFile && (HasDirectDownloadUrl || HasFallbackDownloadUrls || HasGitHubRepo || HasWingetId);
     public bool? HasPortableVersion => Entry.HasPortableVersion;
     public string DistributionNote => Entry.DistributionNote;
     public bool HasDistributionNote => !string.IsNullOrWhiteSpace(Entry.DistributionNote);
@@ -79,6 +81,7 @@ public sealed class SourceItemViewModel : ObservableObject
     {
         get
         {
+            if (IsUserFile) return "Пользовательский файл (вручную)";
             if (HasDirectDownloadUrl) return "Официальный (прямой URL)";
             if (HasGitHubRepo && HasWingetId) return "GitHub + winget-pkgs";
             if (HasGitHubRepo) return "GitHub Releases (онлайн)";
@@ -161,6 +164,8 @@ public sealed class SourceItemViewModel : ObservableObject
         Entry.Name = updated.Name;
         Entry.OfficialWebsite = updated.OfficialWebsite;
         Entry.DirectDownloadUrl = updated.DirectDownloadUrl;
+        Entry.FallbackDownloadUrls = [.. updated.FallbackDownloadUrls];
+        Entry.IsUserFile = updated.IsUserFile;
         Entry.AlternativeSource = updated.AlternativeSource;
         Entry.AlternativeSourceName = updated.AlternativeSourceName;
         Entry.Publisher = updated.Publisher;

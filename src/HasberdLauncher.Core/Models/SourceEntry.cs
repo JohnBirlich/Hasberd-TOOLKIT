@@ -30,6 +30,20 @@ public sealed class SourceEntry
     [JsonPropertyName("directDownloadUrl")]
     public string DirectDownloadUrl { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Optional ordered list of verified secondary/fallback official HTTPS download URLs
+    /// tried automatically when primary GitHub/winget/direct download fails or times out.
+    /// </summary>
+    [JsonPropertyName("fallbackDownloadUrls")]
+    public List<string> FallbackDownloadUrls { get; set; } = [];
+
+    /// <summary>
+    /// Marks applications/scripts supplied strictly by the user on the USB drive
+    /// (e.g. Office Pro Plus, StarDesk, install_all.bat) — skipped during automatic online fallback.
+    /// </summary>
+    [JsonPropertyName("isUserFile")]
+    public bool IsUserFile { get; set; }
+
     [JsonPropertyName("alternativeSource")]
     public string AlternativeSource { get; set; } = string.Empty;
 
@@ -85,6 +99,8 @@ public sealed class SourceEntry
         Name = Name,
         OfficialWebsite = OfficialWebsite,
         DirectDownloadUrl = DirectDownloadUrl,
+        FallbackDownloadUrls = [.. FallbackDownloadUrls],
+        IsUserFile = IsUserFile,
         AlternativeSource = AlternativeSource,
         AlternativeSourceName = AlternativeSourceName,
         Publisher = Publisher,

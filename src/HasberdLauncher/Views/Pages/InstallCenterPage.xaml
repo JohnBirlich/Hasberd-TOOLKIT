@@ -34,10 +34,14 @@
                     <CheckBox Style="{StaticResource ModernCheckBoxStyle}" Margin="0,0,18,0"
                               IsChecked="{Binding IncludeVcRuntimesInInstall, Mode=TwoWay}"
                               Content="Включить Visual C++ Runtimes (install_all.bat)" />
-                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}"
+                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}" Margin="0,0,18,0"
                               IsChecked="{Binding PreferSilentInstall, Mode=TwoWay}"
                               ToolTip="Используются только задокументированные официальные ключи (Firefox /S, VS Code /VERYSILENT, WinRAR /S, qBittorrent /S). Остальные установщики запускаются интерактивно."
                               Content="Тихая установка (только с проверенными ключами)" />
+                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}"
+                              IsChecked="{Binding DownloadMissingBeforeInstall, Mode=TwoWay}"
+                              ToolTip="Если файла нет на флешке, скачать его с официального сайта (GitHub / winget-pkgs / оф. URL). При недоступности сервера — пропустить и перейти к следующему приложению."
+                              Content="Докачивать отсутствующие с оф. сайтов (при ошибке — пропуск)" />
                 </WrapPanel>
             </StackPanel>
         </Border>
@@ -117,6 +121,10 @@
                                FontSize="11" Foreground="{StaticResource BrushTextMuted}" />
                 </StackPanel>
                 <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource SecondaryButtonStyle}" Padding="12,8" Margin="0,0,8,0"
+                            Command="{Binding DownloadSelectedMissingCommand}"
+                            ToolTip="Скачать только отсутствующие на флешке из отмеченных приложений без немедленного запуска установки."
+                            Content="Докачать выбранные" />
                     <Button Style="{StaticResource SecondaryButtonStyle}" Padding="12,8" Margin="0,0,8,0"
                             Command="{Binding NavigateCommand}" CommandParameter="InstallQueue"
                             Content="{Binding QueueCount, StringFormat='Перейти к очереди ({0})'}" />

@@ -1,5 +1,5 @@
 ================================================================================
-  HASBERD TOOLKIT v2.1.0 — Инструкция по структуре папок и добавлению программ
+  HASBERD TOOLKIT v2.2.0 — Инструкция по структуре папок и добавлению программ
 ================================================================================
 
 Этот файл создаётся автоматически (существующий файл не перезаписывается).
@@ -15,7 +15,7 @@
   подключённые готовые диски Windows на наличие папки `Programs`.
 • Если папка `Programs` на диске УЖЕ существует (например, `C:\Programs` или
   `G:\Programs`), программа проверяет все папки и подпапки канонической иерархии
-  (39 встроенных программ + Runtimes + Drivers + Scripts + ваши добавленные
+  (52 встроенных программ + Runtimes + Drivers + Scripts + ваши добавленные
   программы из `apps.json`) и АВТОМАТИЧЕСКИ создаёт недостающие.
 • Существующие файлы НИКОГДА не удаляются и не перезаписываются.
 • На дисках, где папки `Programs` нет, ничего самовольно не создаётся (только
@@ -147,3 +147,31 @@
 • Перед ручным редактированием apps.json нажмите «Бэкап JSON» — копия
   сохранится в PortableLauncher\Data\Backups\.
 ================================================================================
+
+------------------------------------------------------------------------
+  ДОБАВЛЕННЫЕ В v2.2.0 ПАПКИ ПРОГРАММ (13 шт., итого 52 папки)
+------------------------------------------------------------------------
+  • Advanced\Utilities\Windhawk\Installer\windhawk_setup.exe
+  • Advanced\Utilities\OracleVirtualBox\Installer\VirtualBox-win.exe
+  • Advanced\Utilities\AccentPDFPasswordRecovery\Installer\AccentPDFPasswordRecovery.exe
+  • Advanced\Utilities\AccentZPR\Installer\AccentZPR.exe
+  • Advanced\Utilities\PasscoverySuite\Installer\PasscoverySuite.exe
+  • Advanced\Network\TgWsProxy\Portable\TgWsProxy_windows.exe
+  • Advanced\Diagnostics\Victoria\Portable\Victoria.exe
+  • Advanced\Diagnostics\AIDA64Extreme\Installer\aida64extreme.exe
+  • Advanced\Diagnostics\OCCT\Portable\OCCT.exe
+  • Advanced\Diagnostics\Cinebench\Package\Cinebench.exe
+  • Advanced\Multimedia\OBSStudio\Installer\OBS-Studio-Windows-x64-Installer.exe
+  • Advanced\Multimedia\HandBrake\Installer\HandBrake-x86_64-Win_GUI.exe
+  • Advanced\Other\MuMuPlayer\Installer\MuMuPlayerSetup.exe
+
+  ПРИМЕЧАНИЯ v2.2.0:
+  • Пользовательские файлы (пропускаются при авто-докачке, класть вручную):
+    - Shared\Network\StarDesk\Installer\StarDeskSetup.exe
+    - Shared\Other\OfficeProPlus\Package\setup.exe
+    - Runtimes\Visual-C-Runtimes-All-in-One-Jul-2025\install_all.bat
+  • Process Hacker официально переименован в System Informer:
+    https://systeminformer.com/downloads (GitHub: winsiderss/systeminformer).
+  • При отсутствии файла на флешке нажмите «Докачать недостающие» в лаунчере:
+    если сервер одного приложения недоступен, оно автоматически пропускается
+    и загрузка переходит к следующему.

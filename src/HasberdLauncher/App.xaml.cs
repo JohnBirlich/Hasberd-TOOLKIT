@@ -45,7 +45,7 @@ public partial class App : Application
         _logger = new FileLoggerService(pathService);
         RegisterGlobalExceptionHandlers();
 
-        _logger.Info("App", $"Запуск HASBERD TOOLKIT v2.1.0 из каталога: {pathService.BaseDirectory}");
+        _logger.Info("App", $"Запуск HASBERD TOOLKIT v2.2.0 из каталога: {pathService.BaseDirectory}");
 
         var settingsService = new SettingsService(pathService, _logger);
         LauncherSettings settings = settingsService.Load();
@@ -58,12 +58,25 @@ public partial class App : Application
         var verificationService = new FileVerificationService();
         _downloadService = new DownloadService(pathService, _logger);
         _onlineSearchService = new OnlineAppSearchService(_logger);
+        var missingDownloader = new MissingAppsDownloadService(
+            pathService,
+            availabilityService,
+            _onlineSearchService,
+            _downloadService,
+            verificationService,
+            _logger);
         var driveMonitor = new DriveMonitorService(pathService, _logger);
         var programsStructure = new ProgramsStructureService(pathService, _logger);
         var launcherService = new ProgramLauncherService(pathService, _logger, availabilityService);
         var scannerService = new ProgramScannerService(pathService);
         var processRunner = new SystemProcessRunner();
-        var installQueueService = new InstallationQueueService(pathService, availabilityService, processRunner, _logger);
+        var installQueueService = new InstallationQueueService(
+            pathService,
+            availabilityService,
+            processRunner,
+            _logger,
+            missingDownloader,
+            sourceId => _mainViewModel?.FindSourceById(sourceId));
         var vcRuntimesService = new VcRuntimesService(pathService, processRunner, installQueueService, _logger);
         var driverCatalogService = new DriverCatalogService(pathService);
         var iconExtractor = new IconExtractorService();
@@ -91,6 +104,7 @@ public partial class App : Application
             driveMonitor,
             programsStructure,
             _onlineSearchService,
+            missingDownloader,
             launcherService,
             installQueueService,
             vcRuntimesService,
@@ -106,7 +120,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        _logger?.Info("App", "Завершение работы HASBERD TOOLKIT v2.1.0.");
+        _logger?.Info("App", "Завершение работы HASBERD TOOLKIT v2.2.0.");
         _onlineSearchService?.Dispose();
         _downloadService?.Dispose();
         _instanceGuard?.Dispose();

@@ -23,7 +23,9 @@ public enum InstallItemStatus
 /// </summary>
 public sealed record InstallExecutionOptions(
     bool PreferSilentWhenSupported,
-    bool SkipMissingInstallers = true);
+    bool SkipMissingInstallers = true,
+    bool DownloadMissingFromOfficialSources = false,
+    bool AutoExtractPortableZips = true);
 
 /// <summary>
 /// Single executable or package item placed inside the installation queue.

@@ -35,6 +35,8 @@ public sealed class InstallationQueueService : IInstallationQueueService
     private readonly IAppAvailabilityService _availability;
     private readonly IProcessRunner _runner;
     private readonly ILoggerService _logger;
+    private readonly IMissingAppsDownloadService? _missingDownloader;
+    private readonly Func<string, SourceEntry?>? _sourceLookup;
     private readonly Lock _historyLock = new();
 
     private volatile bool _isRunning;
@@ -44,12 +46,16 @@ public sealed class InstallationQueueService : IInstallationQueueService
         IPathService paths,
         IAppAvailabilityService availability,
         IProcessRunner runner,
-        ILoggerService logger)
+        ILoggerService logger,
+        IMissingAppsDownloadService? missingDownloader = null,
+        Func<string, SourceEntry?>? sourceLookup = null)
     {
         _paths = paths;
         _availability = availability;
         _runner = runner;
         _logger = logger;
+        _missingDownloader = missingDownloader;
+        _sourceLookup = sourceLookup;
     }
 
     public bool IsRunning => _isRunning;
@@ -115,6 +121,59 @@ public sealed class InstallationQueueService : IInstallationQueueService
                 }
 
                 string? exePath = ResolveExecutable(item);
+                if ((string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath)) &&
+                    options.DownloadMissingFromOfficialSources &&
+                    _missingDownloader is not null)
+                {
+                    item.Status = InstallItemStatus.Running;
+                    item.StartedAt = DateTime.Now;
+                    item.StatusMessage = "Файла нет на флешке — загрузка с официального сайта...";
+                    onItemUpdated?.Invoke(item);
+                    ReportProgress(progress, i + 1, total, succeeded, failed, skipped, item, isRunning: true);
+
+                    SourceEntry? src = _sourceLookup?.Invoke(item.Entry.EffectiveSourceId);
+                    var dlProg = new Progress<DownloadProgressInfo>(p =>
+                    {
+                        item.StatusMessage = p.TotalBytes.HasValue
+                            ? $"Загрузка с оф. сайта: {ByteSizeFormatter.Format(p.BytesReceived)} / {ByteSizeFormatter.Format(p.TotalBytes.Value)} ({p.Percent:0.#}%)"
+                            : $"Загрузка с оф. сайта: {ByteSizeFormatter.Format(p.BytesReceived)}...";
+                        onItemUpdated?.Invoke(item);
+                    });
+
+                    BatchDownloadItemResult dlRes = await _missingDownloader.DownloadSingleMissingAsync(
+                        item.Entry,
+                        src,
+                        new BatchDownloadOptions(AutoExtractPortableZips: options.AutoExtractPortableZips),
+                        dlProg).ConfigureAwait(false);
+
+                    if (dlRes.IsSuccess && !string.IsNullOrWhiteSpace(dlRes.ResolvedExecutablePath) && File.Exists(dlRes.ResolvedExecutablePath))
+                    {
+                        exePath = dlRes.ResolvedExecutablePath;
+                        item.StatusMessage = $"Загружено ({dlRes.SourceUsed}) — запуск установки...";
+                        onItemUpdated?.Invoke(item);
+                    }
+                    else
+                    {
+                        item.Status = dlRes.Status == BatchDownloadItemStatus.Failed
+                            ? InstallItemStatus.Failed
+                            : InstallItemStatus.SkippedMissing;
+                        item.StatusMessage = dlRes.Status switch
+                        {
+                            BatchDownloadItemStatus.SkippedUserFile => "Пользовательский файл отсутствует на флешке — пропущено",
+                            BatchDownloadItemStatus.ManualWebsiteRequired => "Нет прямой ссылки (требуется ручная загрузка с оф. сайта) — пропущено",
+                            _ => $"Не удалось скачать с оф. сайта — переход к следующему ({dlRes.Message})"
+                        };
+                        item.CompletedAt = DateTime.Now;
+                        item.ExitCode = null;
+                        if (item.Status == InstallItemStatus.Failed) failed++; else skipped++;
+                        _logger.Warn("InstallQueue", $"«{item.Entry.Name}»: {item.StatusMessage}");
+                        onItemUpdated?.Invoke(item);
+                        RecordItemHistory(item, item.Status == InstallItemStatus.Failed ? "DownloadFailed" : "Skipped");
+                        ReportProgress(progress, i + 1, total, succeeded, failed, skipped, item, isRunning: true);
+                        continue;
+                    }
+                }
+
                 if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath))
                 {
                     item.Status = InstallItemStatus.SkippedMissing;
