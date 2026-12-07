@@ -1,3 +1,4 @@
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
 
@@ -255,7 +256,7 @@ public sealed class TrayIconManager : IDisposable
         ownsIcon = false;
         string? processPath = Environment.ProcessPath;
 
-        if (!string.IsNullOrWhiteSpace(processPath) && File.Exists(processPath))
+        if (processPath is { Length: > 0 } && File.Exists(processPath))
         {
             int width = Math.Max(16, NativeMethods.GetSystemMetrics(NativeMethods.SM_CXSMICON));
             int height = Math.Max(16, NativeMethods.GetSystemMetrics(NativeMethods.SM_CYSMICON));
