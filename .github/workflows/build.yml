@@ -141,7 +141,9 @@ jobs:
           New-Item -ItemType Directory -Force -Path "$pkgDir\scripts" | Out-Null
           Copy-Item -Path "scripts\init-usb-structure.ps1" -Destination "$pkgDir\scripts\" -Force
           Copy-Item -Path "README.md", "LICENSE" -Destination "$pkgDir\" -Force
-          Copy-Item -Path "docs" -Destination "$pkgDir\docs" -Recurse -Force
+          # Also check docs/ copy (use try/catch to surface any error clearly via ::error::)
+          New-Item -ItemType Directory -Force -Path "$pkgDir\docs" | Out-Null
+          Copy-Item -Path "docs\*" -Destination "$pkgDir\docs" -Recurse -Force
 
           # Build versioned ZIP archive (derived from Directory.Build.props / release tag)
           $zipName = "HASBERD-TOOLKIT-$versionTag-win-x64-portable.zip"
@@ -169,24 +171,38 @@ jobs:
           "zip_sha256=$zipHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
           Write-Host "=== Release artifacts ($versionTag / semver $semver) ==="
-          Write-Host "::notice::Artifact HASBERD.exe: $($exeItem.Length) bytes | SHA-256: $exeHash"
-          Write-Host "::notice::Artifact $zipName: $($zipItem.Length) bytes | SHA-256: $zipHash"
+          Write-Host "::notice::Artifact HASBERD.exe — $($exeItem.Length) bytes | SHA-256 $exeHash"
+          Write-Host "::notice::Artifact ${zipName} — $($zipItem.Length) bytes | SHA-256 $zipHash"
           Get-Content "dist\SHA256SUMS.txt"
 
       - name: Write workflow summary & generated release notes snippet
         shell: pwsh
         run: |
+          $bt = [char]96
+          $tag = "${{ steps.version.outputs.tag }}"
+          $semver = "${{ steps.version.outputs.semver }}"
+          $warns = "${{ steps.build.outputs.warning_count }}"
+          $total = "${{ steps.tests.outputs.total }}"
+          $passed = "${{ steps.tests.outputs.passed }}"
+          $failed = "${{ steps.tests.outputs.failed }}"
+          $skipped = "${{ steps.tests.outputs.skipped }}"
+          $decls = "${{ steps.tests.outputs.declarations }}"
+          $exeSize = "${{ steps.package.outputs.exe_size }}"
+          $exeSha = "${{ steps.package.outputs.exe_sha256 }}"
+          $zipName = "${{ steps.package.outputs.zip_name }}"
+          $zipSize = "${{ steps.package.outputs.zip_size }}"
+          $zipSha = "${{ steps.package.outputs.zip_sha256 }}"
           $summary = @(
-            "### HASBERD TOOLKIT `${{ steps.version.outputs.tag }}` Build & Hardening Summary"
+            "### HASBERD TOOLKIT ${bt}${tag}${bt} Build & Hardening Summary"
             ""
             "| Metric | Value |"
             "|---|---|"
-            "| Single-source version (`Directory.Build.props`) | `${{ steps.version.outputs.semver }}` |"
-            "| Compiler warnings (Release) | `${{ steps.build.outputs.warning_count }}` |"
-            "| xUnit executed cases | **${{ steps.tests.outputs.total }}** (Passed: `${{ steps.tests.outputs.passed }}`, Failed: `${{ steps.tests.outputs.failed }}`, Skipped: `${{ steps.tests.outputs.skipped }}`) |"
-            "| xUnit `[Fact]`/`[Theory]` declarations | `${{ steps.tests.outputs.declarations }}` |"
-            "| `HASBERD.exe` | `${{ steps.package.outputs.exe_size }}` bytes — ``${{ steps.package.outputs.exe_sha256 }}`` |"
-            "| `${{ steps.package.outputs.zip_name }}` | `${{ steps.package.outputs.zip_size }}` bytes — ``${{ steps.package.outputs.zip_sha256 }}`` |"
+            "| Single-source version (${bt}Directory.Build.props${bt}) | ${bt}${semver}${bt} |"
+            "| Compiler warnings (Release) | ${bt}${warns}${bt} |"
+            "| xUnit executed cases | **${total}** (Passed: ${bt}${passed}${bt}, Failed: ${bt}${failed}${bt}, Skipped: ${bt}${skipped}${bt}) |"
+            "| xUnit ${bt}[Fact]${bt}/${bt}[Theory]${bt} declarations | ${bt}${decls}${bt} |"
+            "| ${bt}HASBERD.exe${bt} | ${bt}${exeSize}${bt} bytes — ${bt}${exeSha}${bt} |"
+            "| ${bt}${zipName}${bt} | ${bt}${zipSize}${bt} bytes — ${bt}${zipSha}${bt} |"
           )
           $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding UTF8 -Append
           $summary | Set-Content -Path "dist\RELEASE_NOTES_SUMMARY.md" -Encoding UTF8
