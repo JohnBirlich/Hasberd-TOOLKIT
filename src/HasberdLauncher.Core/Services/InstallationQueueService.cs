@@ -508,6 +508,28 @@ public sealed class InstallationQueueService : IInstallationQueueService
             return _paths.TryResolvePath(item.OverrideExecutableRelativePath);
         }
 
+        // Prefer the explicit canonical MainExecutable first so a stray/alphabetically-earlier EXE
+        // inside the same Installer/ folder can never silently hijack execution.
+        if (!string.IsNullOrWhiteSpace(item.Entry.MainExecutable))
+        {
+            string? explicitMain = _paths.TryResolvePath(item.Entry.MainExecutable);
+            if (!string.IsNullOrWhiteSpace(explicitMain) && File.Exists(explicitMain))
+            {
+                return explicitMain;
+            }
+        }
+
+        // Next check explicit declared legacy aliases (e.g. StarDesk.exe, OfficeProPlus.exe, torbrowser-install-win64.exe).
+        foreach (string alias in item.Entry.AdditionalExecutables)
+        {
+            if (string.IsNullOrWhiteSpace(alias)) continue;
+            string? resolvedAlias = _paths.TryResolvePath(alias);
+            if (!string.IsNullOrWhiteSpace(resolvedAlias) && File.Exists(resolvedAlias))
+            {
+                return resolvedAlias;
+            }
+        }
+
         var snap = _availability.Inspect(item.Entry);
         if (item.Entry.ParsedProgramType == ProgramType.Installer || item.Entry.IsBrowser)
         {
