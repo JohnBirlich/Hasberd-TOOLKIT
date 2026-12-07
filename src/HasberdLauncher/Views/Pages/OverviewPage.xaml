@@ -147,9 +147,11 @@
                             <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,8,4"
                                     Command="{Binding OpenUsbInfoCommand}" Content="Подробно о USB / ISO" />
                             <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,8,4"
-                                    Command="{Binding EnsureUsbFoldersCommand}" Content="Создать папки USB v2.0" />
+                                    Command="{Binding EnsureUsbFoldersCommand}" Content="Создать все папки v2.1" />
                             <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,8,4"
                                     Command="{Binding ScanProgramsCommand}" Content="Сканировать Programs/" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,8,4"
+                                    Command="{Binding OpenAddAppsGuideCommand}" Content="Инструкция: свои apps" />
                             <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,0,4"
                                     Command="{Binding BackupConfigCommand}" Content="Бэкап JSON" />
                         </WrapPanel>
@@ -197,6 +199,104 @@
                     </StackPanel>
                 </Border>
             </Grid>
+
+            <!-- Multi-Drive Programs/ Auto-Detection & Folder Hierarchy Panel (v2.1.0) -->
+            <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,20" BorderBrush="#3322D3EE">
+                <StackPanel>
+                    <Grid Margin="0,0,0,10">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Автопроверка дисков и структура Programs/" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource BrushTextPrimary}" />
+                                <Border CornerRadius="5" Padding="7,1" Margin="8,0,0,0" Background="#2206B6D4" BorderBrush="#4422D3EE" BorderThickness="1">
+                                    <TextBlock Text="{Binding DetectedProgramsDrivesCount, StringFormat='Найдено Programs: {0}'}"
+                                               Foreground="#22D3EE" FontSize="10" FontWeight="Bold" />
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="{Binding ActiveStorageRootLabel}" FontFamily="{StaticResource AppMonoFontFamily}"
+                                       FontSize="10.5" Foreground="#60A5FA" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding DriveAuditSummaryText}" FontSize="11.5"
+                                       Foreground="{Binding DriveAuditAccentHex, Converter={StaticResource HexToBrushConverter}}"
+                                       TextWrapping="Wrap" Margin="0,2,0,0" />
+                        </StackPanel>
+
+                        <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal">
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,5" FontSize="11" Margin="0,0,6,0"
+                                    Visibility="{Binding HasExternalStorageActive, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    Command="{Binding ResetToLauncherStorageCommand}" Content="Вернуть диск USB" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,5" FontSize="11" Margin="0,0,6,0"
+                                    Command="{Binding OpenAddAppsGuideCommand}" Content="Инструкция (39 путей)" />
+                            <Button Style="{StaticResource PrimaryButtonStyle}" Padding="11,5" FontSize="11"
+                                    Command="{Binding AuditAllDrivesCommand}" Content="Проверить диски" />
+                        </StackPanel>
+                    </Grid>
+
+                    <ItemsControl ItemsSource="{Binding AuditedDrives}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Margin="0,0,0,6" Padding="11,8" CornerRadius="8"
+                                        Background="#111622" BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="1">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1.2*" />
+                                            <ColumnDefinition Width="120" />
+                                            <ColumnDefinition Width="135" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding DisplayTitle}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource BrushTextPrimary}" />
+                                                <Border CornerRadius="4" Padding="6,1" Margin="8,0,0,0"
+                                                        Background="{Binding BadgeBgHex, Converter={StaticResource HexToBrushConverter}}">
+                                                    <TextBlock Text="{Binding BadgeText}" FontSize="9.5" FontWeight="Bold"
+                                                               Foreground="{Binding BadgeAccentHex, Converter={StaticResource HexToBrushConverter}}" />
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock FontSize="10.5" Foreground="{StaticResource BrushTextMuted}" Margin="0,1,0,0">
+                                                <Run Text="{Binding DriveTypeLabel, Mode=OneWay}" />
+                                                <Run Text=" · " />
+                                                <Run Text="{Binding FileSystem, Mode=OneWay}" />
+                                                <Run Text=" · свободно " />
+                                                <Run Text="{Binding FormattedFreeSpace, Mode=OneWay}" />
+                                            </TextBlock>
+                                        </StackPanel>
+
+                                        <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="11"
+                                                   Foreground="{StaticResource BrushTextSecondary}"
+                                                   Text="{Binding CompletenessText}" />
+
+                                        <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="10.5"
+                                                   Foreground="#34D399"
+                                                   Text="{Binding CreatedCount, StringFormat='Создано: +{0}'}"
+                                                   Visibility="{Binding CreatedCount, Converter={StaticResource PositiveIntToVisibilityConverter}}" />
+
+                                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Style="{StaticResource PrimaryButtonStyle}" Padding="8,4" FontSize="10.5" Margin="0,0,5,0"
+                                                    Visibility="{Binding CanActivate, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                    Command="{Binding DataContext.ActivateDriveStorageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" Content="Использовать" />
+                                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="10.5" Margin="0,0,5,0"
+                                                    Visibility="{Binding CanRepair, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                    Command="{Binding DataContext.RepairDriveStructureCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" Content="Досоздать папки" />
+                                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="10.5" Margin="0,0,5,0"
+                                                    Visibility="{Binding CanInitialize, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                    Command="{Binding DataContext.InitializeDriveStructureCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" Content="Создать Programs/" />
+                                            <Button Style="{StaticResource GhostIconButtonStyle}" Width="26" Height="26"
+                                                    ToolTip="Открыть в Проводнике"
+                                                    Command="{Binding DataContext.OpenAuditedDriveProgramsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}">
+                                                <Path Data="{StaticResource IconFolder}" Fill="{StaticResource BrushTextSecondary}" Width="12" Height="12" Stretch="Uniform" />
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
 
             <!-- Recommended Apps for Active Profile -->
             <Grid Margin="0,0,0,10">

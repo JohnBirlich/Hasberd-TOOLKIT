@@ -1,6 +1,6 @@
-# Архитектура HASBERD TOOLKIT v2.0.0
+# Архитектура HASBERD TOOLKIT v2.1.0
 
-**HASBERD TOOLKIT v2.0.0** — полностью портативный **Launcher & Install Manager** для USB-накопителя **Ventoy** (Windows 10/11 x64, `exFAT`), написанный на **C# / .NET 10 / WPF** с нулевыми сторонними NuGet-зависимостями в `HasberdLauncher.Core` и публикацией в единый self-contained файл `HASBERD.exe`.
+**HASBERD TOOLKIT v2.1.0** — полностью портативный **Launcher & Install Manager** для USB-накопителя **Ventoy** (Windows 10/11 x64, `exFAT`), написанный на **C# / .NET 10 / WPF** с нулевыми сторонними NuGet-зависимостями в `HasberdLauncher.Core` и публикацией в единый self-contained файл `HASBERD.exe`.
 
 ---
 
@@ -12,29 +12,35 @@ Hasberd-TOOLKIT/
 │   ├── HasberdLauncher.Core/        # net10.0 — кроссплатформенная бизнес-логика и сервисы (0 NuGet)
 │   │   ├── Models/                  # AppEntry, AppsConfig, UserProfileType, ProgramType, SourceEntry,
 │   │   │                            # InstallationModels, BrowserModels, LauncherSettings, DriveStatusInfo,
-│   │   │                            # DiscoveredExecutable, ConfigLoadResult, CategoryDefinition, LaunchResult
+│   │   │                            # DriveProgramsModels, OnlineSearchModels, DiscoveredExecutable,
+│   │   │                            # ConfigLoadResult, CategoryDefinition, LaunchResult
 │   │   ├── Services/                # PortablePathService, AppsConfigService, ProfilesService, SourcesService,
+│   │   │                            # ProgramsStructureService (+ IDriveEnumerator), OnlineAppSearchService,
 │   │   │                            # AppAvailabilityService, ProgramLauncherService, ProgramScannerService,
 │   │   │                            # SystemProcessRunner, InstallationQueueService, VcRuntimesService,
-│   │   │                            # FileVerificationService, DownloadService, DriverCatalogService,
-│   │   │                            # DriveMonitorService, SettingsService, FileLoggerService
-│   │   └── Utilities/               # AtomicFileWriter, ByteSizeFormatter, CategoryCatalog, IdGenerator
+│   │   │                            # FileVerificationService, DownloadService (+ ExtractZipSafely),
+│   │   │                            # DriverCatalogService, DriveMonitorService, SettingsService, FileLoggerService
+│   │   └── Utilities/               # UsbHierarchyCatalog (39 программ + HOW_TO_ADD_APPS.txt),
+│   │                                # AtomicFileWriter, ByteSizeFormatter, CategoryCatalog, IdGenerator
 │   └── HasberdLauncher/             # net10.0-windows — чистое WPF-приложение (AssemblyName=HASBERD)
 │       ├── Assets/                  # hasberd.ico (7 размеров), hasberd-256.png
 │       ├── Converters/              # ValueConverters (+ EqualsToBool / EqualsToVisibility)
-│       ├── Defaults/                # apps.json (41 запись), profiles.json, sources.json, README.txt
+│       ├── Defaults/                # apps.json (41 запись), profiles.json, sources.json (GitHub/winget), README.txt
 │       ├── Native/                  # WindowDwmHelper, TrayIconManager, DeviceChangeListener (WM_DEVICECHANGE)
 │       ├── Services/                # IDialogService, DialogService, IIconExtractorService, IconExtractorService
 │       ├── Themes/                  # Colors.xaml, Icons.xaml, Controls.xaml, ScrollBar.xaml
-│       ├── ViewModels/              # MainViewModel + AppSection, AppCardViewModel, InstallQueueItemViewModel,
-│       │                            # SourceItemViewModel, SourceEditorViewModel, AppEditorViewModel,
-│       │                            # ScanProgramsViewModel, SettingsViewModel, UsbInfoViewModel, LogsViewModel
+│       ├── ViewModels/              # MainViewModel (+ partial MainViewModel.DrivesAndOnline.cs), AppSection,
+│       │                            # AppCardViewModel, InstallQueueItemViewModel, SourceItemViewModel,
+│       │                            # SourceEditorViewModel, AppEditorViewModel, ScanProgramsViewModel,
+│       │                            # SettingsViewModel, UsbInfoViewModel, LogsViewModel
 │       └── Views/
 │           ├── MainWindow.xaml(.cs) # Тёмная оболочка, сайдбар (6 групп), живой переключатель профилей
-│           ├── Pages/               # 10 модульных UserControl-страниц
-│           └── Dialogs/             # AppEditor, SourceEditor, ScanPrograms, Settings, UsbInfo, Logs, Confirm, Message
-├── tests/HasberdLauncher.Tests/     # net10.0 xUnit (покрывает все 18 сценариев v2.0.0)
-├── usb-template/                    # Эталонная структура USB Ventoy (синхронизирована с Defaults/)
+│           ├── Pages/               # 10 модульных UserControl-страниц (вкл. панель дисков и онлайн-поиск)
+│           └── Dialogs/             # AddAppsGuide, AppEditor, SourceEditor, ScanPrograms, Settings,
+│                                    # UsbInfo, Logs, Confirm, Message
+├── tests/HasberdLauncher.Tests/     # net10.0 xUnit (покрывает все сценарии v2.0.0 + v2.1.0)
+├── docs/                            # ARCHITECTURE.md, ADD_CUSTOM_APPS.md
+├── usb-template/                    # Эталонная структура USB (39 папок программ + HOW_TO_ADD_APPS.txt + Defaults/)
 ├── scripts/                         # publish.ps1, publish.bat, init-usb-structure.ps1
 └── .github/workflows/build.yml      # windows-latest CI/CD (тесты, single-file publish, ZIP + SHA256SUMS.txt)
 ```
@@ -43,11 +49,18 @@ Hasberd-TOOLKIT/
 
 ## 2. Ключевые архитектурные решения
 
-### 2.1 Портативность и относительные пути (`PortablePathService`)
+### 2.1 Портативность, относительные пути и внешнее хранилище (`PortablePathService`)
 - Корень приложения определяется через `Environment.ProcessPath` (корректно работает в `.NET 10` single-file self-contained).
 - Все пути в `apps.json` хранятся **относительно `HASBERD.exe`** (например, `../Programs/Shared/Network/Telegram/Portable/Telegram.exe`) с прямыми слэшами `/`.
+- Поддерживается сессионное переключение корня хранилища (`SetExternalStorageRoot(string?)` / `ActiveStorageRoot`): если пользователь подключает найденную `C:\Programs`, пути `../Programs`, `../Runtimes`, `../Drivers`, `../Scripts` прозрачно проецируются на `C:\`, тогда как конфиги и `Data/` остаются рядом с `HASBERD.exe`, а `ToPortablePath(...)` по-прежнему сохраняет 100% относительные пути.
 - Поддерживаются настраиваемые относительные переопределения папок в `Data/Settings.json` (`folderPaths: programs, runtimes, vcRuntimesSubfolder, drivers, scripts`) с защитой от path traversal (`..` и абсолютных путей).
 - При смене буквы диска USB, временном отключении (`WM_DEVICECHANGE`) или переносе на другой ПК ничего не ломается; запись ведётся через `AtomicFileWriter` (совместим с `exFAT`).
+
+### 2.2 Автопроверка дисков и онлайн-поиск (`ProgramsStructureService` & `OnlineAppSearchService`)
+- `UsbHierarchyCatalog` хранит единый канонический список из 39 программ с их точными подпапками (`Installer` / `Portable` / `Package`) и генератором `HOW_TO_ADD_APPS.txt`.
+- `ProgramsStructureService` (с внедряемым `IDriveEnumerator`) сканирует все готовые логические диски, досоздаёт недостающие подпапки **только** там, где папка `Programs` уже существует (если пользователь явно не нажал «Создать Programs/»), и никогда не трогает существующие файлы.
+- `OnlineAppSearchService` без сторонних библиотек обращается только к проверенным официальным источникам: прямым URL из `sources.json`, GitHub Releases API (извлекая `digest: sha256:...`), и манифестам `microsoft/winget-pkgs` (фильтрация strictly numeric версионных каталогов + натуральная сортировка версий + чистый C# YAML-парсер `ParseWingetInstallerYaml`).
+- `DownloadService` поддерживает перенос файлов между разными томами (`File.Copy` + `File.Delete` fallback при `IOException`) и безопасную распаковку ZIP (`ExtractZipSafely`) с защитой от **ZipSlip** и автоматическим снятием единственной корневой папки-обёртки.
 - Реестр Windows и `%AppData%` **не используются**.
 
 ### 2.2 Схема `apps.json` v2 и безопасная миграция (`AppsConfigService`)

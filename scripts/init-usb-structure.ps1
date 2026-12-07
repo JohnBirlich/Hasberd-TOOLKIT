@@ -1,65 +1,101 @@
 <#
 .SYNOPSIS
-    Создаёт стандартную структуру папок HASBERD TOOLKIT v2.0.0 на USB-флешке Ventoy.
-    Существующие файлы, ISO-образы, legacy v1 папки и конфигурации НЕ перезаписываются и НЕ удаляются.
+    Создаёт и проверяет полную структуру папок HASBERD TOOLKIT v2.1.0 на USB-накопителе
+    или на указанном диске (например C:\ или G:\), не удаляя и не перезаписывая существующие файлы.
+
+.DESCRIPTION
+    По умолчанию создаёт все 39 канонических папок программ (Shared / Basic / Advanced с подпапками
+    Installer, Portable, Package), Runtimes\Visual-C-Runtimes-All-in-One-Jul-2025, Drivers\{WiFi,
+    Bluetooth,Chipset,Audio,GPU,Other}, Scripts, PortableLauncher\Data\{Logs,Backups,Cache}
+    и копирует HOW_TO_ADD_APPS.txt (если файла ещё нет).
+
+    При указании -ScanAllDrives проверяет все подключённые диски Windows и автоматически
+    досоздаёт недостающие подпапки ТОЛЬКО на дисках, где уже существует папка Programs\.
+
 .EXAMPLE
-    .\scripts\init-usb-structure.ps1 -DriveLetter E
-    .\scripts\init-usb-structure.ps1 -DriveLetter E -CopyCompiledLauncher
+    .\scripts\init-usb-structure.ps1 -TargetRoot "G:\"
+.EXAMPLE
+    .\scripts\init-usb-structure.ps1 -ScanAllDrives
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
-    [ValidatePattern('^[A-Za-z]:?\\?$')]
-    [string]$DriveLetter,
+    [Parameter(Position = 0)]
+    [string]$TargetRoot = "",
 
-    [switch]$CopyCompiledLauncher
+    [switch]$ScanAllDrives,
+
+    [switch]$CopyDefaultConfigs
 )
 
-Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-$letter = $DriveLetter.Substring(0, 1).ToUpperInvariant()
-$usbRoot = "${letter}:\"
-
-if (-not (Test-Path $usbRoot)) {
-    throw "Диск $usbRoot не найден. Проверьте подключение USB-накопителя."
-}
-
-$driveInfo = Get-CimInstance -ClassName Win32_LogicalDisk -Filter "DeviceID='${letter}:'" -ErrorAction SilentlyContinue
-if ($null -ne $driveInfo) {
-    $fs = $driveInfo.FileSystem
-    $freeGb = [Math]::Round($driveInfo.FreeSpace / 1GB, 2)
-    $sizeGb = [Math]::Round($driveInfo.Size / 1GB, 2)
-    Write-Host "Целевой диск: $usbRoot ($($driveInfo.VolumeName)) | ФС: $fs | Свободно: $freeGb / $sizeGb ГБ" -ForegroundColor Cyan
-    if ($driveInfo.DriveType -ne 2) {
-        Write-Warning "Диск $usbRoot не помечен Windows как съёмный (DriveType=$($driveInfo.DriveType)). Убедитесь, что указали верную букву USB."
-    }
-}
-
-$folders = @(
-    "PortableLauncher",
-    "PortableLauncher\Data",
+$CanonicalFolders = @(
+    # PortableLauncher data folders
     "PortableLauncher\Data\Logs",
     "PortableLauncher\Data\Backups",
     "PortableLauncher\Data\Cache",
-    "Programs",
-    "Programs\Shared",
-    "Programs\Shared\Browsers",
-    "Programs\Shared\Utilities",
-    "Programs\Shared\Network",
-    "Programs\Shared\Other",
-    "Programs\Basic",
-    "Programs\Basic\Utilities",
-    "Programs\Basic\Archives",
-    "Programs\Advanced",
-    "Programs\Advanced\Utilities",
-    "Programs\Advanced\Network",
-    "Programs\Advanced\Development",
-    "Programs\Advanced\Diagnostics",
-    "Programs\Advanced\Other",
-    "Runtimes",
+
+    # Shared -> Browsers (6)
+    "Programs\Shared\Browsers\YandexBrowser\Installer",
+    "Programs\Shared\Browsers\Firefox\Installer",
+    "Programs\Shared\Browsers\DuckDuckGo\Installer",
+    "Programs\Shared\Browsers\TorBrowser\Installer",
+    "Programs\Shared\Browsers\Brave\Installer",
+    "Programs\Shared\Browsers\Chrome\Installer",
+
+    # Shared -> Utilities (1)
+    "Programs\Shared\Utilities\MemReduct\Portable",
+
+    # Shared -> Network (3)
+    "Programs\Shared\Network\StarDesk\Installer",
+    "Programs\Shared\Network\qBittorrent\Installer",
+    "Programs\Shared\Network\Telegram\Portable",
+
+    # Shared -> Other (2)
+    "Programs\Shared\Other\OfficeProPlus\Package",
+    "Programs\Shared\Other\Steam\Installer",
+
+    # Basic (2)
+    "Programs\Basic\Utilities\Happ\Installer",
+    "Programs\Basic\Archives\WinRAR\Installer",
+
+    # Advanced -> Utilities (11)
+    "Programs\Advanced\Utilities\Rufus\Portable",
+    "Programs\Advanced\Utilities\TinyTask\Portable",
+    "Programs\Advanced\Utilities\ADBAppControl\Portable",
+    "Programs\Advanced\Utilities\DDU\Package",
+    "Programs\Advanced\Utilities\MSIAfterburner\Installer",
+    "Programs\Advanced\Utilities\ProcessHacker\Portable",
+    "Programs\Advanced\Utilities\NvidiaProfileInspector\Portable",
+    "Programs\Advanced\Utilities\RevoUninstallerPro\Package",
+    "Programs\Advanced\Utilities\TotalCommander\Package",
+    "Programs\Advanced\Utilities\Recuva\Portable",
+    "Programs\Advanced\Utilities\DrWeb\Portable",
+
+    # Advanced -> Network (3)
+    "Programs\Advanced\Network\Happ\Installer",
+    "Programs\Advanced\Network\WinSCP\Portable",
+    "Programs\Advanced\Network\FileZilla\Installer",
+
+    # Advanced -> Development (1)
+    "Programs\Advanced\Development\VSCode\Installer",
+
+    # Advanced -> Diagnostics (9)
+    "Programs\Advanced\Diagnostics\CrystalDiskInfo\Portable",
+    "Programs\Advanced\Diagnostics\Speccy\Portable",
+    "Programs\Advanced\Diagnostics\ValiDrive\Portable",
+    "Programs\Advanced\Diagnostics\H2testw\Portable",
+    "Programs\Advanced\Diagnostics\HeavenBenchmark\Installer",
+    "Programs\Advanced\Diagnostics\GPU-Z\Portable",
+    "Programs\Advanced\Diagnostics\CPU-Z\Portable",
+    "Programs\Advanced\Diagnostics\HWiNFO\Portable",
+    "Programs\Advanced\Diagnostics\3DMark11\Installer",
+
+    # Advanced -> Other (1)
+    "Programs\Advanced\Other\Obsidian\Installer",
+
+    # Runtimes / Drivers / Scripts
     "Runtimes\Visual-C-Runtimes-All-in-One-Jul-2025",
-    "Drivers",
     "Drivers\WiFi",
     "Drivers\Bluetooth",
     "Drivers\Chipset",
@@ -69,37 +105,76 @@ $folders = @(
     "Scripts"
 )
 
-$created = 0
-foreach ($rel in $folders) {
-    $full = Join-Path $usbRoot $rel
-    if (-not (Test-Path $full)) {
-        New-Item -ItemType Directory -Path $full -Force | Out-Null
-        $created++
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+$TemplateGuide = Join-Path $RepoRoot "usb-template\Programs\HOW_TO_ADD_APPS.txt"
+$DefaultsDir = Join-Path $RepoRoot "src\HasberdLauncher\Defaults"
+
+function Ensure-RootStructure {
+    param(
+        [string]$RootPath,
+        [bool]$SkipLauncherData = $false
+    )
+
+    $created = 0
+    foreach ($rel in $CanonicalFolders) {
+        if ($SkipLauncherData -and $rel.StartsWith("PortableLauncher\", [System.StringComparison]::OrdinalIgnoreCase)) {
+            continue
+        }
+        $full = Join-Path $RootPath $rel
+        if (-not (Test-Path -LiteralPath $full)) {
+            New-Item -ItemType Directory -Path $full -Force | Out-Null
+            $created++
+        }
     }
+
+    $destGuide = Join-Path $RootPath "Programs\HOW_TO_ADD_APPS.txt"
+    if ((Test-Path -LiteralPath $TemplateGuide) -and (-not (Test-Path -LiteralPath $destGuide))) {
+        Copy-Item -LiteralPath $TemplateGuide -Destination $destGuide
+        Write-Host "  [+] Создана инструкция: $destGuide" -ForegroundColor Cyan
+    }
+
+    if ($CopyDefaultConfigs -and (-not $SkipLauncherData) -and (Test-Path -LiteralPath $DefaultsDir)) {
+        $launcherDir = Join-Path $RootPath "PortableLauncher"
+        foreach ($name in @("apps.json", "profiles.json", "sources.json", "README.txt")) {
+            $src = Join-Path $DefaultsDir $name
+            $dst = Join-Path $launcherDir $name
+            if ((Test-Path -LiteralPath $src) -and (-not (Test-Path -LiteralPath $dst))) {
+                Copy-Item -LiteralPath $src -Destination $dst
+                Write-Host "  [+] Скопирован конфиг: $dst" -ForegroundColor Cyan
+            }
+        }
+    }
+
+    Write-Host "[OK] $RootPath — создано недостающих папок: $created (все существующие файлы сохранены)." -ForegroundColor Green
 }
 
-$repoRoot = Split-Path -Parent $PSScriptRoot
-$templateLauncher = Join-Path $repoRoot "usb-template\PortableLauncher"
-$targetLauncher = Join-Path $usbRoot "PortableLauncher"
-
-foreach ($relFile in @("apps.json", "profiles.json", "sources.json", "README.txt", "Data\Settings.json")) {
-    $dst = Join-Path $targetLauncher $relFile
-    if (-not (Test-Path $dst)) {
-        Copy-Item (Join-Path $templateLauncher $relFile) $dst
-        Write-Host "Скопирован шаблон: $relFile" -ForegroundColor Gray
+if ($ScanAllDrives) {
+    $drives = [System.IO.DriveInfo]::GetDrives() | Where-Object { $_.IsReady }
+    $found = 0
+    foreach ($d in $drives) {
+        $programsPath = Join-Path $d.RootDirectory.FullName "Programs"
+        if (Test-Path -LiteralPath $programsPath -PathType Container) {
+            $found++
+            Write-Host "Обнаружена папка: $programsPath — проверка подпапок v2.1.0..." -ForegroundColor Yellow
+            Ensure-RootStructure -RootPath $d.RootDirectory.FullName -SkipLauncherData $true
+        }
     }
-    else {
-        Write-Host "Сохранён существующий файл: $relFile" -ForegroundColor DarkGray
+    if ($found -eq 0) {
+        Write-Host "Папка Programs\ не найдена ни на одном подключённом диске. Укажите -TargetRoot для создания новой структуры." -ForegroundColor Gray
     }
+    exit 0
 }
 
-if ($CopyCompiledLauncher) {
-    $compiledExe = Join-Path $repoRoot "dist\PortableLauncher\HASBERD.exe"
-    if (-not (Test-Path $compiledExe)) {
-        throw "Файл $compiledExe не найден. Сначала выполните .\scripts\publish.ps1"
-    }
-    Copy-Item $compiledExe (Join-Path $targetLauncher "HASBERD.exe") -Force
-    Write-Host "Скопирован HASBERD.exe -> $targetLauncher\HASBERD.exe" -ForegroundColor Green
+if ([string]::IsNullOrWhiteSpace($TargetRoot)) {
+    Write-Host "Использование:" -ForegroundColor Yellow
+    Write-Host "  .\scripts\init-usb-structure.ps1 -TargetRoot `"G:\`" [-CopyDefaultConfigs]"
+    Write-Host "  .\scripts\init-usb-structure.ps1 -ScanAllDrives"
+    exit 1
 }
 
-Write-Host "`nГотово! Создано новых папок v2.0.0: $created. Существующие файлы и ISO не затронуты." -ForegroundColor Green
+if (-not (Test-Path -LiteralPath $TargetRoot)) {
+    New-Item -ItemType Directory -Path $TargetRoot -Force | Out-Null
+}
+
+Write-Host "Инициализация структуры HASBERD TOOLKIT v2.1.0 в: $TargetRoot" -ForegroundColor Cyan
+Ensure-RootStructure -RootPath $TargetRoot -SkipLauncherData $false

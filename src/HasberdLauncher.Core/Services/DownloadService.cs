@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net.Http.Headers;
 using HasberdLauncher.Core.Models;
 
@@ -167,7 +168,16 @@ public sealed class DownloadService : IDownloadService, IDisposable
                 }
             }
 
-            File.Move(tempFile, destinationFilePath, overwrite: true);
+            try
+            {
+                File.Move(tempFile, destinationFilePath, overwrite: true);
+            }
+            catch (IOException)
+            {
+                // Cross-volume fallback (e.g. G:\PortableLauncher\Data\Cache -> C:\Programs\...)
+                File.Copy(tempFile, destinationFilePath, overwrite: true);
+                try { File.Delete(tempFile); } catch { /* cleaned up in finally */ }
+            }
             tempFile = string.Empty;
 
             _logger.Info("Download", $"Загрузка завершена ({received} байт): {destinationFilePath}");
@@ -192,6 +202,130 @@ public sealed class DownloadService : IDownloadService, IDisposable
         }
     }
 
+    public ZipExtractResult ExtractZipSafely(
+        string zipFilePath,
+        string destinationFolder,
+        bool deleteArchiveAfterExtract = false)
+    {
+        if (string.IsNullOrWhiteSpace(zipFilePath) || !File.Exists(zipFilePath))
+        {
+            return new ZipExtractResult(false, destinationFolder, 0, [], "ZIP-архив не найден.");
+        }
+
+        try
+        {
+            string fullDest = Path.GetFullPath(destinationFolder);
+            Directory.CreateDirectory(fullDest);
+            string destPrefix = fullDest.EndsWith(Path.DirectorySeparatorChar)
+                ? fullDest
+                : fullDest + Path.DirectorySeparatorChar;
+            StringComparison cmp = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+
+            var extractedExes = new List<string>();
+            int count = 0;
+
+            using (ZipArchive archive = ZipFile.OpenRead(zipFilePath))
+            {
+                // Detect whether all entries share a single top-level wrapper folder (common in portable zips)
+                string? commonRoot = DetectSingleWrapperFolder(archive);
+
+                foreach (ZipArchiveEntry entry in archive.Entries)
+                {
+                    if (string.IsNullOrEmpty(entry.FullName))
+                    {
+                        continue;
+                    }
+
+                    string relName = entry.FullName.Replace('\\', '/');
+                    if (commonRoot is not null && relName.StartsWith(commonRoot, StringComparison.OrdinalIgnoreCase))
+                    {
+                        relName = relName[commonRoot.Length..];
+                    }
+
+                    if (string.IsNullOrWhiteSpace(relName))
+                    {
+                        continue;
+                    }
+
+                    // Strict ZipSlip path-traversal guard
+                    string targetPath = Path.GetFullPath(Path.Combine(fullDest, relName.Replace('/', Path.DirectorySeparatorChar)));
+                    if (!targetPath.StartsWith(destPrefix, cmp) &&
+                        !string.Equals(targetPath, fullDest, cmp))
+                    {
+                        throw new IOException($"Обнаружен небезопасный путь в архиве (ZipSlip): {entry.FullName}");
+                    }
+
+                    if (relName.EndsWith('/'))
+                    {
+                        Directory.CreateDirectory(targetPath);
+                        continue;
+                    }
+
+                    string? parentDir = Path.GetDirectoryName(targetPath);
+                    if (!string.IsNullOrWhiteSpace(parentDir))
+                    {
+                        Directory.CreateDirectory(parentDir);
+                    }
+
+                    entry.ExtractToFile(targetPath, overwrite: true);
+                    count++;
+
+                    if (targetPath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
+                        targetPath.EndsWith(".msi", StringComparison.OrdinalIgnoreCase))
+                    {
+                        extractedExes.Add(targetPath);
+                    }
+                }
+            }
+
+            if (deleteArchiveAfterExtract)
+            {
+                try { File.Delete(zipFilePath); } catch { /* ignore */ }
+            }
+
+            _logger.Info("Download", $"Распакован ZIP ({count} файлов) -> {fullDest}");
+            return new ZipExtractResult(true, fullDest, count, extractedExes, null);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            _logger.Error("Download", $"Ошибка распаковки ZIP {zipFilePath}: {ex.Message}", ex);
+            return new ZipExtractResult(false, destinationFolder, 0, [], ex.Message);
+        }
+    }
+
+    private static string? DetectSingleWrapperFolder(ZipArchive archive)
+    {
+        string? top = null;
+        foreach (ZipArchiveEntry e in archive.Entries)
+        {
+            if (string.IsNullOrWhiteSpace(e.FullName)) continue;
+            string norm = e.FullName.Replace('\\', '/').TrimStart('/');
+            int slash = norm.IndexOf('/');
+            if (slash <= 0)
+            {
+                return null; // File lives directly in archive root
+            }
+
+            string candidate = norm[..(slash + 1)];
+            if (candidate is "../" or "./")
+            {
+                return null; // Never strip path-traversal or dot segments
+            }
+            if (top is null)
+            {
+                top = candidate;
+            }
+            else if (!string.Equals(top, candidate, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+        }
+
+        return top;
+    }
+
     public void Dispose()
     {
         if (_ownsClient)
@@ -212,7 +346,7 @@ public sealed class DownloadService : IDownloadService, IDisposable
         {
             Timeout = TimeSpan.FromMinutes(15)
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("HASBERD-TOOLKIT/2.0 (Windows NT 10.0; Win64; x64)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("HASBERD-TOOLKIT/2.1 (Windows NT 10.0; Win64; x64)");
         return client;
     }
 

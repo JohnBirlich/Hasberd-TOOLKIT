@@ -19,6 +19,7 @@ public sealed class DialogService : IDialogService
     private readonly IProgramLauncherService _launcher;
     private readonly IProgramScannerService _scanner;
     private readonly IIconExtractorService _iconExtractor;
+    private readonly IProgramsStructureService _programsStructure;
     private readonly Func<int> _getLogRetentionDays;
 
     public DialogService(
@@ -28,6 +29,7 @@ public sealed class DialogService : IDialogService
         IProgramLauncherService launcher,
         IProgramScannerService scanner,
         IIconExtractorService iconExtractor,
+        IProgramsStructureService programsStructure,
         Func<int> getLogRetentionDays)
     {
         _paths = paths;
@@ -36,6 +38,7 @@ public sealed class DialogService : IDialogService
         _launcher = launcher;
         _scanner = scanner;
         _iconExtractor = iconExtractor;
+        _programsStructure = programsStructure;
         _getLogRetentionDays = getLogRetentionDays;
     }
 
@@ -124,6 +127,13 @@ public sealed class DialogService : IDialogService
     {
         var vm = new UsbInfoViewModel(_driveMonitor, _paths, _launcher, onFoldersCreated);
         var dialog = new UsbInfoDialog(vm);
+        AttachOwner(dialog);
+        dialog.ShowDialog();
+    }
+
+    public void ShowAddAppsGuide()
+    {
+        var dialog = new AddAppsGuideDialog(_launcher, _programsStructure, _paths.ActiveStorageRoot);
         AttachOwner(dialog);
         dialog.ShowDialog();
     }

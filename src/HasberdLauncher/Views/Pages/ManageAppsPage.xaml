@@ -29,6 +29,10 @@
 
                 <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
                     <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,0"
+                            Command="{Binding OpenAddAppsGuideCommand}" Content="Инструкция" />
+                    <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,0"
+                            Command="{Binding AuditAllDrivesCommand}" Content="Проверить диски" />
+                    <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,0"
                             Command="{Binding BackupConfigCommand}" Content="Бэкап конфигов" />
                     <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,0"
                             Command="{Binding ScanProgramsCommand}" Content="Сканировать USB" />

@@ -304,9 +304,23 @@
                                 <TextBlock Text="Сканировать USB" FontSize="12.5" />
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource SidebarUtilityButtonStyle}" Margin="6,1" Padding="10,7"
+                                Command="{Binding OpenAddAppsGuideCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconLog}" Fill="#34D399" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0" />
+                                <TextBlock Text="Как добавить свои apps" FontSize="12.5" />
+                            </StackPanel>
+                        </Button>
 
                         <!-- SYSTEM -->
                         <TextBlock Text="SYSTEM" Style="{StaticResource SidebarSectionLabelStyle}" />
+                        <Button Style="{StaticResource SidebarUtilityButtonStyle}" Margin="6,1" Padding="10,7"
+                                Command="{Binding AuditAllDrivesCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconFolder}" Fill="#22D3EE" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0" />
+                                <TextBlock Text="Проверить диски" FontSize="12.5" />
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource SidebarUtilityButtonStyle}" Margin="6,1" Padding="10,7"
                                 Command="{Binding OpenUsbInfoCommand}">
                             <StackPanel Orientation="Horizontal">

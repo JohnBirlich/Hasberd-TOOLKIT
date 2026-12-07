@@ -112,6 +112,9 @@
                                         <MenuItem Header="Открыть папку программы" Style="{StaticResource ModernMenuItemStyle}"
                                                   Command="{Binding PlacementTarget.Tag.OpenAppFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                   CommandParameter="{Binding}" />
+                                        <MenuItem Header="Найти / скачать в интернете" Style="{StaticResource ModernMenuItemStyle}"
+                                                  Command="{Binding PlacementTarget.Tag.FindCardOnlineCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  CommandParameter="{Binding}" />
                                         <MenuItem Header="Копировать относительный путь" Style="{StaticResource ModernMenuItemStyle}"
                                                   Command="{Binding PlacementTarget.Tag.CopyRelativePathCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                   CommandParameter="{Binding}" />
@@ -221,6 +224,7 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <Button Style="{StaticResource PrimaryButtonStyle}" Padding="10,7" FontSize="12"
                                                 Content="{Binding PrimaryActionLabel}"
@@ -228,19 +232,26 @@
                                                 Command="{Binding DataContext.LaunchAppCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}" />
                                         <Button Grid.Column="1" Style="{StaticResource GhostIconButtonStyle}" Width="30" Height="30" Margin="5,0,0,0"
+                                                ToolTip="Найти и скачать официальную версию из интернета"
+                                                Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}"
+                                                Command="{Binding DataContext.FindCardOnlineCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}">
+                                            <Path Data="{StaticResource IconDownload}" Fill="#22D3EE" Width="13" Height="13" Stretch="Uniform" />
+                                        </Button>
+                                        <Button Grid.Column="2" Style="{StaticResource GhostIconButtonStyle}" Width="30" Height="30" Margin="3,0,0,0"
                                                 ToolTip="Добавить в очередь установки"
                                                 Visibility="{Binding CanQueueForInstall, Converter={StaticResource BoolToVisibilityConverter}}"
                                                 Command="{Binding DataContext.QueueSingleAppCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}">
                                             <Path Data="{StaticResource IconQueue}" Fill="{StaticResource BrushTextSecondary}" Width="13" Height="13" Stretch="Uniform" />
                                         </Button>
-                                        <Button Grid.Column="2" Style="{StaticResource GhostIconButtonStyle}" Width="30" Height="30" Margin="3,0,0,0"
+                                        <Button Grid.Column="3" Style="{StaticResource GhostIconButtonStyle}" Width="30" Height="30" Margin="3,0,0,0"
                                                 ToolTip="Открыть папку на USB"
                                                 Command="{Binding DataContext.OpenAppFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}">
                                             <Path Data="{StaticResource IconFolder}" Fill="{StaticResource BrushTextSecondary}" Width="13" Height="13" Stretch="Uniform" />
                                         </Button>
-                                        <Button Grid.Column="3" Style="{StaticResource GhostIconButtonStyle}" Width="30" Height="30" Margin="3,0,0,0"
+                                        <Button Grid.Column="4" Style="{StaticResource GhostIconButtonStyle}" Width="30" Height="30" Margin="3,0,0,0"
                                                 ToolTip="Редактировать"
                                                 Command="{Binding DataContext.EditAppCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}">

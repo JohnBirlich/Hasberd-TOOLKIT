@@ -3,7 +3,8 @@ using HasberdLauncher.Core.Models;
 namespace HasberdLauncher.ViewModels;
 
 /// <summary>
-/// Observable wrapper for a SourceEntry in sources.json linked with optional local USB status.
+/// Observable wrapper for a SourceEntry in sources.json linked with optional local USB/drive status
+/// and online lookup metadata (GitHub Releases / Microsoft winget-pkgs / Portable availability).
 /// </summary>
 public sealed class SourceItemViewModel : ObservableObject
 {
@@ -12,6 +13,7 @@ public sealed class SourceItemViewModel : ObservableObject
     private string _statusMessage = string.Empty;
     private string _localFileState = "Локальный файл не проверен";
     private string _localStateAccentHex = "#94A3B8";
+    private string _targetRelativeFolder = string.Empty;
     private bool _hasLocalFile;
     private bool _allowAlternativeSources;
 
@@ -32,6 +34,14 @@ public sealed class SourceItemViewModel : ObservableObject
     public bool HasOfficialWebsite => !string.IsNullOrWhiteSpace(Entry.OfficialWebsite);
     public string DirectDownloadUrl => Entry.DirectDownloadUrl;
     public bool HasDirectDownloadUrl => !string.IsNullOrWhiteSpace(Entry.DirectDownloadUrl);
+    public string GitHubRepo => Entry.GitHubRepo;
+    public bool HasGitHubRepo => !string.IsNullOrWhiteSpace(Entry.GitHubRepo);
+    public string WingetId => Entry.WingetId;
+    public bool HasWingetId => !string.IsNullOrWhiteSpace(Entry.WingetId);
+    public bool CanResolveOnline => HasDirectDownloadUrl || HasGitHubRepo || HasWingetId;
+    public bool? HasPortableVersion => Entry.HasPortableVersion;
+    public string DistributionNote => Entry.DistributionNote;
+    public bool HasDistributionNote => !string.IsNullOrWhiteSpace(Entry.DistributionNote);
     public string AlternativeSource => Entry.AlternativeSource;
     public string AlternativeSourceName => Entry.AlternativeSourceName;
     public bool HasAlternativeSource => !string.IsNullOrWhiteSpace(Entry.AlternativeSource);
@@ -41,14 +51,41 @@ public sealed class SourceItemViewModel : ObservableObject
     public string Notes => Entry.Notes;
     public bool HasNotes => !string.IsNullOrWhiteSpace(Entry.Notes);
 
+    public bool HasDistributionBadge => Entry.HasPortableVersion.HasValue;
+    public string DistributionBadgeText => Entry.HasPortableVersion switch
+    {
+        true => "Есть Portable",
+        false => "Только Installer (нет Portable)",
+        null => string.Empty
+    };
+    public string DistributionBadgeHex => Entry.HasPortableVersion == true ? "#22D3EE" : "#FBBF24";
+    public string DistributionBadgeBgHex => Entry.HasPortableVersion == true ? "#2206B6D4" : "#26F59E0B";
+
+    public string TargetRelativeFolder
+    {
+        get => _targetRelativeFolder;
+        private set
+        {
+            if (SetProperty(ref _targetRelativeFolder, value))
+            {
+                OnPropertyChanged(nameof(HasTargetRelativeFolder));
+            }
+        }
+    }
+
+    public bool HasTargetRelativeFolder => !string.IsNullOrWhiteSpace(TargetRelativeFolder);
+
     public string PriorityLabel
     {
         get
         {
-            if (HasDirectDownloadUrl) return "Официальный (прямая ссылка)";
+            if (HasDirectDownloadUrl) return "Официальный (прямой URL)";
+            if (HasGitHubRepo && HasWingetId) return "GitHub + winget-pkgs";
+            if (HasGitHubRepo) return "GitHub Releases (онлайн)";
+            if (HasWingetId) return "Microsoft winget-pkgs";
             if (HasOfficialWebsite) return "Официальный сайт";
             if (CanUseAlternativeSource) return $"Альтернатива ({AlternativeSourceName})";
-            return "Локальный файл USB";
+            return "Локальный файл";
         }
     }
 
@@ -104,12 +141,14 @@ public sealed class SourceItemViewModel : ObservableObject
             HasLocalFile = card.IsAvailable || card.HasInstaller || card.HasPortable;
             LocalFileState = card.StateDisplayName;
             LocalStateAccentHex = card.StateAccentHex;
+            TargetRelativeFolder = card.RelativePath;
         }
         else
         {
             HasLocalFile = false;
             LocalFileState = "Нет карточки в apps.json";
             LocalStateAccentHex = "#64748B";
+            TargetRelativeFolder = string.Empty;
         }
 
         OnPropertyChanged(nameof(CanUseAlternativeSource));
@@ -129,6 +168,10 @@ public sealed class SourceItemViewModel : ObservableObject
         Entry.Architecture = updated.Architecture;
         Entry.Sha256 = updated.Sha256;
         Entry.RequiresAdmin = updated.RequiresAdmin;
+        Entry.GitHubRepo = updated.GitHubRepo;
+        Entry.WingetId = updated.WingetId;
+        Entry.HasPortableVersion = updated.HasPortableVersion;
+        Entry.DistributionNote = updated.DistributionNote;
         Entry.Notes = updated.Notes;
         OnPropertyChanged(string.Empty);
     }

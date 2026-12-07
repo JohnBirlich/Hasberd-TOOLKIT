@@ -14,6 +14,7 @@ public partial class App : Application
     private SingleInstanceGuard? _instanceGuard;
     private ILoggerService? _logger;
     private DownloadService? _downloadService;
+    private OnlineAppSearchService? _onlineSearchService;
     private MainViewModel? _mainViewModel;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -44,7 +45,7 @@ public partial class App : Application
         _logger = new FileLoggerService(pathService);
         RegisterGlobalExceptionHandlers();
 
-        _logger.Info("App", $"Запуск HASBERD TOOLKIT v2.0.0 из каталога: {pathService.BaseDirectory}");
+        _logger.Info("App", $"Запуск HASBERD TOOLKIT v2.1.0 из каталога: {pathService.BaseDirectory}");
 
         var settingsService = new SettingsService(pathService, _logger);
         LauncherSettings settings = settingsService.Load();
@@ -56,7 +57,9 @@ public partial class App : Application
         var availabilityService = new AppAvailabilityService(pathService);
         var verificationService = new FileVerificationService();
         _downloadService = new DownloadService(pathService, _logger);
+        _onlineSearchService = new OnlineAppSearchService(_logger);
         var driveMonitor = new DriveMonitorService(pathService, _logger);
+        var programsStructure = new ProgramsStructureService(pathService, _logger);
         var launcherService = new ProgramLauncherService(pathService, _logger, availabilityService);
         var scannerService = new ProgramScannerService(pathService);
         var processRunner = new SystemProcessRunner();
@@ -72,6 +75,7 @@ public partial class App : Application
             launcherService,
             scannerService,
             iconExtractor,
+            programsStructure,
             () => _mainViewModel?.CurrentSettings.LogRetentionDays ?? settings.LogRetentionDays);
 
         _mainViewModel = new MainViewModel(
@@ -85,6 +89,8 @@ public partial class App : Application
             _downloadService,
             settingsService,
             driveMonitor,
+            programsStructure,
+            _onlineSearchService,
             launcherService,
             installQueueService,
             vcRuntimesService,
@@ -100,7 +106,8 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        _logger?.Info("App", "Завершение работы HASBERD TOOLKIT v2.0.0.");
+        _logger?.Info("App", "Завершение работы HASBERD TOOLKIT v2.1.0.");
+        _onlineSearchService?.Dispose();
         _downloadService?.Dispose();
         _instanceGuard?.Dispose();
         base.OnExit(e);

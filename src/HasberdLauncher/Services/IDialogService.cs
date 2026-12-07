@@ -26,5 +26,6 @@ public interface IDialogService
     LauncherSettings? ShowSettings(LauncherSettings currentSettings);
     void ShowLogs();
     void ShowUsbInfo(Action? onFoldersCreated = null);
+    void ShowAddAppsGuide();
     IReadOnlyList<AppEntry>? ShowScanPrograms(IReadOnlyList<AppEntry> existingEntries);
 }

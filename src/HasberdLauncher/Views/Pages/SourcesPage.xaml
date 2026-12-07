@@ -32,7 +32,115 @@
         </Border>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,16,24,24">
-            <ItemsControl ItemsSource="{Binding FilteredSources}">
+            <StackPanel>
+                <!-- Live Online App Search Panel (GitHub Releases + Microsoft winget-pkgs) -->
+                <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,16" BorderBrush="#448B5CF6">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8">
+                            <StackPanel>
+                                <TextBlock Text="Поиск и загрузка приложений из интернета" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource BrushTextPrimary}" />
+                                <TextBlock Text="Только проверенные официальные источники: прямые ссылки, GitHub Releases API и Microsoft winget-pkgs (с SHA-256)."
+                                           FontSize="11" Foreground="{StaticResource BrushTextMuted}" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <Button HorizontalAlignment="Right" VerticalAlignment="Top"
+                                    Style="{StaticResource SecondaryButtonStyle}" Padding="9,4" FontSize="10.5"
+                                    Command="{Binding OpenAddAppsGuideCommand}" Content="Инструкция по папкам" />
+                        </Grid>
+
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Margin="0,0,8,0"
+                                     Tag="Название (Steam, Rufus, 7zip), Winget ID (Valve.Steam) или GitHub (owner/repo)..."
+                                     Text="{Binding OnlineSearchQuery, UpdateSourceTrigger=PropertyChanged}">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Return" Command="{Binding SearchOnlineCommand}" />
+                                </TextBox.InputBindings>
+                            </TextBox>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Button Style="{StaticResource PrimaryButtonStyle}" Padding="13,6" FontSize="11.5" Margin="0,0,5,0"
+                                        Command="{Binding SearchOnlineCommand}" Content="Найти в сети" />
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" FontSize="11" Margin="0,0,4,0"
+                                        Command="{Binding OpenOnlineWebSearchCommand}" CommandParameter="google" Content="Google"
+                                        ToolTip="Открыть поиск официального сайта в Google" />
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" FontSize="11" Margin="0,0,4,0"
+                                        Command="{Binding OpenOnlineWebSearchCommand}" CommandParameter="bing" Content="Bing"
+                                        ToolTip="Открыть поиск официального сайта в Bing" />
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Padding="8,6" FontSize="11"
+                                        Command="{Binding ClearOnlineSearchCommand}" Content="✕" ToolTip="Очистить результаты" />
+                            </StackPanel>
+                        </Grid>
+
+                        <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,6"
+                                     Style="{StaticResource ModernProgressBarStyle}"
+                                     Visibility="{Binding IsOnlineSearching, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                        <TextBlock Text="{Binding OnlineSearchStatus}" FontSize="11" Foreground="#93C5FD" TextWrapping="Wrap" />
+
+                        <ItemsControl ItemsSource="{Binding OnlineSearchResults}" Margin="0,10,0,0"
+                                      Visibility="{Binding HasOnlineSearchResults, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Margin="0,0,0,7" Padding="12,9" CornerRadius="9"
+                                            Background="#101521" BorderBrush="#338B5CF6" BorderThickness="1">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Margin="0,0,12,0">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource BrushTextPrimary}" />
+                                                    <Border CornerRadius="4" Padding="6,1" Margin="7,0,0,0" Background="#241E293B">
+                                                        <TextBlock Text="{Binding SourceKind}" FontSize="9.5" FontWeight="Bold"
+                                                                   Foreground="{Binding SourceKindHex, Converter={StaticResource HexToBrushConverter}}" />
+                                                    </Border>
+                                                    <Border CornerRadius="4" Padding="6,1" Margin="5,0,0,0"
+                                                            Background="{Binding FormatBadgeBgHex, Converter={StaticResource HexToBrushConverter}}">
+                                                        <TextBlock Text="{Binding FormatBadgeText}" FontSize="9.5" FontWeight="SemiBold"
+                                                                   Foreground="{Binding FormatBadgeHex, Converter={StaticResource HexToBrushConverter}}" />
+                                                    </Border>
+                                                    <Border CornerRadius="4" Padding="5,1" Margin="5,0,0,0" Background="#2210B981"
+                                                            Visibility="{Binding IsInCatalog, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                        <TextBlock Text="В каталоге" FontSize="9" Foreground="#34D399" FontWeight="Bold" />
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock FontSize="10.5" Foreground="{StaticResource BrushTextMuted}" Margin="0,2,0,0">
+                                                    <Run Text="{Binding Publisher, Mode=OneWay}" Foreground="{StaticResource BrushTextSecondary}" />
+                                                    <Run Text=" · v" />
+                                                    <Run Text="{Binding Version, Mode=OneWay}" />
+                                                    <Run Text=" · " />
+                                                    <Run Text="{Binding License, Mode=OneWay}" />
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding Description}" FontSize="11" Foreground="{StaticResource BrushTextSubtle}"
+                                                           TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Button Style="{StaticResource PrimaryButtonStyle}" Padding="10,5" FontSize="11" Margin="0,0,5,0"
+                                                        Visibility="{Binding CanResolveRelease, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                        Command="{Binding DataContext.ResolveAndDownloadOnlineResultCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}" Content="Скачать / Релиз" />
+                                                <Button Style="{StaticResource SecondaryButtonStyle}" Padding="9,5" FontSize="11" Margin="0,0,5,0"
+                                                        Visibility="{Binding IsInCatalog, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}"
+                                                        Command="{Binding DataContext.AddOnlineResultToCatalogCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}" Content="+ В каталог" />
+                                                <Button Style="{StaticResource SecondaryButtonStyle}" Padding="9,5" FontSize="11"
+                                                        Command="{Binding DataContext.OpenOnlineResultWebsiteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}" Content="Сайт" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <ItemsControl ItemsSource="{Binding FilteredSources}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border Margin="0,0,0,10" Padding="15,12" CornerRadius="11"
@@ -65,6 +173,20 @@
                                                     Visibility="{Binding HasExpectedSha256, Converter={StaticResource BoolToVisibilityConverter}}">
                                                 <TextBlock Text="SHA-256" FontSize="9" Foreground="#34D399" FontWeight="Bold" />
                                             </Border>
+                                            <Border CornerRadius="4" Padding="6,1" Margin="4,0,0,0"
+                                                    Background="{Binding DistributionBadgeBgHex, Converter={StaticResource HexToBrushConverter}}"
+                                                    Visibility="{Binding HasDistributionBadge, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <TextBlock Text="{Binding DistributionBadgeText}" FontSize="9" FontWeight="SemiBold"
+                                                           Foreground="{Binding DistributionBadgeHex, Converter={StaticResource HexToBrushConverter}}" />
+                                            </Border>
+                                            <Border CornerRadius="4" Padding="5,1" Margin="4,0,0,0" Background="#228B5CF6"
+                                                    Visibility="{Binding HasGitHubRepo, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <TextBlock Text="GitHub" FontSize="9" Foreground="#C4B5FD" FontWeight="Bold" />
+                                            </Border>
+                                            <Border CornerRadius="4" Padding="5,1" Margin="4,0,0,0" Background="#2210B981"
+                                                    Visibility="{Binding HasWingetId, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <TextBlock Text="winget" FontSize="9" Foreground="#6EE7B7" FontWeight="Bold" />
+                                            </Border>
                                         </StackPanel>
                                         <TextBlock FontSize="11" Foreground="{StaticResource BrushTextMuted}" Margin="0,2,0,0">
                                             <Run Text="Издатель: " />
@@ -73,6 +195,9 @@
                                         <TextBlock Text="{Binding OfficialWebsite}" FontFamily="{StaticResource AppMonoFontFamily}" FontSize="10.5"
                                                    Foreground="#60A5FA" TextTrimming="CharacterEllipsis"
                                                    Visibility="{Binding HasOfficialWebsite, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                        <TextBlock Text="{Binding DistributionNote}" FontSize="10.5" Foreground="#FDE68A"
+                                                   TextWrapping="Wrap" Margin="0,2,0,0"
+                                                   Visibility="{Binding HasDistributionNote, Converter={StaticResource BoolToVisibilityConverter}}" />
                                         <TextBlock Text="{Binding Notes}" FontSize="10.5" Foreground="{StaticResource BrushTextSubtle}"
                                                    TextWrapping="Wrap" Margin="0,2,0,0"
                                                    Visibility="{Binding HasNotes, Converter={StaticResource BoolToVisibilityConverter}}" />
@@ -95,9 +220,10 @@
                                                 Command="{Binding DataContext.OpenSourceWebsiteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}" Content="Сайт" ToolTip="Открыть официальный сайт разработчика" />
                                         <Button Style="{StaticResource PrimaryButtonStyle}" Padding="9,5" FontSize="11" Margin="0,0,5,0"
-                                                Visibility="{Binding HasDirectDownloadUrl, Converter={StaticResource BoolToVisibilityConverter}}"
-                                                Command="{Binding DataContext.DownloadFromSourceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                CommandParameter="{Binding}" Content="Скачать" ToolTip="Проверить размер (HEAD) и скачать с подтверждением" />
+                                                Visibility="{Binding CanResolveOnline, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                Command="{Binding DataContext.ResolveSourceOnlineCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" Content="Найти / Скачать"
+                                                ToolTip="Найти актуальный официальный релиз (прямой URL / GitHub / winget-pkgs) и скачать с подтверждением" />
                                         <Button Style="{StaticResource SecondaryButtonStyle}" Padding="8,5" FontSize="10.5" Margin="0,0,5,0"
                                                 Visibility="{Binding CanUseAlternativeSource, Converter={StaticResource BoolToVisibilityConverter}}"
                                                 Command="{Binding DataContext.OpenAlternativeSourceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -134,6 +260,7 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            </StackPanel>
         </ScrollViewer>
     </Grid>
 </UserControl>

@@ -60,9 +60,15 @@
                         <CheckBox Style="{StaticResource ToggleSwitchStyle}" Margin="0,0,0,6"
                                   IsChecked="{Binding PreferSilentInstall, Mode=TwoWay}"
                                   Content="Предпочитать тихую установку (только для проверенных ключей)" />
-                        <CheckBox Style="{StaticResource ToggleSwitchStyle}"
+                        <CheckBox Style="{StaticResource ToggleSwitchStyle}" Margin="0,0,0,6"
                                   IsChecked="{Binding AllowAlternativeSources, Mode=TwoWay}"
                                   Content="Разрешить альтернативные источники (SoftPortal, по запросу)" />
+                        <CheckBox Style="{StaticResource ToggleSwitchStyle}" Margin="0,0,0,6"
+                                  IsChecked="{Binding AutoCheckDrivesForPrograms, Mode=TwoWay}"
+                                  Content="При запуске проверять все диски на наличие папки Programs (C:\Programs, G:\Programs...)" />
+                        <CheckBox Style="{StaticResource ToggleSwitchStyle}"
+                                  IsChecked="{Binding AutoCreateMissingSubfolders, Mode=TwoWay}"
+                                  Content="Автоматически досоздавать недостающие подпапки внутри найденной Programs" />
                     </StackPanel>
                 </Border>
 

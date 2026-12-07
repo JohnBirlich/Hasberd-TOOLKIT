@@ -21,8 +21,19 @@ public sealed class SourceEditorViewModel : ObservableObject
     private string _alternativeSourceName;
     private string _sha256;
     private bool _requiresAdmin;
+    private string _githubRepo;
+    private string _wingetId;
+    private string _selectedPortableMode;
+    private string _distributionNote;
     private string _notes;
     private string _validationError = string.Empty;
+
+    public IReadOnlyList<string> PortableModeOptions { get; } =
+    [
+        "Не указано",
+        "Есть Portable-версия",
+        "Только Installer (нет Portable)"
+    ];
 
     public SourceEditorViewModel(SourceEntry? existing = null)
     {
@@ -38,6 +49,15 @@ public sealed class SourceEditorViewModel : ObservableObject
         _alternativeSourceName = existing?.AlternativeSourceName ?? "SoftPortal";
         _sha256 = existing?.Sha256 ?? string.Empty;
         _requiresAdmin = existing?.RequiresAdmin ?? false;
+        _githubRepo = existing?.GitHubRepo ?? string.Empty;
+        _wingetId = existing?.WingetId ?? string.Empty;
+        _selectedPortableMode = existing?.HasPortableVersion switch
+        {
+            true => "Есть Portable-версия",
+            false => "Только Installer (нет Portable)",
+            null => "Не указано"
+        };
+        _distributionNote = existing?.DistributionNote ?? string.Empty;
         _notes = existing?.Notes ?? string.Empty;
 
         SaveCommand = new RelayCommand(Save);
@@ -140,6 +160,30 @@ public sealed class SourceEditorViewModel : ObservableObject
         set => SetProperty(ref _requiresAdmin, value);
     }
 
+    public string GitHubRepo
+    {
+        get => _githubRepo;
+        set => SetProperty(ref _githubRepo, value);
+    }
+
+    public string WingetId
+    {
+        get => _wingetId;
+        set => SetProperty(ref _wingetId, value);
+    }
+
+    public string SelectedPortableMode
+    {
+        get => _selectedPortableMode;
+        set => SetProperty(ref _selectedPortableMode, value);
+    }
+
+    public string DistributionNote
+    {
+        get => _distributionNote;
+        set => SetProperty(ref _distributionNote, value);
+    }
+
     public string Notes
     {
         get => _notes;
@@ -176,6 +220,15 @@ public sealed class SourceEditorViewModel : ObservableObject
         AlternativeSourceName = string.IsNullOrWhiteSpace(AlternativeSourceName) ? "SoftPortal" : AlternativeSourceName.Trim(),
         Sha256 = Sha256.Trim().Replace(" ", string.Empty).ToUpperInvariant(),
         RequiresAdmin = RequiresAdmin,
+        GitHubRepo = SourcesService.SanitizeGitHubRepo(GitHubRepo),
+        WingetId = WingetId.Trim(),
+        HasPortableVersion = SelectedPortableMode switch
+        {
+            "Есть Portable-версия" => true,
+            "Только Installer (нет Portable)" => false,
+            _ => null
+        },
+        DistributionNote = DistributionNote.Trim(),
         Notes = Notes.Trim()
     };
 

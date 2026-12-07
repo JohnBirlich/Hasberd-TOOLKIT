@@ -22,7 +22,7 @@ namespace HasberdLauncher.ViewModels;
 /// - Visual C++ Runtimes All-in-One BAT inspector & safe runner
 /// - Drivers & Scripts browser, Catalog Management, Settings, Logs, USB/Ventoy monitor
 /// </summary>
-public sealed class MainViewModel : ObservableObject, IDisposable
+public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
     private readonly IPathService _paths;
     private readonly ILoggerService _logger;
@@ -139,6 +139,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         IDownloadService downloader,
         ISettingsService settingsService,
         IDriveMonitorService driveMonitor,
+        IProgramsStructureService programsStructure,
+        IOnlineAppSearchService onlineSearch,
         IProgramLauncherService launcher,
         IInstallationQueueService installQueue,
         IVcRuntimesService vcRuntimes,
@@ -157,6 +159,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _downloader = downloader;
         _settingsService = settingsService;
         _driveMonitor = driveMonitor;
+        _programsStructure = programsStructure;
+        _onlineSearch = onlineSearch;
         _launcher = launcher;
         _installQueue = installQueue;
         _vcRuntimes = vcRuntimes;
@@ -173,7 +177,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _profilesConfig = _profilesService.CreateDefaultConfig();
 
         Version? asmVer = Assembly.GetExecutingAssembly().GetName().Version;
-        AppVersion = asmVer is not null ? $"v{asmVer.Major}.{asmVer.Minor}.{Math.Max(0, asmVer.Build)}" : "v2.0.0";
+        AppVersion = asmVer is not null ? $"v{asmVer.Major}.{asmVer.Minor}.{Math.Max(0, asmVer.Build)}" : "v2.1.0";
 
         _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4.5) };
         _toastTimer.Tick += (_, _) =>
@@ -296,6 +300,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _toastTimer.Stop();
             IsToastVisible = false;
         });
+
+        InitDrivesAndOnlineCommands();
     }
 
     public event EventHandler? RequestMinimizeToTray;
@@ -1074,6 +1080,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         _ = _logger.CleanupOldLogs(_settings.LogRetentionDays);
         RefreshAll(showToast: false, reloadIcons: true);
+
+        if (_settings.AutoCheckDrivesForPrograms)
+        {
+            RunMultiDriveProgramsAudit(
+                autoCreate: _settings.AutoCreateMissingSubfolders,
+                showToast: false,
+                autoActivateIfLauncherMissing: true);
+        }
     }
 
     public void RefreshAll(bool showToast, bool reloadIcons)
@@ -1701,6 +1715,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         created.Id = IdGenerator.EnsureUnique(created.Id, created.Name, usedIds);
         if (string.IsNullOrWhiteSpace(created.SourceId)) created.SourceId = created.Id;
 
+        _programsStructure.EnsureAppFolder(created, out _, out _);
+
         var card = CreateCard(created);
         _allCards.Add(card);
 
@@ -1727,6 +1743,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         AppEntry? updated = _dialogs.ShowAppEditor(snapshot);
         if (updated is null) return;
 
+        _programsStructure.EnsureAppFolder(updated, out _, out _);
         card.ApplyUpdatedEntry(updated, _paths, _availability);
 
         if (SaveAppsConfig(out string? err))
@@ -2772,19 +2789,26 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void EnsureUsbFolders()
     {
-        int created = _driveMonitor.EnsureUsbFolderStructure(out string? err);
-        if (err is not null)
+        var result = _programsStructure.EnsureHierarchyAtRoot(
+            _paths.ActiveStorageRoot,
+            _allCards.Select(c => c.Entry),
+            createProgramsIfMissing: true,
+            autoCreateMissing: true,
+            createGuideFile: true);
+
+        if (result.ErrorMessage is not null)
         {
-            _dialogs.ShowMessage("Ошибка", $"Не удалось создать папки USB: {err}", null, DialogTone.Error);
+            _dialogs.ShowMessage("Ошибка", $"Не удалось создать папки: {result.ErrorMessage}", null, DialogTone.Error);
             return;
         }
 
+        RunMultiDriveProgramsAudit(autoCreate: false, showToast: false);
         RefreshDriveStatus(checkAvailabilityOnReconnect: false);
         RefreshVcRuntimes();
         RefreshDriversAndScripts();
-        ShowToast(created > 0
-            ? $"Создано недостающих папок USB: {created}."
-            : "Все стандартные папки USB v2.0 уже существуют.", "#10B981");
+        ShowToast(result.CreatedCount > 0
+            ? $"Создано недостающих папок (39 программ + Runtimes/Drivers/Scripts): {result.CreatedCount}."
+            : $"Все стандартные папки v2.1 ({result.ExpectedFolderCount}) уже существуют.", "#10B981");
     }
 
     private void OpenFolderOrCreate(string folderPath, string label)
@@ -2919,5 +2943,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _iconLoadCts?.Dispose();
         _downloadCts?.Cancel();
         _downloadCts?.Dispose();
+        _onlineSearchCts?.Cancel();
+        _onlineSearchCts?.Dispose();
     }
 }

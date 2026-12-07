@@ -79,8 +79,15 @@ public sealed class DefaultsCatalogTests
         }
     }
 
+    private static readonly Dictionary<string, string> VerifiedDirectDownloadUrls = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["steam"] = "https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe",
+        ["browser-firefox"] = "https://download.mozilla.org/?product=firefox-latest-ssl&os=win64&lang=ru",
+        ["vscode"] = "https://update.code.visualstudio.com/latest/win32-x64-user/stable"
+    };
+
     [Fact]
-    public void DefaultSourcesJson_CoversEveryCatalogEntryWithHttpsAndNoFabricatedDirectUrls()
+    public void DefaultSourcesJson_CoversEveryCatalogEntryWithHttpsAndOnlyVerifiedDirectUrls()
     {
         string path = Path.Combine(RepoRoot, "src", "HasberdLauncher", "Defaults", "sources.json");
         var sources = JsonSerializer.Deserialize<SourcesConfig>(File.ReadAllText(path));
@@ -92,7 +99,51 @@ public sealed class DefaultsCatalogTests
         foreach (SourceEntry src in sources.Sources)
         {
             Assert.StartsWith("https://", src.OfficialWebsite, StringComparison.OrdinalIgnoreCase);
-            Assert.Equal(string.Empty, src.DirectDownloadUrl);
+
+            if (VerifiedDirectDownloadUrls.TryGetValue(src.Id, out string? expectedUrl))
+            {
+                Assert.Equal(expectedUrl, src.DirectDownloadUrl);
+            }
+            else
+            {
+                Assert.Equal(string.Empty, src.DirectDownloadUrl);
+            }
+
+            if (!string.IsNullOrWhiteSpace(src.GitHubRepo))
+            {
+                string[] parts = src.GitHubRepo.Split('/');
+                Assert.Equal(2, parts.Length);
+                Assert.All(parts, p => Assert.False(string.IsNullOrWhiteSpace(p)));
+            }
+
+            if (!string.IsNullOrWhiteSpace(src.WingetId))
+            {
+                Assert.Contains('.', src.WingetId);
+                Assert.DoesNotContain(' ', src.WingetId);
+            }
+        }
+
+        // Steam explicitly has no official Portable edition
+        SourceEntry steam = sources.Sources.Single(s => s.Id == "steam");
+        Assert.False(steam.HasPortableVersion);
+        Assert.Equal("Valve.Steam", steam.WingetId);
+    }
+
+    [Fact]
+    public void UsbTemplate_ContainsAll39CanonicalProgramFoldersAndCustomAppsGuide()
+    {
+        Assert.Equal(39, HasberdLauncher.Core.Utilities.UsbHierarchyCatalog.BuiltInProgramFolders.Count);
+
+        string templateRoot = Path.Combine(RepoRoot, "usb-template");
+        Assert.True(File.Exists(Path.Combine(templateRoot, "Programs", "HOW_TO_ADD_APPS.txt")));
+
+        foreach (var spec in HasberdLauncher.Core.Utilities.UsbHierarchyCatalog.BuiltInProgramFolders)
+        {
+            string dir = Path.Combine(
+                templateRoot,
+                "Programs",
+                spec.RelativeToPrograms.Replace('/', Path.DirectorySeparatorChar));
+            Assert.True(Directory.Exists(dir), $"Missing usb-template folder: Programs/{spec.RelativeToPrograms}");
         }
     }
 

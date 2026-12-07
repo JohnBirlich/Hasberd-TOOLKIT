@@ -94,6 +94,10 @@ public sealed class SourcesService : ISourcesService
                     Architecture = string.IsNullOrWhiteSpace(raw.Architecture) ? "x64" : raw.Architecture.Trim(),
                     Sha256 = (raw.Sha256 ?? string.Empty).Trim().Replace(" ", string.Empty).ToUpperInvariant(),
                     RequiresAdmin = raw.RequiresAdmin,
+                    GitHubRepo = SanitizeGitHubRepo(raw.GitHubRepo),
+                    WingetId = raw.WingetId?.Trim() ?? string.Empty,
+                    HasPortableVersion = raw.HasPortableVersion,
+                    DistributionNote = raw.DistributionNote?.Trim() ?? string.Empty,
                     Notes = raw.Notes?.Trim() ?? string.Empty
                 });
             }
@@ -151,6 +155,10 @@ public sealed class SourcesService : ISourcesService
                             Architecture = string.IsNullOrWhiteSpace(s.Architecture) ? "x64" : s.Architecture.Trim(),
                             Sha256 = (s.Sha256 ?? string.Empty).Trim().Replace(" ", string.Empty).ToUpperInvariant(),
                             RequiresAdmin = s.RequiresAdmin,
+                            GitHubRepo = SanitizeGitHubRepo(s.GitHubRepo),
+                            WingetId = s.WingetId?.Trim() ?? string.Empty,
+                            HasPortableVersion = s.HasPortableVersion,
+                            DistributionNote = s.DistributionNote?.Trim() ?? string.Empty,
                             Notes = s.Notes?.Trim() ?? string.Empty
                         };
                     })
@@ -197,6 +205,28 @@ public sealed class SourcesService : ISourcesService
         }
 
         return string.Empty;
+    }
+
+    public static string SanitizeGitHubRepo(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return string.Empty;
+        }
+
+        string trimmed = raw.Trim();
+        if (trimmed.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase))
+        {
+            trimmed = trimmed["https://github.com/".Length..];
+        }
+        else if (trimmed.StartsWith("http://github.com/", StringComparison.OrdinalIgnoreCase))
+        {
+            trimmed = trimmed["http://github.com/".Length..];
+        }
+
+        trimmed = trimmed.Trim('/');
+        string[] parts = trimmed.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2 ? $"{parts[0]}/{parts[1]}" : string.Empty;
     }
 
     private void TryBackupCorrupted(string sourcePath)

@@ -166,6 +166,20 @@ public sealed class LauncherSettings
     [JsonPropertyName("allowAlternativeSources")]
     public bool AllowAlternativeSources { get; set; }
 
+    /// <summary>
+    /// When true, checks all ready drives on startup for an existing Programs/ folder (e.g. C:\Programs, G:\Programs).
+    /// Never creates a brand-new Programs/ folder on drives that do not already have one.
+    /// </summary>
+    [JsonPropertyName("autoCheckDrivesForPrograms")]
+    public bool AutoCheckDrivesForPrograms { get; set; } = true;
+
+    /// <summary>
+    /// When true, automatically creates missing folders and subfolders inside any existing Programs/ directory
+    /// detected during drive check (without deleting or overwriting existing files).
+    /// </summary>
+    [JsonPropertyName("autoCreateMissingSubfolders")]
+    public bool AutoCreateMissingSubfolders { get; set; } = true;
+
     [JsonPropertyName("minimizeToTrayOnMinimize")]
     public bool MinimizeToTrayOnMinimize { get; set; }
 
@@ -317,6 +331,8 @@ public sealed class LauncherSettings
             ShowMissingApplications = ShowMissingApplications,
             PreferSilentInstall = PreferSilentInstall,
             AllowAlternativeSources = AllowAlternativeSources,
+            AutoCheckDrivesForPrograms = AutoCheckDrivesForPrograms,
+            AutoCreateMissingSubfolders = AutoCreateMissingSubfolders,
             MinimizeToTrayOnMinimize = MinimizeToTrayOnMinimize,
             MinimizeToTrayOnClose = MinimizeToTrayOnClose,
             MinimizeToTrayOnLaunch = MinimizeToTrayOnLaunch,

@@ -51,6 +51,31 @@ public sealed class SourceEntry
     [JsonPropertyName("requiresAdmin")]
     public bool RequiresAdmin { get; set; }
 
+    /// <summary>
+    /// Optional official GitHub repository in "owner/repo" format for live GitHub Releases lookup.
+    /// </summary>
+    [JsonPropertyName("githubRepo")]
+    public string GitHubRepo { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Optional official Microsoft winget-pkgs identifier (e.g. "Valve.Steam", "Mozilla.Firefox")
+    /// for live verified installer URL and SHA-256 lookup.
+    /// </summary>
+    [JsonPropertyName("wingetId")]
+    public string WingetId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Whether the vendor publishes an official Portable build (false e.g. for Steam, Chrome, VS Code).
+    /// </summary>
+    [JsonPropertyName("hasPortableVersion")]
+    public bool? HasPortableVersion { get; set; }
+
+    /// <summary>
+    /// Short user-facing note explaining distribution format (e.g. installer-only vs portable ZIP).
+    /// </summary>
+    [JsonPropertyName("distributionNote")]
+    public string DistributionNote { get; set; } = string.Empty;
+
     [JsonPropertyName("notes")]
     public string Notes { get; set; } = string.Empty;
 
@@ -67,6 +92,10 @@ public sealed class SourceEntry
         Architecture = Architecture,
         Sha256 = Sha256,
         RequiresAdmin = RequiresAdmin,
+        GitHubRepo = GitHubRepo,
+        WingetId = WingetId,
+        HasPortableVersion = HasPortableVersion,
+        DistributionNote = DistributionNote,
         Notes = Notes
     };
 }

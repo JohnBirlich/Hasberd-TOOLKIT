@@ -14,6 +14,18 @@ public interface IPathService
     /// <summary>Parent container representing the USB/Ventoy root (e.g. E:\).</summary>
     string UsbContainerDirectory { get; }
 
+    /// <summary>
+    /// Active library root used for Programs/, Runtimes/, Drivers/, and Scripts/.
+    /// Equals UsbContainerDirectory unless the user switches to a detected drive such as C:\.
+    /// </summary>
+    string ActiveStorageRoot { get; }
+
+    /// <summary>True when ActiveStorageRoot points to a different root than UsbContainerDirectory.</summary>
+    bool IsUsingExternalStorageRoot { get; }
+
+    /// <summary>Current normalized folder path overrides.</summary>
+    FolderPathOverrides CurrentFolderOverrides { get; }
+
     /// <summary>OS filesystem root (e.g. E:\) suitable for DriveInfo.</summary>
     string DriveRoot { get; }
 
@@ -65,6 +77,13 @@ public interface IPathService
     /// <summary>Applies configurable relative folder overrides loaded from Settings.json.</summary>
     void ApplyFolderOverrides(FolderPathOverrides? overrides);
 
+    /// <summary>
+    /// Optionally redirects Programs/, Runtimes/, Drivers/, and Scripts/ resolution to a detected
+    /// drive root (e.g. C:\ when C:\Programs exists) for the current session without writing drive letters into apps.json.
+    /// Pass null/empty to restore UsbContainerDirectory.
+    /// </summary>
+    void SetExternalStorageRoot(string? rootDirectory);
+
     /// <summary>Resolves a relative or absolute configured path to a canonical OS path.</summary>
     string? TryResolvePath(string? configuredPath);
 
@@ -80,6 +99,6 @@ public interface IPathService
     /// <summary>Ensures Data, Data/Logs, Data/Backups, and Data/Cache directories exist beside HASBERD.exe.</summary>
     void EnsureLauncherDataDirectories();
 
-    /// <summary>Gets the canonical expected v2.0 USB subdirectories under Programs/, Runtimes/, Drivers/, and Scripts/.</summary>
-    IReadOnlyList<string> GetExpectedUsbRelativeFolders();
+    /// <summary>Gets the canonical expected v2.1 USB subdirectories under Programs/ (including all 39 program folders), Runtimes/, Drivers/, and Scripts/.</summary>
+    IReadOnlyList<string> GetExpectedUsbRelativeFolders(IEnumerable<AppEntry>? customApps = null);
 }

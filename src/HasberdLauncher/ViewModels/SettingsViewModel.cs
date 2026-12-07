@@ -108,6 +108,32 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
+    public bool AutoCheckDrivesForPrograms
+    {
+        get => _workingCopy.AutoCheckDrivesForPrograms;
+        set
+        {
+            if (_workingCopy.AutoCheckDrivesForPrograms != value)
+            {
+                _workingCopy.AutoCheckDrivesForPrograms = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public bool AutoCreateMissingSubfolders
+    {
+        get => _workingCopy.AutoCreateMissingSubfolders;
+        set
+        {
+            if (_workingCopy.AutoCreateMissingSubfolders != value)
+            {
+                _workingCopy.AutoCreateMissingSubfolders = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     public bool MinimizeToTrayOnMinimize
     {
         get => _workingCopy.MinimizeToTrayOnMinimize;
@@ -311,6 +337,8 @@ public sealed class SettingsViewModel : ObservableObject
         ShowMissingApplications = defaults.ShowMissingApplications;
         PreferSilentInstall = defaults.PreferSilentInstall;
         AllowAlternativeSources = defaults.AllowAlternativeSources;
+        AutoCheckDrivesForPrograms = defaults.AutoCheckDrivesForPrograms;
+        AutoCreateMissingSubfolders = defaults.AutoCreateMissingSubfolders;
         MinimizeToTrayOnMinimize = defaults.MinimizeToTrayOnMinimize;
         MinimizeToTrayOnClose = defaults.MinimizeToTrayOnClose;
         MinimizeToTrayOnLaunch = defaults.MinimizeToTrayOnLaunch;

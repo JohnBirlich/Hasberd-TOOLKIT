@@ -45,5 +45,7 @@
       "includeVcRuntimesInInstall": false,
       "preferredSearchBrowserId": "system-default"
     }
-  }
+  },
+  "autoCheckDrivesForPrograms": true,
+  "autoCreateMissingSubfolders": true
 }

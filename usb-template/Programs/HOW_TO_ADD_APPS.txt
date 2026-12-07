@@ -1,0 +1,149 @@
+================================================================================
+  HASBERD TOOLKIT v2.1.0 — Инструкция по структуре папок и добавлению программ
+================================================================================
+
+Этот файл создаётся автоматически (существующий файл не перезаписывается).
+Откройте также интерактивную инструкцию прямо в HASBERD.exe:
+  • Левое меню → «Как добавить свои apps»
+  • «Обзор и USB» → «Инструкция (39 путей)»
+  • «Управление каталогом» → «Инструкция»
+
+--------------------------------------------------------------------------------
+1. АВТОПРОВЕРКА ДИСКОВ (C:\Programs, D:\Programs, G:\Programs)
+--------------------------------------------------------------------------------
+• При запуске (и по кнопке «Проверить диски») HASBERD TOOLKIT проверяет все
+  подключённые готовые диски Windows на наличие папки `Programs`.
+• Если папка `Programs` на диске УЖЕ существует (например, `C:\Programs` или
+  `G:\Programs`), программа проверяет все папки и подпапки канонической иерархии
+  (39 встроенных программ + Runtimes + Drivers + Scripts + ваши добавленные
+  программы из `apps.json`) и АВТОМАТИЧЕСКИ создаёт недостающие.
+• Существующие файлы НИКОГДА не удаляются и не перезаписываются.
+• На дисках, где папки `Programs` нет, ничего самовольно не создаётся (только
+  по явному нажатию кнопки «Создать Programs/»).
+• Включено/отключается в «Настройках»:
+    - autoCheckDrivesForPrograms (по умолчанию true)
+    - autoCreateMissingSubfolders (по умолчанию true)
+• Если на флешке рядом с `HASBERD.exe` папки `Programs` ещё нет, но найдена
+  например `C:\Programs`, лаунчер прозрачно подключит её для текущей сессии.
+  При этом все пути в `apps.json` остаются 100% относительными (`../Programs/...`).
+
+--------------------------------------------------------------------------------
+2. ПРАВИЛО РАЗМЕЩЕНИЯ СВОИХ ПРИЛОЖЕНИЙ
+--------------------------------------------------------------------------------
+  <ДИСК>:\Programs\<Профиль>\<Категория>\<ИмяПрограммы>\<Тип>\файл.exe
+
+Где:
+  • <Профиль>:
+      Shared    — общие программы (1 копия видна и в Basic, и в Advanced)
+      Basic     — обычный / базовый профиль
+      Advanced  — продвинутый / технический профиль
+  • <Категория>:
+      Browsers, Utilities, Network, Development, Diagnostics,
+      Archives, Multimedia, Other
+  • <Тип> (подпапка):
+      Portable\  — автономная портативная программа (запуск с диска, WorkingDirectory
+                   указывает на папку программы, без копирования на диск C:)
+      Installer\ — установщик .exe / .msi (запускается только по вашему действию)
+      Package\   — комплектная папка со множеством DLL/конфигов (копируйте целиком!)
+
+ВАЖНО для программ БЕЗ Portable-версии (например Steam):
+  Steam, Google Chrome, Mozilla Firefox, WinRAR, qBittorrent, MSI Afterburner,
+  Obsidian, FileZilla и др. НЕ имеют официальной Portable-версии.
+  Размещайте их официальные установщики в подпапке `Installer\`, например:
+    Programs\Shared\Other\Steam\Installer\SteamSetup.exe
+
+--------------------------------------------------------------------------------
+3. ТРИ СПОСОБА ДОБАВИТЬ СВОЮ ПРОГРАММУ В КАТАЛОГ
+--------------------------------------------------------------------------------
+Способ A — Скопировать папку и запустить автосканер (самый быстрый):
+  1. Поместите программу в `Programs\<Профиль>\<Категория>\<Имя>\<Тип>\`.
+     Пример: `Programs\Advanced\Utilities\MyTool\Portable\MyTool.exe`
+  2. В HASBERD.exe нажмите «Сканировать USB» в левой панели.
+  3. Сканер сам определит профиль, категорию и тип (Portable/Installer/Package).
+  4. Отметьте найденные файлы и нажмите «Добавить выбранные».
+
+Способ B — Вручную через диалог «+ Добавить» (Ctrl+N):
+  1. Нажмите «+ Добавить» в верхней панели или в «Управление каталогом».
+  2. Укажите название, профили (Basic / Advanced / оба), категорию и тип.
+  3. Нажмите «Обзор...» и выберите `.exe` или `.msi`.
+  4. Путь автоматически преобразуется в относительный (`../Programs/...`).
+  5. При сохранении отсутствующая папка создастся автоматически.
+
+Способ C — Поиск и загрузка из интернета (раздел «Источники (sources)»):
+  1. Откройте раздел «Источники (sources)».
+  2. Введите название (например `Steam`, `Telegram`, `Rufus`, `7zip`),
+     Microsoft Winget ID (`Valve.Steam`, `7zip.7zip`) или GitHub `owner/repo`.
+  3. Нажмите «Найти в сети» → «Скачать / Релиз».
+  4. Проверьте хост, размер файла, версию, SHA-256 и папку назначения.
+  5. Подтвердите загрузку. Для ZIP-архивов лаунчер предложит безопасную
+     распаковку (с защитой от ZipSlip). Скачанные EXE НИКОГДА не запускаются
+     автоматически!
+
+--------------------------------------------------------------------------------
+4. ПОЛНАЯ ТАБЛИЦА 39 ВСТРОЕННЫХ ПУТЕЙ
+--------------------------------------------------------------------------------
+[Shared — общие программы (12)]
+  Programs\Shared\Browsers\YandexBrowser\Installer\Yandex.exe
+  Programs\Shared\Browsers\Firefox\Installer\FirefoxSetup.exe
+  Programs\Shared\Browsers\DuckDuckGo\Installer\DuckDuckGo.exe
+  Programs\Shared\Browsers\TorBrowser\Installer\torbrowser-install-win64.exe
+  Programs\Shared\Browsers\Brave\Installer\BraveBrowserSetup.exe
+  Programs\Shared\Browsers\Chrome\Installer\ChromeSetup.exe
+  Programs\Shared\Utilities\MemReduct\Portable\memreduct.exe
+  Programs\Shared\Network\StarDesk\Installer\StarDeskSetup.exe
+  Programs\Shared\Network\qBittorrent\Installer\qbittorrent_x64_setup.exe
+  Programs\Shared\Network\Telegram\Portable\Telegram.exe
+  Programs\Shared\Other\OfficeProPlus\Package\setup.exe
+  Programs\Shared\Other\Steam\Installer\SteamSetup.exe
+
+[Basic — базовый профиль (2)]
+  Programs\Basic\Utilities\Happ\Installer\setup-Happ.x64.exe
+  Programs\Basic\Archives\WinRAR\Installer\winrar-x64.exe
+
+[Advanced — продвинутый профиль (25)]
+  Programs\Advanced\Utilities\Rufus\Portable\rufus.exe
+  Programs\Advanced\Utilities\TinyTask\Portable\tinytask.exe
+  Programs\Advanced\Utilities\ADBAppControl\Portable\ADBAppControl.exe
+  Programs\Advanced\Utilities\DDU\Package\Display Driver Uninstaller.exe
+  Programs\Advanced\Utilities\MSIAfterburner\Installer\MSIAfterburnerSetup.exe
+  Programs\Advanced\Utilities\ProcessHacker\Portable\ProcessHacker.exe
+  Programs\Advanced\Utilities\NvidiaProfileInspector\Portable\nvidiaProfileInspector.exe
+  Programs\Advanced\Utilities\RevoUninstallerPro\Package\RevoUninPro.exe
+  Programs\Advanced\Utilities\TotalCommander\Package\TOTALCMD64.EXE
+  Programs\Advanced\Utilities\Recuva\Portable\recuva64.exe
+  Programs\Advanced\Utilities\DrWeb\Portable\cureit.exe
+  Programs\Advanced\Network\Happ\Installer\setup-Happ.x64.exe
+  Programs\Advanced\Network\WinSCP\Portable\WinSCP.exe
+  Programs\Advanced\Network\FileZilla\Installer\FileZilla_win64-setup.exe
+  Programs\Advanced\Development\VSCode\Installer\VSCodeUserSetup-x64.exe
+  Programs\Advanced\Diagnostics\CrystalDiskInfo\Portable\DiskInfo64.exe
+  Programs\Advanced\Diagnostics\Speccy\Portable\Speccy64.exe
+  Programs\Advanced\Diagnostics\ValiDrive\Portable\ValiDrive.exe
+  Programs\Advanced\Diagnostics\H2testw\Portable\h2testw.exe
+  Programs\Advanced\Diagnostics\HeavenBenchmark\Installer\Unigine_Heaven-4.0.exe
+  Programs\Advanced\Diagnostics\GPU-Z\Portable\GPU-Z.exe
+  Programs\Advanced\Diagnostics\CPU-Z\Portable\cpuz_x64.exe
+  Programs\Advanced\Diagnostics\HWiNFO\Portable\HWiNFO64.exe
+  Programs\Advanced\Diagnostics\3DMark11\Installer\3DMark11-setup.exe
+  Programs\Advanced\Other\Obsidian\Installer\ObsidianSetup.exe
+
+[Дополнительные папки в корне диска]
+  Runtimes\Visual-C-Runtimes-All-in-One-Jul-2025\   (install_all.bat и vcredist)
+  Drivers\WiFi\
+  Drivers\Bluetooth\
+  Drivers\Chipset\
+  Drivers\Audio\
+  Drivers\GPU\
+  Drivers\Other\
+  Scripts\
+  PortableLauncher\Data\{Logs, Backups, Cache}\
+
+--------------------------------------------------------------------------------
+5. ПРИМЕЧАНИЯ ПО ИМЕНАМ ФАЙЛОВ И БЕЗОПАСНОСТИ
+--------------------------------------------------------------------------------
+• Имя файла может отличаться (например rufus-4.6p.exe): откройте карточку
+  в «Редактировать» и выберите актуальный файл через «Обзор...».
+• Удаление карточки в лаунчере НЕ удаляет файлы на диске.
+• Перед ручным редактированием apps.json нажмите «Бэкап JSON» — копия
+  сохранится в PortableLauncher\Data\Backups\.
+================================================================================

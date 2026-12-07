@@ -1,48 +1,23 @@
 using HasberdLauncher.Core.Models;
+using HasberdLauncher.Core.Utilities;
 
 namespace HasberdLauncher.Core.Services;
 
 /// <summary>
 /// Drive-letter-independent path service rooted at the directory containing HASBERD.exe.
 /// Safe for single-file self-contained .NET 10 builds on exFAT USB drives.
-/// Supports configurable folder overrides via Data/Settings.json.
+/// Supports configurable folder overrides via Data/Settings.json and optional session-scoped
+/// switching to a detected external Programs/ root (e.g. C:\Programs) while keeping apps.json 100% relative.
 /// </summary>
 public sealed class PortablePathService : IPathService
 {
-    public static readonly IReadOnlyList<string> DriverSubfolders =
-    [
-        "WiFi",
-        "Bluetooth",
-        "Chipset",
-        "Audio",
-        "GPU",
-        "Other"
-    ];
-
-    public static readonly IReadOnlyList<string> SharedProgramSubfolders =
-    [
-        "Browsers",
-        "Utilities",
-        "Network",
-        "Other"
-    ];
-
-    public static readonly IReadOnlyList<string> BasicProgramSubfolders =
-    [
-        "Utilities",
-        "Archives"
-    ];
-
-    public static readonly IReadOnlyList<string> AdvancedProgramSubfolders =
-    [
-        "Utilities",
-        "Network",
-        "Development",
-        "Diagnostics",
-        "Other"
-    ];
+    public static readonly IReadOnlyList<string> DriverSubfolders = UsbHierarchyCatalog.DriverSubfolders;
+    public static readonly IReadOnlyList<string> SharedProgramSubfolders = UsbHierarchyCatalog.SharedCategorySubfolders;
+    public static readonly IReadOnlyList<string> BasicProgramSubfolders = UsbHierarchyCatalog.BasicCategorySubfolders;
+    public static readonly IReadOnlyList<string> AdvancedProgramSubfolders = UsbHierarchyCatalog.AdvancedCategorySubfolders;
 
     private FolderPathOverrides _overrides = new();
+    private string? _externalStorageRoot;
 
     public PortablePathService(string? baseDirectoryOverride = null, FolderPathOverrides? folderOverrides = null)
     {
@@ -74,6 +49,16 @@ public sealed class PortablePathService : IPathService
 
     public string BaseDirectory { get; }
     public string UsbContainerDirectory { get; }
+    public string ActiveStorageRoot => string.IsNullOrWhiteSpace(_externalStorageRoot)
+        ? UsbContainerDirectory
+        : _externalStorageRoot;
+    public bool IsUsingExternalStorageRoot =>
+        !string.IsNullOrWhiteSpace(_externalStorageRoot) &&
+        !string.Equals(
+            TrimTrailingSeparators(_externalStorageRoot),
+            TrimTrailingSeparators(UsbContainerDirectory),
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    public FolderPathOverrides CurrentFolderOverrides => _overrides.Clone();
     public string DriveRoot { get; }
     public string AppsConfigPath { get; }
     public string ProfilesConfigPath { get; }
@@ -95,14 +80,28 @@ public sealed class PortablePathService : IPathService
     {
         _overrides = (overrides ?? new FolderPathOverrides()).Clone();
         _overrides.Normalize();
+        RefreshStorageDirectories();
+    }
 
-        ProgramsDirectory = CombineUsbRelative(_overrides.Programs);
-        RuntimesDirectory = CombineUsbRelative(_overrides.Runtimes);
-        VcRuntimesDirectory = Path.Combine(
-            RuntimesDirectory,
-            _overrides.VcRuntimesSubfolder.Replace('/', Path.DirectorySeparatorChar));
-        DriversDirectory = CombineUsbRelative(_overrides.Drivers);
-        ScriptsDirectory = CombineUsbRelative(_overrides.Scripts);
+    public void SetExternalStorageRoot(string? rootDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(rootDirectory))
+        {
+            _externalStorageRoot = null;
+        }
+        else
+        {
+            string full = TrimTrailingSeparators(Path.GetFullPath(rootDirectory.Trim()));
+            StringComparison cmp = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+
+            _externalStorageRoot = string.Equals(full, TrimTrailingSeparators(UsbContainerDirectory), cmp)
+                ? null
+                : full;
+        }
+
+        RefreshStorageDirectories();
     }
 
     public string? TryResolvePath(string? configuredPath)
@@ -125,6 +124,31 @@ public sealed class PortablePathService : IPathService
             if (!expanded.Contains('%'))
             {
                 trimmed = expanded;
+            }
+        }
+
+        string slashForm = trimmed.Replace('\\', '/');
+
+        // When using an external storage root (e.g. C:\ where C:\Programs lives),
+        // map canonical sibling relative paths (../Programs/..., ../Runtimes/..., ../Drivers/..., ../Scripts/...)
+        // onto ActiveStorageRoot so apps.json stays 100% relative and drive-letter-free.
+        if (IsUsingExternalStorageRoot && slashForm.StartsWith("../", StringComparison.Ordinal))
+        {
+            string tail = slashForm[3..];
+            if (IsLibraryRelativeTail(tail))
+            {
+                try
+                {
+                    string osTail = tail.Replace('/', Path.DirectorySeparatorChar);
+                    if (osTail.IndexOfAny(Path.GetInvalidPathChars()) < 0)
+                    {
+                        return Path.GetFullPath(Path.Combine(ActiveStorageRoot, osTail));
+                    }
+                }
+                catch
+                {
+                    return null;
+                }
             }
         }
 
@@ -195,6 +219,28 @@ public sealed class PortablePathService : IPathService
             return (fullOrRelativePath.Trim().Replace('\\', '/'), false);
         }
 
+        // If pointing inside the active external storage root (e.g. C:\Programs\...),
+        // store strictly as canonical "../Programs/..." so apps.json never hardcodes a drive letter.
+        if (IsUsingExternalStorageRoot)
+        {
+            string extRoot = Path.GetFullPath(ActiveStorageRoot);
+            string extPrefix = extRoot.EndsWith(Path.DirectorySeparatorChar)
+                ? extRoot
+                : extRoot + Path.DirectorySeparatorChar;
+            StringComparison cmp = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+
+            if (resolved.StartsWith(extPrefix, cmp))
+            {
+                string tail = Path.GetRelativePath(extRoot, resolved).Replace('\\', '/');
+                if (!tail.StartsWith("..", StringComparison.Ordinal) && IsLibraryRelativeTail(tail))
+                {
+                    return ($"../{tail}", true);
+                }
+            }
+        }
+
         if (!IsOnSameDrive(resolved))
         {
             return (resolved.Replace('\\', '/'), false);
@@ -218,10 +264,26 @@ public sealed class PortablePathService : IPathService
             return false;
         }
 
-        return string.Equals(
-            TrimTrailingSeparators(targetRoot),
-            TrimTrailingSeparators(DriveRoot),
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        StringComparison cmp = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+
+        if (string.Equals(TrimTrailingSeparators(targetRoot), TrimTrailingSeparators(DriveRoot), cmp))
+        {
+            return true;
+        }
+
+        if (IsUsingExternalStorageRoot)
+        {
+            string? activeDriveRoot = Path.GetPathRoot(ActiveStorageRoot);
+            if (!string.IsNullOrEmpty(activeDriveRoot) &&
+                string.Equals(TrimTrailingSeparators(targetRoot), TrimTrailingSeparators(activeDriveRoot), cmp))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public void EnsureLauncherDataDirectories()
@@ -232,53 +294,36 @@ public sealed class PortablePathService : IPathService
         Directory.CreateDirectory(CacheDirectory);
     }
 
-    public IReadOnlyList<string> GetExpectedUsbRelativeFolders()
+    public IReadOnlyList<string> GetExpectedUsbRelativeFolders(IEnumerable<AppEntry>? customApps = null) =>
+        UsbHierarchyCatalog.GetExpectedRelativeFolders(_overrides, customApps);
+
+    private void RefreshStorageDirectories()
     {
-        string p = _overrides.Programs;
-        string r = _overrides.Runtimes;
-        string d = _overrides.Drivers;
-        string s = _overrides.Scripts;
-
-        var folders = new List<string>
-        {
-            p,
-            $"{p}/Shared"
-        };
-
-        foreach (string sub in SharedProgramSubfolders)
-        {
-            folders.Add($"{p}/Shared/{sub}");
-        }
-
-        folders.Add($"{p}/Basic");
-        foreach (string sub in BasicProgramSubfolders)
-        {
-            folders.Add($"{p}/Basic/{sub}");
-        }
-
-        folders.Add($"{p}/Advanced");
-        foreach (string sub in AdvancedProgramSubfolders)
-        {
-            folders.Add($"{p}/Advanced/{sub}");
-        }
-
-        folders.Add(r);
-        folders.Add($"{r}/{_overrides.VcRuntimesSubfolder}");
-
-        folders.Add(d);
-        foreach (string sub in DriverSubfolders)
-        {
-            folders.Add($"{d}/{sub}");
-        }
-
-        folders.Add(s);
-        return folders;
+        ProgramsDirectory = CombineStorageRelative(_overrides.Programs);
+        RuntimesDirectory = CombineStorageRelative(_overrides.Runtimes);
+        VcRuntimesDirectory = Path.Combine(
+            RuntimesDirectory,
+            _overrides.VcRuntimesSubfolder.Replace('/', Path.DirectorySeparatorChar));
+        DriversDirectory = CombineStorageRelative(_overrides.Drivers);
+        ScriptsDirectory = CombineStorageRelative(_overrides.Scripts);
     }
 
-    private string CombineUsbRelative(string relative)
+    private bool IsLibraryRelativeTail(string tail)
+    {
+        return MatchesPrefix(tail, _overrides.Programs) ||
+               MatchesPrefix(tail, _overrides.Runtimes) ||
+               MatchesPrefix(tail, _overrides.Drivers) ||
+               MatchesPrefix(tail, _overrides.Scripts);
+    }
+
+    private static bool MatchesPrefix(string tail, string segment) =>
+        string.Equals(tail, segment, StringComparison.OrdinalIgnoreCase) ||
+        tail.StartsWith(segment + "/", StringComparison.OrdinalIgnoreCase);
+
+    private string CombineStorageRelative(string relative)
     {
         string normalized = relative.Replace('/', Path.DirectorySeparatorChar);
-        return TrimTrailingSeparators(Path.GetFullPath(Path.Combine(UsbContainerDirectory, normalized)));
+        return TrimTrailingSeparators(Path.GetFullPath(Path.Combine(ActiveStorageRoot, normalized)));
     }
 
     private static string DetectExecutableDirectory()
