@@ -24,7 +24,8 @@ Windows 10 / 11 x64 | exFAT / NTFS / FAT32 | Без установки .NET Runt
   - Явное подтверждение перед началом загрузки; скачанные EXE не запускаются
     автоматически.
 • Явная маркировка пользовательских файлов (isUserFile = true):
-  StarDesk.exe, OfficeProPlus.exe и install_all.bat безопасно пропускаются
+  StarDeskSetup.exe (или StarDesk.exe), OfficeProPlus\Package\setup.exe
+  (или OfficeProPlus.exe) и install_all.bat безопасно пропускаются
   при онлайн-докачке — их нужно поместить на флешку вручную.
 • Process Hacker официально обновлён с пометкой о переименовании в
   System Informer (https://systeminformer.com/downloads, winsiderss/systeminformer).
@@ -71,7 +72,7 @@ Windows 10 / 11 x64 | exFAT / NTFS / FAT32 | Без установки .NET Runt
 │       ├── Backups\             <- Резервные копии перед изменениями JSON
 │       └── Cache\               <- Временные файлы загрузок
 ├── Programs\
-│   ├── HOW_TO_ADD_APPS.txt      <- Подробная инструкция со всеми 39 путями
+│   ├── HOW_TO_ADD_APPS.txt      <- Подробная инструкция со всеми 52 путями
 │   ├── Shared\                  <- Общие программы (1 копия для Basic и Advanced)
 │   │   ├── Browsers\{YandexBrowser,Firefox,DuckDuckGo,TorBrowser,Brave,Chrome}\Installer\
 │   │   ├── Utilities\MemReduct\Portable\

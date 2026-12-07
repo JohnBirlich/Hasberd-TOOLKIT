@@ -85,7 +85,7 @@
 
 ## 4. Полная каноническая структура папок (52 программы)
 
-> **В v2.2.0** добавлено 13 новых программ (`Windhawk`, `Oracle VirtualBox`, `Victoria`, `AIDA64 Extreme`, `OCCT`, `Accent PDF Password Recovery`, `Accent ZIP Password Recovery`, `Passcovery Suite`, `MuMu Player`, `TgWsProxy`, `OBS Studio`, `HandBrake`, `Cinebench`), а отсутствующие файлы можно докачать прямо с официальных сайтов кнопкой **«Докачать недостающие»** (при недоступности сервера приложение автоматически пропускается к следующему). Пользовательские файлы **`StarDesk.exe`**, **`OfficeProPlus.exe`** и **`install_all.bat`** всегда пропускаются и копируются вручную. `Process Hacker` официально переименован в **System Informer** (`https://systeminformer.com/downloads`).
+> **В v2.2.0** добавлено 13 новых программ (`Windhawk`, `Oracle VirtualBox`, `Victoria`, `AIDA64 Extreme`, `OCCT`, `Accent PDF Password Recovery`, `Accent ZIP Password Recovery`, `Passcovery Suite`, `MuMu Player`, `TgWsProxy`, `OBS Studio`, `HandBrake`, `Cinebench`), итого **54 записи каталога** (**52 папки в `Programs\`** + системный `Microsoft Edge` + `Visual C++ Runtimes` в `Runtimes\`). Отсутствующие файлы (**44 автозагружаемых приложения**) можно докачать строго по **HTTPS** кнопкой **«Докачать недостающие»**. Пользовательские файлы **`StarDeskSetup.exe`** (алиас `StarDesk.exe`), **`OfficeProPlus\Package\setup.exe`** (алиас `OfficeProPlus.exe`) и **`install_all.bat`** всегда пропускаются и копируются вручную. `Process Hacker` официально переименован в **System Informer** (`https://systeminformer.com/downloads`).
 
 ```text
 <ДИСК>:\
@@ -107,17 +107,17 @@
 │   │   │   ├── YandexBrowser\Installer\Yandex.exe
 │   │   │   ├── Firefox\Installer\FirefoxSetup.exe
 │   │   │   ├── DuckDuckGo\Installer\DuckDuckGo.exe
-│   │   │   ├── TorBrowser\Installer\torbrowser-install-win64.exe
+│   │   │   ├── TorBrowser\Installer\tor-browser-windows-x86_64.exe  (алиас: torbrowser-install-win64.exe)
 │   │   │   ├── Brave\Installer\BraveBrowserSetup.exe
 │   │   │   └── Chrome\Installer\ChromeSetup.exe
 │   │   ├── Utilities\
 │   │   │   └── MemReduct\Portable\memreduct.exe
 │   │   ├── Network\
-│   │   │   ├── StarDesk\Installer\StarDeskSetup.exe
+│   │   │   ├── StarDesk\Installer\StarDeskSetup.exe  (алиас: StarDesk.exe)
 │   │   │   ├── qBittorrent\Installer\qbittorrent_x64_setup.exe
 │   │   │   └── Telegram\Portable\Telegram.exe
 │   │   └── Other\
-│   │       ├── OfficeProPlus\Package\setup.exe
+│   │       ├── OfficeProPlus\Package\setup.exe  (алиас: OfficeProPlus.exe)
 │   │       └── Steam\Installer\SteamSetup.exe
 │   ├── Basic\
 │   │   ├── Utilities\Happ\Installer\setup-Happ.x64.exe
@@ -165,4 +165,4 @@
 └── Scripts\
 ```
 
-*(Плюс в `apps.json` входят системный **Microsoft Edge** (`System`) и пакет **Visual C++ Runtimes All-in-One (Jul 2025)** — итого 41 запись каталога.)*
+*(Всего в каталоге `apps.json` v2.2.0 — **54 записи**: **52 папки программ** в `Programs\`, системный **Microsoft Edge** (`System`) без папки и пакет **Visual C++ Runtimes All-in-One (Jul 2025)** в `Runtimes\`. Полный актуальный список всех 52 папок доступен в `Programs\HOW_TO_ADD_APPS.txt` и во встроенном окне **«Инструкция (52 пути)»**.)*

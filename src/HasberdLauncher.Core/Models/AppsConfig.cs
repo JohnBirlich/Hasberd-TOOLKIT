@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace HasberdLauncher.Core.Models;
@@ -15,4 +16,8 @@ public sealed class AppsConfig
 
     [JsonPropertyName("applications")]
     public List<AppEntry> Applications { get; set; } = [];
+
+    /// <summary>Preserves unknown top-level JSON metadata across load/migration/save cycles.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; set; }
 }

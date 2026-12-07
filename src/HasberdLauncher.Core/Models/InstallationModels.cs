@@ -15,7 +15,8 @@ public enum InstallItemStatus
     SkippedMissing = 5,
     CancelledByUser = 6,
     StoppedBeforeStart = 7,
-    Failed = 8
+    Failed = 8,
+    BlockedSecurity = 9
 }
 
 /// <summary>
@@ -43,6 +44,8 @@ public sealed class InstallQueueItem
     public string? ResolvedExecutablePath { get; set; }
     public string? WorkingDirectory { get; set; }
     public string AppliedArguments { get; set; } = string.Empty;
+    public string? ExpectedSha256 { get; set; }
+    public FileVerificationResult? VerificationResult { get; set; }
     public int? ExitCode { get; set; }
     public DateTime? StartedAt { get; set; }
     public DateTime? CompletedAt { get; set; }

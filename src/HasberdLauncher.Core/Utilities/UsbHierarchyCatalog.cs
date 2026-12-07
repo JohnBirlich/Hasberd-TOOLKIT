@@ -20,8 +20,8 @@ public sealed record ProgramFolderSpec(
 }
 
 /// <summary>
-/// Single source of truth for the exact HASBERD TOOLKIT v2.1.0 USB/drive folder hierarchy,
-/// including all 39 program folders (Installer / Portable / Package), Runtimes, Drivers, Scripts,
+/// Single source of truth for the exact HASBERD TOOLKIT USB/drive folder hierarchy,
+/// including all 52 built-in program folders (Installer / Portable / Package), Runtimes, Drivers, Scripts,
 /// plus dynamic custom-app folders derived from apps.json and the built-in Russian guide text.
 /// </summary>
 public static class UsbHierarchyCatalog
@@ -151,7 +151,7 @@ public static class UsbHierarchyCatalog
 
     /// <summary>
     /// Returns the complete ordered list of relative directories under a drive root (e.g. G:\ or C:\),
-    /// including base folders, all 39 program leaf folders (Installer/Portable/Package), Runtimes, Drivers,
+    /// including base folders, all 52 built-in program leaf folders (Installer/Portable/Package), Runtimes, Drivers,
     /// Scripts, and any extra folders referenced by custom applications in apps.json.
     /// </summary>
     public static IReadOnlyList<string> GetExpectedRelativeFolders(
@@ -339,18 +339,22 @@ public static class UsbHierarchyCatalog
     {
         var sb = new StringBuilder(6144);
         sb.AppendLine("========================================================================");
-        sb.AppendLine("  HASBERD TOOLKIT v2.2.0 — Инструкция по структуре папок, добавлению");
+        sb.AppendLine($"  HASBERD TOOLKIT {AppVersionInfo.DisplayVersion} — Инструкция по структуре папок, добавлению");
         sb.AppendLine("  собственных приложений и онлайн-докачке с официальных сайтов");
         sb.AppendLine("========================================================================");
         sb.AppendLine();
-        sb.AppendLine("0. АВТОМАТИЧЕСКАЯ ДОКАЧКА ОТСУТСТВУЮЩИХ ФАЙЛОВ (НОВОЕ В v2.2.0)");
+        sb.AppendLine($"0. АВТОМАТИЧЕСКАЯ ДОКАЧКА ОТСУТСТВУЮЩИХ ФАЙЛОВ ({AppVersionInfo.DisplayVersion})");
         sb.AppendLine("   Если на флешке нет нужного установщика или утилиты, нажмите");
         sb.AppendLine("   «Докачать недостающие» (Обзор / Источники / Центр установки) или");
         sb.AppendLine("   включите опцию докачки перед запуском очереди установки.");
-        sb.AppendLine("   • Источники: GitHub Releases API -> Microsoft winget-pkgs -> оф. URL.");
+        sb.AppendLine("   • Источники (ТОЛЬКО HTTPS): GitHub Releases API -> Microsoft winget-pkgs -> оф. URL.");
+        sb.AppendLine("   • HTTP и редиректы HTTPS->HTTP блокируются; проверяются SHA-256 и подпись Windows.");
+        sb.AppendLine("   • Файлы с несовпадающим SHA-256, отозванной или недействительной подписью удаляются.");
+        sb.AppendLine("   • Неподписанные файлы не считаются вредоносными, но требуют подтверждения на каждый файл.");
         sb.AppendLine("   • При недоступности сервера одного приложения оно автоматически");
         sb.AppendLine("     пропускается, и загрузка/установка переходит к следующему.");
-        sb.AppendLine("   • Пользовательские файлы (StarDesk, Office Pro Plus, install_all.bat)");
+        sb.AppendLine("   • Пользовательские файлы (StarDeskSetup.exe / StarDesk.exe,");
+        sb.AppendLine("     OfficeProPlus\\Package\\setup.exe / OfficeProPlus.exe, install_all.bat)");
         sb.AppendLine("     всегда пропускаются — поместите их на флешку вручную.");
         sb.AppendLine("   • Process Hacker официально переименован в System Informer");
         sb.AppendLine("     (https://systeminformer.com/downloads).");

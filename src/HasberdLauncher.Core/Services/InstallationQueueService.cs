@@ -37,9 +37,12 @@ public sealed class InstallationQueueService : IInstallationQueueService
     private readonly ILoggerService _logger;
     private readonly IMissingAppsDownloadService? _missingDownloader;
     private readonly Func<string, SourceEntry?>? _sourceLookup;
+    private readonly IFileVerificationService _verification;
+    private readonly Func<InstallQueueItem, FileSecurityAssessment, Task<bool>>? _confirmUnsignedAsync;
+    private readonly UnsignedFileApprovalStore _approvalStore;
     private readonly Lock _historyLock = new();
 
-    private volatile bool _isRunning;
+    private int _runningState;
     private volatile bool _stopRequested;
 
     public InstallationQueueService(
@@ -48,7 +51,10 @@ public sealed class InstallationQueueService : IInstallationQueueService
         IProcessRunner runner,
         ILoggerService logger,
         IMissingAppsDownloadService? missingDownloader = null,
-        Func<string, SourceEntry?>? sourceLookup = null)
+        Func<string, SourceEntry?>? sourceLookup = null,
+        IFileVerificationService? verification = null,
+        Func<InstallQueueItem, FileSecurityAssessment, Task<bool>>? confirmUnsignedAsync = null,
+        UnsignedFileApprovalStore? approvalStore = null)
     {
         _paths = paths;
         _availability = availability;
@@ -56,14 +62,17 @@ public sealed class InstallationQueueService : IInstallationQueueService
         _logger = logger;
         _missingDownloader = missingDownloader;
         _sourceLookup = sourceLookup;
+        _verification = verification ?? new FileVerificationService();
+        _confirmUnsignedAsync = confirmUnsignedAsync;
+        _approvalStore = approvalStore ?? new UnsignedFileApprovalStore();
     }
 
-    public bool IsRunning => _isRunning;
+    public bool IsRunning => Volatile.Read(ref _runningState) != 0;
     public bool IsStopRequested => _stopRequested;
 
     public void RequestStopAfterCurrent()
     {
-        if (_isRunning && !_stopRequested)
+        if (IsRunning && !_stopRequested)
         {
             _stopRequested = true;
             _logger.Warn("InstallQueue", "Запрошена остановка очереди. Текущий установщик завершит работу штатно (без принудительного закрытия).");
@@ -79,12 +88,12 @@ public sealed class InstallationQueueService : IInstallationQueueService
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(options);
 
-        if (_isRunning)
+        // Atomic CAS prevents duplicate concurrent execution from rapid double-clicks.
+        if (Interlocked.CompareExchange(ref _runningState, 1, 0) != 0)
         {
             throw new InvalidOperationException("Очередь установки уже выполняется.");
         }
 
-        _isRunning = true;
         _stopRequested = false;
 
         int total = items.Count;
@@ -149,26 +158,42 @@ public sealed class InstallationQueueService : IInstallationQueueService
                     if (dlRes.IsSuccess && !string.IsNullOrWhiteSpace(dlRes.ResolvedExecutablePath) && File.Exists(dlRes.ResolvedExecutablePath))
                     {
                         exePath = dlRes.ResolvedExecutablePath;
-                        item.StatusMessage = $"Загружено ({dlRes.SourceUsed}) — запуск установки...";
+                        if (!string.IsNullOrWhiteSpace(dlRes.ExpectedSha256))
+                        {
+                            item.ExpectedSha256 = dlRes.ExpectedSha256;
+                        }
+                        item.VerificationResult = dlRes.Verification;
+                        item.StatusMessage = $"Загружено ({dlRes.SourceUsed}) — проверка безопасности перед запуском...";
                         onItemUpdated?.Invoke(item);
                     }
                     else
                     {
-                        item.Status = dlRes.Status == BatchDownloadItemStatus.Failed
-                            ? InstallItemStatus.Failed
-                            : InstallItemStatus.SkippedMissing;
+                        item.VerificationResult = dlRes.Verification;
+                        item.Status = dlRes.Status switch
+                        {
+                            BatchDownloadItemStatus.BlockedSecurity => InstallItemStatus.BlockedSecurity,
+                            BatchDownloadItemStatus.Failed => InstallItemStatus.Failed,
+                            _ => InstallItemStatus.SkippedMissing
+                        };
                         item.StatusMessage = dlRes.Status switch
                         {
+                            BatchDownloadItemStatus.BlockedSecurity => $"Заблокировано проверкой безопасности — {dlRes.Message}",
                             BatchDownloadItemStatus.SkippedUserFile => "Пользовательский файл отсутствует на флешке — пропущено",
                             BatchDownloadItemStatus.ManualWebsiteRequired => "Нет прямой ссылки (требуется ручная загрузка с оф. сайта) — пропущено",
                             _ => $"Не удалось скачать с оф. сайта — переход к следующему ({dlRes.Message})"
                         };
                         item.CompletedAt = DateTime.Now;
                         item.ExitCode = null;
-                        if (item.Status == InstallItemStatus.Failed) failed++; else skipped++;
+                        if (item.Status is InstallItemStatus.Failed or InstallItemStatus.BlockedSecurity) failed++; else skipped++;
                         _logger.Warn("InstallQueue", $"«{item.Entry.Name}»: {item.StatusMessage}");
                         onItemUpdated?.Invoke(item);
-                        RecordItemHistory(item, item.Status == InstallItemStatus.Failed ? "DownloadFailed" : "Skipped");
+                        string historyMode = item.Status switch
+                        {
+                            InstallItemStatus.BlockedSecurity => "BlockedSecurity",
+                            InstallItemStatus.Failed => "DownloadFailed",
+                            _ => "Skipped"
+                        };
+                        RecordItemHistory(item, historyMode);
                         ReportProgress(progress, i + 1, total, succeeded, failed, skipped, item, isRunning: true);
                         continue;
                     }
@@ -187,6 +212,101 @@ public sealed class InstallationQueueService : IInstallationQueueService
                     RecordItemHistory(item, "Skipped");
                     ReportProgress(progress, i + 1, total, succeeded, failed, skipped, item, isRunning: true);
                     continue;
+                }
+
+                // Mandatory pre-launch security gate: SHA-256 + Authenticode policy (cannot be bypassed by any option or caller).
+                {
+                    item.Status = InstallItemStatus.Running;
+                    item.StartedAt ??= DateTime.Now;
+                    item.ResolvedExecutablePath = exePath;
+                    item.StatusMessage = "Проверка SHA-256 и цифровой подписи Authenticode...";
+                    onItemUpdated?.Invoke(item);
+
+                    SourceEntry? itemSource = _sourceLookup?.Invoke(item.Entry.EffectiveSourceId);
+                    string? expectedSha = !string.IsNullOrWhiteSpace(item.ExpectedSha256)
+                        ? item.ExpectedSha256
+                        : (!string.IsNullOrWhiteSpace(item.Entry.Sha256) ? item.Entry.Sha256 : itemSource?.Sha256);
+                    string? expectedPublisher = itemSource?.Publisher;
+
+                    FileVerificationResult verification;
+                    try
+                    {
+                        verification = await _verification.VerifyFileAsync(
+                            exePath,
+                            string.IsNullOrWhiteSpace(expectedSha) ? null : expectedSha,
+                            expectedPublisher).ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        verification = new FileVerificationResult(
+                            FilePath: exePath,
+                            FileExists: File.Exists(exePath),
+                            FileSizeBytes: 0,
+                            ActualSha256: null,
+                            ExpectedSha256: expectedSha,
+                            HashMatches: null,
+                            SignatureStatus: SignatureStatus.Error,
+                            SignerSubject: null,
+                            SignerIssuer: null,
+                            PublisherMatches: null,
+                            Summary: $"Исключение при проверке файла: {ex.Message}",
+                            TrustDiagnostic: ex.Message);
+                    }
+
+                    item.VerificationResult = verification;
+                    FileSecurityAssessment assessment = SecurityGatePolicy.Evaluate(verification);
+
+                    if (assessment.IsHardBlocked)
+                    {
+                        item.Status = InstallItemStatus.BlockedSecurity;
+                        item.StatusMessage = assessment.UserReason;
+                        item.CompletedAt = DateTime.Now;
+                        item.ExitCode = null;
+                        failed++;
+                        _logger.Error("InstallQueue", $"ЗАБЛОКИРОВАНО «{item.Entry.Name}» ({exePath}): {assessment.UserReason} | {verification.Summary}");
+                        onItemUpdated?.Invoke(item);
+                        RecordItemHistory(item, "BlockedSecurity");
+                        ReportProgress(progress, i + 1, total, succeeded, failed, skipped, item, isRunning: true);
+                        continue;
+                    }
+
+                    if (assessment.RequiresExplicitConfirmation)
+                    {
+                        bool approved = _approvalStore.IsApproved(exePath, verification.ActualSha256);
+                        if (!approved)
+                        {
+                            if (_confirmUnsignedAsync is not null)
+                            {
+                                item.StatusMessage = "Ожидание подтверждения запуска неподписанного файла...";
+                                onItemUpdated?.Invoke(item);
+                                approved = await _confirmUnsignedAsync(item, assessment).ConfigureAwait(false);
+                            }
+
+                            if (approved && !string.IsNullOrWhiteSpace(verification.ActualSha256))
+                            {
+                                _approvalStore.RecordApproval(exePath, verification.ActualSha256);
+                                _logger.Warn("InstallQueue", $"Пользователь явно подтвердил запуск неподписанного файла «{item.Entry.Name}» ({Path.GetFileName(exePath)}, SHA-256: {verification.ActualSha256}).");
+                            }
+                        }
+
+                        if (!approved)
+                        {
+                            item.Status = InstallItemStatus.CancelledByUser;
+                            item.StatusMessage = "Запуск неподписанного файла отклонён пользователем (подтверждение не получено).";
+                            item.CompletedAt = DateTime.Now;
+                            item.ExitCode = null;
+                            skipped++;
+                            _logger.Warn("InstallQueue", $"Отклонён запуск неподписанного файла «{item.Entry.Name}» ({exePath}).");
+                            onItemUpdated?.Invoke(item);
+                            RecordItemHistory(item, "UnsignedDeclined");
+                            ReportProgress(progress, i + 1, total, succeeded, failed, skipped, item, isRunning: true);
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        _logger.Info("InstallQueue", $"Проверка безопасности пройдена для «{item.Entry.Name}»: {verification.Summary}");
+                    }
                 }
 
                 string workingDir = ResolveWorkingDirectory(item.Entry, exePath);
@@ -271,7 +391,7 @@ public sealed class InstallationQueueService : IInstallationQueueService
         }
         finally
         {
-            _isRunning = false;
+            Interlocked.Exchange(ref _runningState, 0);
         }
 
         var finalProgress = new InstallQueueProgress(

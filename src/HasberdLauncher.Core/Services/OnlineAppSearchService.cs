@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using HasberdLauncher.Core.Models;
+using HasberdLauncher.Core.Utilities;
 
 namespace HasberdLauncher.Core.Services;
 
@@ -931,7 +932,7 @@ public sealed partial class OnlineAppSearchService : IOnlineAppSearchService
         {
             Timeout = TimeSpan.FromSeconds(20)
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("HASBERD-TOOLKIT/2.2 (Windows NT 10.0; Win64; x64)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(AppVersionInfo.UserAgent);
         return client;
     }
 

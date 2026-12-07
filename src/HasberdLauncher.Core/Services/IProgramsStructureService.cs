@@ -12,7 +12,7 @@ public interface IDriveEnumerator
 
 /// <summary>
 /// Scans connected drives for existing Programs/ directories (e.g. C:\Programs, G:\Programs),
-/// audits the full canonical hierarchy (all 39 built-in apps + custom apps from apps.json +
+/// audits the full canonical hierarchy (all 52 built-in program folders + custom apps from apps.json +
 /// Runtimes/Drivers/Scripts), and automatically creates missing folders without touching existing files.
 /// Never creates a brand-new Programs/ root on unrelated drives unless explicitly requested by the user.
 /// </summary>

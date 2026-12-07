@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HasberdLauncher.Core.Models;
+using HasberdLauncher.Core.Services;
 using HasberdLauncher.Core.Utilities;
 using Xunit;
 
@@ -177,6 +178,310 @@ public sealed class DefaultsCatalogTests
                 "Programs",
                 spec.RelativeToPrograms.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(Directory.Exists(dir), $"Missing usb-template folder: Programs/{spec.RelativeToPrograms}");
+        }
+    }
+
+    [Fact]
+    public void AppVersionInfo_MatchesDirectoryBuildPropsSingleSourceOfTruth()
+    {
+        string propsPath = Path.Combine(RepoRoot, "Directory.Build.props");
+        Assert.True(File.Exists(propsPath));
+        string xml = File.ReadAllText(propsPath);
+        var match = System.Text.RegularExpressions.Regex.Match(xml, @"<HasberdVersion>\s*([^<\s]+)\s*</HasberdVersion>");
+        Assert.True(match.Success, "Directory.Build.props must declare <HasberdVersion>.");
+        string expected = match.Groups[1].Value;
+
+        Assert.Equal(expected, AppVersionInfo.Version);
+        Assert.Equal($"v{expected}", AppVersionInfo.DisplayVersion);
+        Assert.Contains(expected, AppVersionInfo.UserAgent);
+    }
+
+    [Fact]
+    public void CatalogCounts_Profiles_And_HttpsOnlySources_AreConsistent()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), $"hasberd-cat-{Guid.NewGuid():N}");
+        try
+        {
+            Directory.CreateDirectory(temp);
+            File.Copy(Path.Combine(RepoRoot, "src", "HasberdLauncher", "Defaults", "apps.json"), Path.Combine(temp, "apps.json"));
+            File.Copy(Path.Combine(RepoRoot, "src", "HasberdLauncher", "Defaults", "sources.json"), Path.Combine(temp, "sources.json"));
+
+            var paths = new PortablePathService(temp);
+            var logger = new FileLoggerService(paths);
+            var apps = new AppsConfigService(paths, logger).Load().Config.Applications;
+            var sources = new SourcesService(paths, logger).Load(out _).Sources;
+
+            Assert.Equal(54, apps.Count);
+            Assert.Equal(54, sources.Count);
+
+            // Unique IDs
+            Assert.Equal(apps.Count, apps.Select(a => a.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            Assert.Equal(sources.Count, sources.Select(s => s.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+
+            // Profile counts (Basic / Advanced / Shared)
+            Assert.Equal(16, apps.Count(a => a.BelongsToProfile(ProfileKeys.Basic)));
+            Assert.Equal(51, apps.Count(a => a.BelongsToProfile(ProfileKeys.Advanced)));
+            Assert.Equal(13, apps.Count(a => a.IsShared));
+
+            // System app needs no folder
+            AppEntry edge = apps.Single(a => a.Id == "browser-edge");
+            Assert.Equal(ProgramType.System, edge.ParsedProgramType);
+            Assert.True(string.IsNullOrWhiteSpace(edge.Path));
+
+            // Exactly 52 non-conflicting Programs/ canonical paths
+            var programPaths = apps
+                .Where(a => a.MainExecutable.StartsWith("../Programs/", StringComparison.OrdinalIgnoreCase))
+                .Select(a => a.MainExecutable)
+                .ToList();
+            Assert.Equal(52, programPaths.Count);
+            Assert.Equal(52, programPaths.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+
+            // 3 user files must NEVER be configured for automatic download
+            string[] expectedUserFiles = ["office-pro-plus", "stardesk", "vc-runtimes"];
+            var userSources = sources.Where(s => s.IsUserFile).ToList();
+            Assert.Equal(3, userSources.Count);
+            foreach (string uid in expectedUserFiles)
+            {
+                SourceEntry us = userSources.Single(s => s.Id == uid);
+                Assert.True(string.IsNullOrWhiteSpace(us.DirectDownloadUrl), $"{uid} must not have directDownloadUrl");
+                Assert.Empty(us.FallbackDownloadUrls);
+                Assert.True(string.IsNullOrWhiteSpace(us.GitHubRepo), $"{uid} must not have githubRepo");
+                Assert.True(string.IsNullOrWhiteSpace(us.WingetId), $"{uid} must not have wingetId");
+            }
+
+            // 44 auto-downloadable, 7 manual-only
+            int autoCount = sources.Count(s => !s.IsUserFile &&
+                (!string.IsNullOrWhiteSpace(s.GitHubRepo) ||
+                 !string.IsNullOrWhiteSpace(s.WingetId) ||
+                 !string.IsNullOrWhiteSpace(s.DirectDownloadUrl) ||
+                 s.FallbackDownloadUrls.Count > 0));
+            int manualCount = sources.Count(s => !s.IsUserFile) - autoCount;
+            Assert.Equal(44, autoCount);
+            Assert.Equal(7, manualCount);
+
+            // Every populated URL in sources.json must be strictly HTTPS (zero plain HTTP)
+            foreach (SourceEntry s in sources)
+            {
+                foreach (string url in new[] { s.OfficialWebsite, s.DirectDownloadUrl, s.AlternativeSource }
+                             .Concat(s.FallbackDownloadUrls)
+                             .Where(u => !string.IsNullOrWhiteSpace(u)))
+                {
+                    Assert.True(DownloadService.TryValidateUrl(url, out _, out string? err),
+                        $"Source '{s.Id}' has non-HTTPS URL '{url}': {err}");
+                }
+
+                // Every non-empty SHA-256 must be valid 64 hex chars
+                if (!string.IsNullOrWhiteSpace(s.Sha256))
+                {
+                    Assert.Matches("^[0-9A-Fa-f]{64}$", s.Sha256);
+                }
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("stardesk", "Programs/Shared/Network/StarDesk/Installer/StarDeskSetup.exe")]
+    [InlineData("stardesk", "Programs/Shared/Network/StarDesk/Installer/StarDesk.exe")]
+    [InlineData("office-pro-plus", "Programs/Shared/Other/OfficeProPlus/Package/setup.exe")]
+    [InlineData("office-pro-plus", "Programs/Shared/Other/OfficeProPlus/Package/OfficeProPlus.exe")]
+    [InlineData("browser-tor", "Programs/Shared/Browsers/TorBrowser/Installer/tor-browser-windows-x86_64.exe")]
+    [InlineData("browser-tor", "Programs/Shared/Browsers/TorBrowser/Installer/torbrowser-install-win64.exe")]
+    public void LegacyFilenameAliases_ResolveCleanlyWithoutBreakingExistingUsbDrives(string appId, string relPathFromUsbRoot)
+    {
+        string usbRoot = Path.Combine(Path.GetTempPath(), $"hasberd-alias-{Guid.NewGuid():N}");
+        string launcherDir = Path.Combine(usbRoot, "PortableLauncher");
+        try
+        {
+            Directory.CreateDirectory(launcherDir);
+            File.Copy(Path.Combine(RepoRoot, "src", "HasberdLauncher", "Defaults", "apps.json"), Path.Combine(launcherDir, "apps.json"));
+
+            string exeFull = Path.Combine(usbRoot, relPathFromUsbRoot.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(exeFull)!);
+            File.WriteAllBytes(exeFull, [0x4D, 0x5A, 0x00, 0x01]);
+
+            var paths = new PortablePathService(launcherDir);
+            var logger = new FileLoggerService(paths);
+            AppEntry app = new AppsConfigService(paths, logger).Load().Config.Applications.Single(a => a.Id == appId);
+
+            var avail = new AppAvailabilityService(paths);
+            var inspected = avail.Inspect(app);
+
+            Assert.Equal(exeFull, inspected.ResolvedPrimaryExecutable);
+            Assert.True(inspected.IsPrimaryAvailable);
+        }
+        finally
+        {
+            if (Directory.Exists(usbRoot)) Directory.Delete(usbRoot, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Documentation_ContainsNoStale39Or41CatalogCounts_AndMatchesTemplates()
+    {
+        string[] docFiles =
+        [
+            "README.md",
+            Path.Combine("docs", "ARCHITECTURE.md"),
+            Path.Combine("docs", "ADD_CUSTOM_APPS.md"),
+            Path.Combine("src", "HasberdLauncher", "Defaults", "README.txt"),
+            Path.Combine("usb-template", "PortableLauncher", "README.txt"),
+            Path.Combine("usb-template", "Programs", "HOW_TO_ADD_APPS.txt")
+        ];
+
+        string[] forbiddenStalePhrases =
+        [
+            "39 путей",
+            "39 путями",
+            "39 программ",
+            "39 папок",
+            "39 встроенных путей",
+            "41 запись",
+            "41 записи"
+        ];
+
+        foreach (string rel in docFiles)
+        {
+            string full = Path.Combine(RepoRoot, rel);
+            Assert.True(File.Exists(full), $"Expected doc missing: {rel}");
+            string text = File.ReadAllText(full);
+            foreach (string stale in forbiddenStalePhrases)
+            {
+                Assert.DoesNotContain(stale, text, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        // Byte-sync check between Defaults/ and usb-template/PortableLauncher/
+        foreach (string f in new[] { "apps.json", "profiles.json", "sources.json", "README.txt" })
+        {
+            byte[] a = File.ReadAllBytes(Path.Combine(RepoRoot, "src", "HasberdLauncher", "Defaults", f));
+            byte[] b = File.ReadAllBytes(Path.Combine(RepoRoot, "usb-template", "PortableLauncher", f));
+            Assert.Equal(a, b);
+        }
+    }
+
+    [Fact]
+    public void ConfigMigrationAndSave_PreserveUnknownJsonExtensionDataAndCreateBackup()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"hasberd-ext-{Guid.NewGuid():N}");
+        string launcherDir = Path.Combine(root, "PortableLauncher");
+        try
+        {
+            Directory.CreateDirectory(launcherDir);
+            var paths = new PortablePathService(launcherDir);
+            var logger = new FileLoggerService(paths);
+
+            // Legacy v1 apps.json containing unknown top-level and entry-level fields
+            string v1Json = """
+            {
+              "customCatalogTag": "usb-lab-2026",
+              "applications": [
+                {
+                  "name": "My Portable Tool",
+                  "path": "../Programs/Shared/Utilities/MyTool/Portable/tool.exe",
+                  "category": "Utilities",
+                  "customOwner": "admin-team",
+                  "customPriority": 42
+                }
+              ]
+            }
+            """;
+            File.WriteAllText(paths.AppsConfigPath, v1Json);
+
+            var appsSvc = new AppsConfigService(paths, logger);
+            var loaded = appsSvc.Load();
+            Assert.True(loaded.Success);
+            Assert.True(loaded.WasMigrated);
+            Assert.NotNull(loaded.BackupPath);
+            Assert.True(File.Exists(loaded.BackupPath!));
+
+            // Re-save and confirm custom unknown fields survive both migration and Save()
+            Assert.True(appsSvc.Save(loaded.Config, out _));
+            string savedApps = File.ReadAllText(paths.AppsConfigPath);
+            Assert.Contains("customCatalogTag", savedApps);
+            Assert.Contains("usb-lab-2026", savedApps);
+            Assert.Contains("customOwner", savedApps);
+            Assert.Contains("admin-team", savedApps);
+            Assert.Contains("customPriority", savedApps);
+
+            // SourcesService extension data preservation + HTTP rejection on save
+            string srcJson = """
+            {
+              "schemaVersion": 2,
+              "customSourceHeader": "keep-header",
+              "sources": [
+                {
+                  "id": "demo",
+                  "name": "Demo",
+                  "officialWebsite": "https://example.org",
+                  "directDownloadUrl": "http://insecure.example.org/app.exe",
+                  "customMirrorNote": "internal-note"
+                }
+              ]
+            }
+            """;
+            File.WriteAllText(paths.SourcesConfigPath, srcJson);
+            var srcSvc = new SourcesService(paths, logger);
+            var srcCfg = srcSvc.Load(out _);
+            Assert.Equal(string.Empty, srcCfg.Sources[0].DirectDownloadUrl); // HTTP stripped
+            Assert.True(srcSvc.Save(srcCfg, out _));
+            string savedSrc = File.ReadAllText(paths.SourcesConfigPath);
+            Assert.Contains("customSourceHeader", savedSrc);
+            Assert.Contains("customMirrorNote", savedSrc);
+
+            // SettingsService extension data preservation
+            Directory.CreateDirectory(paths.DataDirectory);
+            File.WriteAllText(paths.SettingsPath, """{"schemaVersion":2,"activeProfile":"Advanced","futureFlag":true}""");
+            var settingsSvc = new SettingsService(paths, logger);
+            var loadedSettings = settingsSvc.Load();
+            Assert.True(settingsSvc.Save(loadedSettings, out _));
+            Assert.Contains("futureFlag", File.ReadAllText(paths.SettingsPath));
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void UsbPortability_HandlesMissingOptionalFoldersAndUnavailableExternalDrive()
+    {
+        string usbRoot = Path.Combine(Path.GetTempPath(), $"hasberd-port-{Guid.NewGuid():N}");
+        string launcherDir = Path.Combine(usbRoot, "PortableLauncher");
+        try
+        {
+            Directory.CreateDirectory(launcherDir);
+            // Intentionally do NOT create Drivers/, Scripts/, Runtimes/, or user programs
+            var paths = new PortablePathService(launcherDir);
+            var logger = new FileLoggerService(paths);
+
+            Assert.False(Directory.Exists(paths.DriversDirectory));
+            Assert.False(Directory.Exists(paths.ScriptsDirectory));
+
+            // Pointing at a non-existent external root gracefully reports null free space without throwing
+            string missingDrive = Path.Combine(usbRoot, "nonexistent-volume-z");
+            paths.SetExternalStorageRoot(missingDrive);
+            var missingEntry = new AppEntry
+            {
+                Id = "stardesk",
+                Name = "StarDesk",
+                ProgramType = "Installer",
+                Path = "../Programs/Shared/Network/StarDesk",
+                MainExecutable = "../Programs/Shared/Network/StarDesk/Installer/StarDeskSetup.exe"
+            };
+            var inspected = new AppAvailabilityService(paths).Inspect(missingEntry);
+            Assert.False(inspected.IsPrimaryAvailable);
+
+            // Reset to launcher USB root cleanly
+            paths.SetExternalStorageRoot(null);
+            Assert.Equal(Path.GetFullPath(usbRoot), Path.GetFullPath(paths.ActiveStorageRoot));
+        }
+        finally
+        {
+            if (Directory.Exists(usbRoot)) Directory.Delete(usbRoot, recursive: true);
         }
     }
 

@@ -9,23 +9,14 @@
     <LangVersion>latest</LangVersion>
     <Platforms>AnyCPU;x64</Platforms>
 
-    <!-- Application Identity -->
+    <!-- Application Identity (Version & Product inherited from Directory.Build.props) -->
     <AssemblyName>HASBERD</AssemblyName>
     <RootNamespace>HasberdLauncher</RootNamespace>
-    <Version>2.2.0</Version>
-    <AssemblyVersion>2.2.0.0</AssemblyVersion>
-    <FileVersion>2.2.0.0</FileVersion>
-    <InformationalVersion>2.2.0</InformationalVersion>
-    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <Product>HASBERD TOOLKIT — Portable Launcher &amp; Install Manager</Product>
-    <Company>HASBERD TOOLKIT</Company>
-    <Copyright>Copyright © 2026 HASBERD TOOLKIT (GPL-3.0)</Copyright>
     <Description>Портативный лаунчер и центр установки программ для USB-накопителя Ventoy (Windows 10/11 x64).</Description>
 
     <!-- Windows Icon & Manifest -->
     <ApplicationIcon>Assets\hasberd.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Deterministic>true</Deterministic>
 
     <!-- Single-File Self-Contained Defaults (win-x64) -->
     <!-- PublishTrimmed intentionally omitted: not supported for WPF -->

@@ -71,6 +71,7 @@ public sealed class InstallQueueItemViewModel : ObservableObject
         InstallItemStatus.SkippedMissing => "Пропущено",
         InstallItemStatus.CancelledByUser => "Отменено",
         InstallItemStatus.StoppedBeforeStart => "Остановлено",
+        InstallItemStatus.BlockedSecurity => "Заблокировано",
         InstallItemStatus.Failed => "Ошибка",
         _ => "Неизвестно"
     };
@@ -82,6 +83,7 @@ public sealed class InstallQueueItemViewModel : ObservableObject
         InstallItemStatus.SucceededRebootRequired => "#FBBF24",
         InstallItemStatus.LaunchedUnverified => "#60A5FA",
         InstallItemStatus.SkippedMissing or InstallItemStatus.StoppedBeforeStart or InstallItemStatus.CancelledByUser => "#94A3B8",
+        InstallItemStatus.BlockedSecurity => "#FB7185",
         InstallItemStatus.Failed => "#F87171",
         _ => "#A78BFA"
     };
@@ -92,6 +94,7 @@ public sealed class InstallQueueItemViewModel : ObservableObject
         InstallItemStatus.Succeeded => "#2410B981",
         InstallItemStatus.SucceededRebootRequired => "#26F59E0B",
         InstallItemStatus.LaunchedUnverified => "#243B82F6",
+        InstallItemStatus.BlockedSecurity => "#30EF4444",
         InstallItemStatus.Failed => "#2AEF4444",
         _ => "#227C3AED"
     };

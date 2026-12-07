@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace HasberdLauncher.Core.Models;
@@ -252,6 +253,10 @@ public sealed class LauncherSettings
         return state;
     }
 
+    /// <summary>Preserves unknown custom JSON properties across settings load/save cycles.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
     /// <summary>
     /// Ensures all numeric, profile, and path override properties stay within safe operational bounds.
     /// </summary>
@@ -355,7 +360,8 @@ public sealed class LauncherSettings
             WindowTop = WindowTop,
             WindowMaximized = WindowMaximized,
             FolderPaths = (FolderPaths ?? new FolderPathOverrides()).Clone(),
-            ProfileStates = new Dictionary<string, ProfileUiState>(StringComparer.OrdinalIgnoreCase)
+            ProfileStates = new Dictionary<string, ProfileUiState>(StringComparer.OrdinalIgnoreCase),
+            ExtensionData = ExtensionData is not null ? new Dictionary<string, JsonElement>(ExtensionData) : null
         };
 
         if (ProfileStates is not null)

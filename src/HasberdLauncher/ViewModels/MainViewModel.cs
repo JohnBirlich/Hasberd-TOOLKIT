@@ -14,7 +14,7 @@ using HasberdLauncher.Services;
 namespace HasberdLauncher.ViewModels;
 
 /// <summary>
-/// Central application ViewModel orchestrating all HASBERD TOOLKIT v2.0.0 views:
+/// Central application ViewModel orchestrating all HASBERD TOOLKIT views:
 /// - Live Basic / Advanced profile switching with single-instance Shared programs
 /// - Separate per-profile persisted UI and selection state
 /// - Overview dashboard, Catalog, Browsers + Search Engines, Install Center, Queue, History
@@ -108,6 +108,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private int _driverFilesCount;
     private int _scriptFilesCount;
     private bool _isRefreshing;
+    private readonly UnsignedFileApprovalStore _unsignedApprovals;
+    private readonly HashSet<string> _activeLaunchKeys = new(StringComparer.OrdinalIgnoreCase);
 
     // Counts for active profile
     private int _profileTotalCount;
@@ -148,8 +150,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IDriverCatalogService driverCatalog,
         IIconExtractorService iconExtractor,
         IDialogService dialogs,
-        LauncherSettings initialSettings)
+        LauncherSettings initialSettings,
+        UnsignedFileApprovalStore? unsignedApprovals = null)
     {
+        _unsignedApprovals = unsignedApprovals ?? new UnsignedFileApprovalStore();
         _paths = paths;
         _logger = logger;
         _configService = configService;
@@ -1593,41 +1597,186 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             targetExe = card.InstalledExecutablePath;
         }
 
-        LaunchResult result = _launcher.Launch(card.Entry, forceRunAsAdmin: forceAdmin, overrideExecutablePath: targetExe);
-        if (result.IsSuccess)
+        string launchKey = $"app:{card.Entry.Id}:{targetExe ?? string.Empty}";
+        if (!_activeLaunchKeys.Add(launchKey))
         {
-            ShowToast(result.Message, "#10B981");
-            if (_settings.MinimizeToTrayOnLaunch)
+            ShowToast($"Запуск «{card.Entry.Name}» уже выполняется...", "#F59E0B");
+            return;
+        }
+
+        try
+        {
+            string? resolvedToVerify = ResolveLocalExecutableForSecurityGate(card.Entry, targetExe);
+            if (!string.IsNullOrWhiteSpace(resolvedToVerify))
             {
-                RequestMinimizeToTray?.Invoke(this, EventArgs.Empty);
+                SourceEntry? src = FindSourceById(card.Entry.EffectiveSourceId);
+                string? expectedSha = !string.IsNullOrWhiteSpace(card.Entry.Sha256) ? card.Entry.Sha256 : src?.Sha256;
+                if (!AuthorizeExecutableLaunch(card.Entry.Name, resolvedToVerify, expectedSha, src?.Publisher))
+                {
+                    return;
+                }
+            }
+
+            LaunchResult result = _launcher.Launch(card.Entry, forceRunAsAdmin: forceAdmin, overrideExecutablePath: targetExe);
+            if (result.IsSuccess)
+            {
+                ShowToast(result.Message, "#10B981");
+                if (_settings.MinimizeToTrayOnLaunch)
+                {
+                    RequestMinimizeToTray?.Invoke(this, EventArgs.Empty);
+                }
+            }
+            else if (result.Status == LaunchStatus.CancelledByUser)
+            {
+                ShowToast(result.Message, "#F59E0B");
+            }
+            else
+            {
+                _dialogs.ShowMessage(
+                    "Не удалось запустить программу",
+                    result.Message,
+                    $"Путь: {card.RelativePath}\nПоместите файл на USB в папку {card.FolderRelativePath} или проверьте раздел «Источники».",
+                    result.Status == LaunchStatus.FileNotFound ? DialogTone.Warning : DialogTone.Error);
             }
         }
-        else if (result.Status == LaunchStatus.CancelledByUser)
+        finally
         {
-            ShowToast(result.Message, "#F59E0B");
-        }
-        else
-        {
-            _dialogs.ShowMessage(
-                "Не удалось запустить программу",
-                result.Message,
-                $"Путь: {card.RelativePath}\nПоместите файл на USB в папку {card.FolderRelativePath} или проверьте раздел «Источники».",
-                result.Status == LaunchStatus.FileNotFound ? DialogTone.Warning : DialogTone.Error);
+            _activeLaunchKeys.Remove(launchKey);
         }
     }
 
     private void LaunchSelectedPackageExecutable(AppCardViewModel? card)
     {
         if (card is null || string.IsNullOrWhiteSpace(card.SelectedPackageExecutable)) return;
-        LaunchResult result = _launcher.Launch(card.Entry, forceRunAsAdmin: false, overrideExecutablePath: card.SelectedPackageExecutable);
-        if (result.IsSuccess)
+
+        string launchKey = $"pkg:{card.Entry.Id}:{card.SelectedPackageExecutable}";
+        if (!_activeLaunchKeys.Add(launchKey))
         {
-            ShowToast($"Запуск {Path.GetFileName(card.SelectedPackageExecutable)}...", "#10B981");
+            ShowToast($"Запуск «{Path.GetFileName(card.SelectedPackageExecutable)}» уже выполняется...", "#F59E0B");
+            return;
         }
-        else
+
+        try
         {
-            _dialogs.ShowMessage("Ошибка запуска файла пакета", result.Message, card.SelectedPackageExecutable, DialogTone.Warning);
+            string? resolvedToVerify = ResolveLocalExecutableForSecurityGate(card.Entry, card.SelectedPackageExecutable);
+            if (!string.IsNullOrWhiteSpace(resolvedToVerify))
+            {
+                SourceEntry? src = FindSourceById(card.Entry.EffectiveSourceId);
+                if (!AuthorizeExecutableLaunch(Path.GetFileName(resolvedToVerify), resolvedToVerify, expectedSha256: null, src?.Publisher))
+                {
+                    return;
+                }
+            }
+
+            LaunchResult result = _launcher.Launch(card.Entry, forceRunAsAdmin: false, overrideExecutablePath: card.SelectedPackageExecutable);
+            if (result.IsSuccess)
+            {
+                ShowToast($"Запуск {Path.GetFileName(card.SelectedPackageExecutable)}...", "#10B981");
+            }
+            else
+            {
+                _dialogs.ShowMessage("Ошибка запуска файла пакета", result.Message, card.SelectedPackageExecutable, DialogTone.Warning);
+            }
         }
+        finally
+        {
+            _activeLaunchKeys.Remove(launchKey);
+        }
+    }
+
+    private string? ResolveLocalExecutableForSecurityGate(AppEntry entry, string? overrideExecutablePath)
+    {
+        if (entry.ParsedProgramType == ProgramType.System && string.IsNullOrWhiteSpace(overrideExecutablePath))
+        {
+            return null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(overrideExecutablePath))
+        {
+            if (Path.IsPathRooted(overrideExecutablePath) && File.Exists(overrideExecutablePath))
+            {
+                return overrideExecutablePath;
+            }
+            string? resolvedOverride = _paths.TryResolvePath(overrideExecutablePath);
+            if (!string.IsNullOrWhiteSpace(resolvedOverride) && File.Exists(resolvedOverride))
+            {
+                return resolvedOverride;
+            }
+        }
+
+        var inspected = _availability.Inspect(entry);
+        return !string.IsNullOrWhiteSpace(inspected.ResolvedPrimaryExecutable) && File.Exists(inspected.ResolvedPrimaryExecutable)
+            ? inspected.ResolvedPrimaryExecutable
+            : null;
+    }
+
+    private bool AuthorizeExecutableLaunch(
+        string displayName,
+        string fullPath,
+        string? expectedSha256,
+        string? expectedPublisher)
+    {
+        FileVerificationResult verify;
+        try
+        {
+            verify = Task.Run(() => _verification.VerifyFileAsync(
+                fullPath,
+                string.IsNullOrWhiteSpace(expectedSha256) ? null : expectedSha256,
+                expectedPublisher)).GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("SecurityGate", $"Ошибка проверки файла «{displayName}» ({fullPath}): {ex.Message}", ex);
+            _dialogs.ShowMessage(
+                "Запуск заблокирован — ошибка проверки",
+                $"Не удалось выполнить проверку SHA-256 / цифровой подписи для «{displayName}».",
+                $"Файл: {fullPath}\nОшибка: {ex.Message}\nАвтоматический запуск при ошибке проверки запрещён.",
+                DialogTone.Error);
+            return false;
+        }
+
+        FileSecurityAssessment assessment = SecurityGatePolicy.Evaluate(verify);
+        if (assessment.IsHardBlocked)
+        {
+            _logger.Error("SecurityGate", $"ЗАБЛОКИРОВАН запуск «{displayName}» ({fullPath}): {assessment.UserReason} | {verify.Summary}");
+            _dialogs.ShowMessage(
+                "Запуск заблокирован проверкой безопасности",
+                assessment.UserReason,
+                assessment.Detail,
+                DialogTone.Error);
+            return false;
+        }
+
+        if (assessment.RequiresExplicitConfirmation)
+        {
+            if (_unsignedApprovals.IsApproved(fullPath, verify.ActualSha256))
+            {
+                return true;
+            }
+
+            bool approved = _dialogs.ShowConfirm(
+                "Неподписанный файл — требуется подтверждение",
+                $"Файл «{Path.GetFileName(fullPath)}» ({displayName}) не имеет цифровой подписи Windows.",
+                assessment.UserReason + "\n\n" + assessment.Detail +
+                "\n\nПодтверждение действует ТОЛЬКО для этого конкретного файла (и его текущего SHA-256) в рамках текущей сессии и НЕ разрешает запуск других неподписанных файлов.",
+                "Запустить этот файл",
+                "Отмена");
+
+            if (!approved)
+            {
+                _logger.Warn("SecurityGate", $"Пользователь отменил запуск неподписанного файла «{displayName}» ({fullPath}).");
+                ShowToast($"Запуск неподписанного файла «{displayName}» отменён.", "#F59E0B");
+                return false;
+            }
+
+            if (!string.IsNullOrWhiteSpace(verify.ActualSha256))
+            {
+                _unsignedApprovals.RecordApproval(fullPath, verify.ActualSha256);
+                _logger.Warn("SecurityGate", $"Пользователь подтвердил запуск неподписанного файла «{displayName}» ({Path.GetFileName(fullPath)}, SHA-256: {verify.ActualSha256}).");
+            }
+        }
+
+        return true;
     }
 
     private void SetSelectedPackageMainExecutable(AppCardViewModel? card)
@@ -2550,15 +2699,46 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 item.HasExpectedSha256 ? item.Sha256 : linked?.Entry.Sha256,
                 item.Publisher);
 
-            item.StatusMessage = $"Загружено · {verify.Summary}";
+            bool isArchive = FileVerificationService.IsArchiveContainer(dl.SavedFilePath);
+            bool badHash = verify.ExpectedHashMalformed || verify.HashMatches == false;
+            FileSecurityAssessment? assessment = isArchive ? null : SecurityGatePolicy.Evaluate(verify);
+
+            if (badHash || assessment?.IsHardBlocked == true)
+            {
+                try { if (File.Exists(dl.SavedFilePath)) File.Delete(dl.SavedFilePath); } catch { /* ignore */ }
+                string blockReason = badHash
+                    ? (verify.ExpectedHashMalformed
+                        ? "Некорректный формат эталонного SHA-256 в конфигурации — загруженный файл удалён."
+                        : "Контрольная сумма SHA-256 НЕ совпадает — повреждённый/подменённый файл немедленно удалён.")
+                    : $"{assessment!.UserReason} Загруженный файл удалён.";
+
+                item.StatusMessage = $"Заблокировано · {blockReason}";
+                _logger.Error("Download", $"«{item.Name}»: {blockReason} | {verify.Summary}");
+                ReinspectAllCards(reloadIcons: false);
+                SyncSourcesLinkedCards();
+
+                _dialogs.ShowMessage(
+                    $"Загрузка «{item.Name}» заблокирована",
+                    blockReason,
+                    assessment?.Detail ?? $"Ожидаемый SHA-256: {verify.ExpectedSha256}\nФактический SHA-256: {verify.ActualSha256}\nФайл удалён и НЕ запускался.",
+                    DialogTone.Error);
+                return;
+            }
+
+            item.StatusMessage = verify.SignatureStatus == SignatureStatus.Unsigned && !isArchive
+                ? $"Загружено (без подписи) · {verify.Summary}"
+                : $"Загружено · {verify.Summary}";
             ReinspectAllCards(reloadIcons: false);
             SyncSourcesLinkedCards();
 
+            string extraNote = verify.SignatureStatus == SignatureStatus.Unsigned && !isArchive
+                ? "\nФайл не имеет цифровой подписи — перед его запуском будет запрошено отдельное подтверждение."
+                : string.Empty;
             _dialogs.ShowMessage(
                 $"Файл для «{item.Name}» загружен",
                 verify.Summary,
-                $"Путь: {dl.SavedFilePath}\nSHA-256: {verify.ActualSha256}\nФайл НЕ запускался автоматически.",
-                verify.HashMatches == false || verify.SignatureStatus == SignatureStatus.UntrustedOrInvalid
+                $"Путь: {dl.SavedFilePath}\nSHA-256: {verify.ActualSha256}{extraNote}\nФайл НЕ запускался автоматически.",
+                verify.SignatureStatus == SignatureStatus.Unsigned && !isArchive
                     ? DialogTone.Warning
                     : DialogTone.Success);
         }
@@ -2706,18 +2886,38 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var tempEntry = new AppEntry
+        string launchKey = $"driver:{item.FullPath}";
+        if (!_activeLaunchKeys.Add(launchKey))
         {
-            Id = "driver-temp",
-            Name = item.FileName,
-            ProgramType = nameof(ProgramType.Installer),
-            Path = item.RelativePath,
-            MainExecutable = item.RelativePath,
-            RunAsAdmin = false
-        };
+            ShowToast($"Запуск «{item.FileName}» уже выполняется...", "#F59E0B");
+            return;
+        }
 
-        var res = _launcher.Launch(tempEntry);
-        ShowToast(res.Message, res.IsSuccess ? "#10B981" : "#F59E0B");
+        try
+        {
+            if (File.Exists(item.FullPath) &&
+                !AuthorizeExecutableLaunch(item.FileName, item.FullPath, expectedSha256: null, expectedPublisher: null))
+            {
+                return;
+            }
+
+            var tempEntry = new AppEntry
+            {
+                Id = "driver-temp",
+                Name = item.FileName,
+                ProgramType = nameof(ProgramType.Installer),
+                Path = item.RelativePath,
+                MainExecutable = item.RelativePath,
+                RunAsAdmin = false
+            };
+
+            var res = _launcher.Launch(tempEntry);
+            ShowToast(res.Message, res.IsSuccess ? "#10B981" : "#F59E0B");
+        }
+        finally
+        {
+            _activeLaunchKeys.Remove(launchKey);
+        }
     }
 
     private void OpenDriverItemFolder(DriverFileInfo? item)
@@ -2793,7 +2993,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             RefreshDriveStatus(checkAvailabilityOnReconnect: false);
             RefreshVcRuntimes();
             RefreshDriversAndScripts();
-            ShowToast("Структура папок USB v2.0 обновлена.", "#10B981");
+            ShowToast($"Структура папок USB {AppVersionInfo.DisplayVersion} обновлена.", "#10B981");
         });
     }
 
@@ -2817,7 +3017,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RefreshVcRuntimes();
         RefreshDriversAndScripts();
         ShowToast(result.CreatedCount > 0
-            ? $"Создано недостающих папок (39 программ + Runtimes/Drivers/Scripts): {result.CreatedCount}."
+            ? $"Создано недостающих папок ({UsbHierarchyCatalog.BuiltInProgramFolders.Count} программ + Runtimes/Drivers/Scripts): {result.CreatedCount}."
             : $"Все стандартные папки v2.2 ({result.ExpectedFolderCount}) уже существуют.", "#10B981");
     }
 

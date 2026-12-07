@@ -204,7 +204,7 @@
                 </Border>
             </Grid>
 
-            <!-- Multi-Drive Programs/ Auto-Detection & Folder Hierarchy Panel (v2.1.0) -->
+            <!-- Multi-Drive Programs/ Auto-Detection & Folder Hierarchy Panel -->
             <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,20" BorderBrush="#3322D3EE">
                 <StackPanel>
                     <Grid Margin="0,0,0,10">
@@ -228,7 +228,7 @@
                                     Visibility="{Binding HasExternalStorageActive, Converter={StaticResource BoolToVisibilityConverter}}"
                                     Command="{Binding ResetToLauncherStorageCommand}" Content="Вернуть диск USB" />
                             <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,5" FontSize="11" Margin="0,0,6,0"
-                                    Command="{Binding OpenAddAppsGuideCommand}" Content="Инструкция (39 путей)" />
+                                    Command="{Binding OpenAddAppsGuideCommand}" Content="Инструкция (52 пути)" />
                             <Button Style="{StaticResource PrimaryButtonStyle}" Padding="11,5" FontSize="11"
                                     Command="{Binding AuditAllDrivesCommand}" Content="Проверить диски" />
                         </StackPanel>

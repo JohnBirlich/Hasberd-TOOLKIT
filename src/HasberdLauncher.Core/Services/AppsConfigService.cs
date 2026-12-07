@@ -151,7 +151,10 @@ public sealed class AppsConfigService : IAppsConfigService
             var migratedConfig = new AppsConfig
             {
                 SchemaVersion = AppsConfig.CurrentSchemaVersion,
-                Applications = cleanEntries
+                Applications = cleanEntries,
+                ExtensionData = parsed.ExtensionData is not null
+                    ? new Dictionary<string, System.Text.Json.JsonElement>(parsed.ExtensionData)
+                    : null
             };
 
             string? migrationBackupPath = null;
@@ -249,7 +252,10 @@ public sealed class AppsConfigService : IAppsConfigService
                 Applications = config.Applications
                     .Where(e => e is not null)
                     .Select(entry => SanitizeEntry(entry, usedIds, isLegacyMigration: false))
-                    .ToList()
+                    .ToList(),
+                ExtensionData = config.ExtensionData is not null
+                    ? new Dictionary<string, System.Text.Json.JsonElement>(config.ExtensionData)
+                    : null
             };
 
             string json = JsonSerializer.Serialize(sanitized, WriteOptions) + Environment.NewLine;
@@ -337,7 +343,10 @@ public sealed class AppsConfigService : IAppsConfigService
                 .Where(p => !string.IsNullOrWhiteSpace(p))
                 .Select(p => p.Trim())
                 .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList()
+                .ToList(),
+            ExtensionData = raw.ExtensionData is not null
+                ? new Dictionary<string, System.Text.Json.JsonElement>(raw.ExtensionData)
+                : null
         };
     }
 

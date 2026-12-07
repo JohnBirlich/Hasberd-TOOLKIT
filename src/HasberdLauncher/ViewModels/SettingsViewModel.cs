@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using HasberdLauncher.Core.Models;
 using HasberdLauncher.Core.Services;
+using HasberdLauncher.Core.Utilities;
 
 namespace HasberdLauncher.ViewModels;
 
@@ -381,7 +382,7 @@ public sealed class SettingsViewModel : ObservableObject
         }
 
         ActionFeedback = created > 0
-            ? $"Создано недостающих папок структуры USB v2.0: {created}."
+            ? $"Создано недостающих папок структуры USB {AppVersionInfo.DisplayVersion}: {created}."
             : "Все стандартные папки Programs/, Runtimes/, Drivers/ и Scripts/ уже существуют.";
     }
 }

@@ -253,12 +253,9 @@ public sealed class ProgramLauncherService : IProgramLauncherService
 
     public bool OpenUrl(string url, string? browserExecutablePath, out string? errorMessage)
     {
-        if (string.IsNullOrWhiteSpace(url) ||
-            !Uri.TryCreate(url.Trim(), UriKind.Absolute, out Uri? uri) ||
-            (!uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) &&
-             !uri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)))
+        if (!DownloadService.TryValidateUrl(url, out Uri? uri, out string? validationError) || uri is null)
         {
-            errorMessage = "Некорректный адрес URL (разрешены только HTTPS/HTTP).";
+            errorMessage = validationError ?? "Некорректный адрес URL (разрешён только HTTPS).";
             return false;
         }
 
