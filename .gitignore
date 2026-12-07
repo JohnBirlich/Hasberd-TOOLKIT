@@ -1,0 +1,30 @@
+## .NET / Visual Studio / Rider
+bin/
+obj/
+out/
+dist/
+publish/
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+*.log
+TestResults/
+coverage/
+*.trx
+*.coverage
+*.coveragexml
+
+## Packaged artifacts / local USB test folders
+*.exe
+*.dll
+*.pdb
+*.iso
+
+## OS files
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,18 @@
+{
+  "selectedCategory": "All",
+  "sortAscending": true,
+  "viewMode": "Cards",
+  "showMissingApplications": true,
+  "minimizeToTrayOnMinimize": false,
+  "minimizeToTrayOnClose": false,
+  "minimizeToTrayOnLaunch": false,
+  "showTrayNotifications": true,
+  "confirmBeforeDelete": true,
+  "usbRefreshIntervalSeconds": 10,
+  "logRetentionDays": 14,
+  "windowWidth": 1240,
+  "windowHeight": 780,
+  "windowLeft": null,
+  "windowTop": null,
+  "windowMaximized": false
+}

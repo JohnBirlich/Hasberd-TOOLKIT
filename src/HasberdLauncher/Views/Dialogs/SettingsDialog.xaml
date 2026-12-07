@@ -1,0 +1,356 @@
+<Window x:Class="HasberdLauncher.Views.Dialogs.SettingsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Настройки HASBERD TOOLKIT"
+        Width="620"
+        Height="640"
+        MinWidth="540"
+        MinHeight="500"
+        ResizeMode="CanResizeWithGrip"
+        WindowStyle="None"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{StaticResource BrushBgShell}"
+        Foreground="{StaticResource BrushTextPrimary}"
+        FontFamily="{StaticResource AppFontFamily}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        KeyDown="OnWindowKeyDown">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="54"
+                      CornerRadius="0"
+                      GlassFrameThickness="0"
+                      ResizeBorderThickness="5" />
+    </WindowChrome.WindowChrome>
+
+    <Border BorderBrush="{StaticResource BrushBorderStrong}" BorderThickness="1" Background="{StaticResource BrushBgShell}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="2" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Rectangle Grid.Row="0" Fill="{StaticResource BrushAccentGradient}" />
+
+            <!-- Header -->
+            <Border Grid.Row="1" BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="0,0,0,1" Padding="22,14,12,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="38"
+                            Height="38"
+                            CornerRadius="9"
+                            Background="{StaticResource BrushPurpleDim}"
+                            Margin="0,0,12,0">
+                        <Path Data="{StaticResource IconSettings}"
+                              Fill="{StaticResource BrushPurpleSoft}"
+                              Stretch="Uniform"
+                              Width="18"
+                              Height="18"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="Настройки интерфейса и трея"
+                                   FontFamily="{StaticResource AppDisplayFontFamily}"
+                                   FontSize="16"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource BrushTextPrimary}" />
+                        <TextBlock Text="Хранятся локально в Data/Settings.json (без реестра и AppData)"
+                                   FontSize="12"
+                                   Foreground="{StaticResource BrushTextMuted}"
+                                   Margin="0,2,0,0" />
+                    </StackPanel>
+                    <Button Grid.Column="2"
+                            Style="{StaticResource WindowCloseButtonStyle}"
+                            Width="34"
+                            Height="30"
+                            Command="{Binding CancelCommand}"
+                            ToolTip="Закрыть (Esc)">
+                        <Path Data="{StaticResource IconClose}"
+                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              Stretch="Uniform"
+                              Width="10"
+                              Height="10" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- Content -->
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="22,16">
+                <StackPanel>
+                    <!-- Display section -->
+                    <TextBlock Text="ОТОБРАЖЕНИЕ КАТАЛОГА"
+                               FontSize="11"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource BrushPurpleSoft}"
+                               Margin="0,0,0,8" />
+
+                    <Border Background="{StaticResource BrushSurface}"
+                            BorderBrush="{StaticResource BrushBorderSubtle}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="14,6">
+                        <StackPanel>
+                            <Grid Margin="0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,14,0">
+                                    <TextBlock Text="Показывать отсутствующие программы" FontSize="13" FontWeight="Medium" />
+                                    <TextBlock Text="Отмечать записи, чьи EXE-файлы не найдены на USB, предупреждением"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource BrushTextMuted}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" IsChecked="{Binding ShowMissingApplications}" Style="{StaticResource ToggleSwitchStyle}" />
+                            </Grid>
+
+                            <Border Height="1" Background="{StaticResource BrushBorderSubtle}" />
+
+                            <Grid Margin="0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,14,0">
+                                    <TextBlock Text="Подтверждать удаление из каталога" FontSize="13" FontWeight="Medium" />
+                                    <TextBlock Text="Запрашивать подтверждение перед удалением записи из apps.json"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource BrushTextMuted}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" IsChecked="{Binding ConfirmBeforeDelete}" Style="{StaticResource ToggleSwitchStyle}" />
+                            </Grid>
+
+                            <Border Height="1" Background="{StaticResource BrushBorderSubtle}" />
+
+                            <Grid Margin="0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,14,0">
+                                    <TextBlock Text="Режим отображения списка" FontSize="13" FontWeight="Medium" />
+                                    <TextBlock Text="Сетка карточек или компактный табличный список"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource BrushTextMuted}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <RadioButton Content="Карточки"
+                                                 IsChecked="{Binding IsCardsDefault}"
+                                                 Style="{StaticResource ModernRadioButtonStyle}"
+                                                 Margin="0,0,14,0" />
+                                    <RadioButton Content="Список"
+                                                 IsChecked="{Binding IsListDefault}"
+                                                 Style="{StaticResource ModernRadioButtonStyle}" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- System Tray section -->
+                    <TextBlock Text="СИСТЕМНЫЙ ТРЕЙ"
+                               FontSize="11"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource BrushCyanSoft}"
+                               Margin="0,18,0,8" />
+
+                    <Border Background="{StaticResource BrushSurface}"
+                            BorderBrush="{StaticResource BrushBorderSubtle}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="14,6">
+                        <StackPanel>
+                            <Grid Margin="0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,14,0">
+                                    <TextBlock Text="Сворачивать в трей вместо панели задач" FontSize="13" FontWeight="Medium" />
+                                    <TextBlock Text="При нажатии кнопки «Свернуть» скрывать окно в область уведомлений"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource BrushTextMuted}" />
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" IsChecked="{Binding MinimizeToTrayOnMinimize}" Style="{StaticResource ToggleSwitchStyle}" />
+                            </Grid>
+
+                            <Border Height="1" Background="{StaticResource BrushBorderSubtle}" />
+
+                            <Grid Margin="0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,14,0">
+                                    <TextBlock Text="Сворачивать в трей при закрытии окна" FontSize="13" FontWeight="Medium" />
+                                    <TextBlock Text="Для полного выхода используйте пункт «Выход» в меню трея"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource BrushTextMuted}" />
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" IsChecked="{Binding MinimizeToTrayOnClose}" Style="{StaticResource ToggleSwitchStyle}" />
+                            </Grid>
+
+                            <Border Height="1" Background="{StaticResource BrushBorderSubtle}" />
+
+                            <Grid Margin="0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,14,0">
+                                    <TextBlock Text="Сворачивать в трей после запуска программы" FontSize="13" FontWeight="Medium" />
+                                    <TextBlock Text="Автоматически убирать окно лаунчера после старта приложения"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource BrushTextMuted}" />
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" IsChecked="{Binding MinimizeToTrayOnLaunch}" Style="{StaticResource ToggleSwitchStyle}" />
+                            </Grid>
+
+                            <Border Height="1" Background="{StaticResource BrushBorderSubtle}" />
+
+                            <Grid Margin="0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,14,0">
+                                    <TextBlock Text="Показывать уведомление при сворачивании в трей" FontSize="13" FontWeight="Medium" />
+                                    <TextBlock Text="Единоразовая подсказка Windows за сессию"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource BrushTextMuted}" />
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" IsChecked="{Binding ShowTrayNotifications}" Style="{StaticResource ToggleSwitchStyle}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Monitoring & Logs -->
+                    <TextBlock Text="МОНИТОРИНГ USB И ЖУРНАЛЫ"
+                               FontSize="11"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource BrushBlueSoft}"
+                               Margin="0,18,0,8" />
+
+                    <Border Background="{StaticResource BrushSurface}"
+                            BorderBrush="{StaticResource BrushBorderSubtle}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="14,12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Проверка диска USB (сек., 3–120)" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Text="{Binding UsbRefreshIntervalSeconds, UpdateSourceTrigger=LostFocus}"
+                                         Style="{StaticResource ModernTextBoxStyle}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Хранение журналов (дней, 1–90)" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox Text="{Binding LogRetentionDays, UpdateSourceTrigger=LostFocus}"
+                                         Style="{StaticResource ModernTextBoxStyle}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Portable Storage Info -->
+                    <TextBlock Text="ПОРТАТИВНЫЕ ПУТИ (НАКОПИТЕЛЬ)"
+                               FontSize="11"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource BrushTextMuted}"
+                               Margin="0,18,0,8" />
+
+                    <Border Background="{StaticResource BrushInputBg}"
+                            BorderBrush="{StaticResource BrushBorderSubtle}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="14,12">
+                        <StackPanel>
+                            <TextBlock Text="{Binding LauncherDirectory, StringFormat='Launcher:  {0}'}"
+                                       FontFamily="{StaticResource AppMonoFontFamily}" FontSize="11"
+                                       Foreground="{StaticResource BrushTextSecondary}" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding LauncherDirectory}" />
+                            <TextBlock Text="{Binding AppsConfigPath, StringFormat='Каталог:   {0}'}"
+                                       FontFamily="{StaticResource AppMonoFontFamily}" FontSize="11"
+                                       Foreground="{StaticResource BrushTextMuted}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding AppsConfigPath}" />
+                            <TextBlock Text="{Binding SettingsPath, StringFormat='Настройки: {0}'}"
+                                       FontFamily="{StaticResource AppMonoFontFamily}" FontSize="11"
+                                       Foreground="{StaticResource BrushTextMuted}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding SettingsPath}" />
+                            <TextBlock Text="{Binding LogsDirectory, StringFormat='Журналы:   {0}'}"
+                                       FontFamily="{StaticResource AppMonoFontFamily}" FontSize="11"
+                                       Foreground="{StaticResource BrushTextMuted}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding LogsDirectory}" />
+
+                            <WrapPanel Margin="0,12,0,0">
+                                <Button Content="Открыть папку Launcher"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding OpenLauncherFolderCommand}"
+                                        Padding="10,6" FontSize="11.5" Margin="0,0,8,6" />
+                                <Button Content="Открыть apps.json"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding OpenAppsJsonCommand}"
+                                        Padding="10,6" FontSize="11.5" Margin="0,0,8,6" />
+                                <Button Content="Создать папки USB"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding CreateUsbFoldersCommand}"
+                                        Padding="10,6" FontSize="11.5" Margin="0,0,8,6" />
+                                <Button Content="README.txt"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding OpenReadmeCommand}"
+                                        Padding="10,6" FontSize="11.5" Margin="0,0,0,6" />
+                            </WrapPanel>
+
+                            <TextBlock Text="{Binding ActionFeedback}"
+                                       FontSize="11.5"
+                                       Foreground="{StaticResource BrushCyanSoft}"
+                                       Margin="0,6,0,0"
+                                       TextWrapping="Wrap"
+                                       Visibility="{Binding HasActionFeedback, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Footer -->
+            <Border Grid.Row="3"
+                    Background="#0D1018"
+                    BorderBrush="{StaticResource BrushBorderSubtle}"
+                    BorderThickness="0,1,0,0"
+                    Padding="22,13">
+                <Grid>
+                    <Button Content="По умолчанию"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Command="{Binding ResetDefaultsCommand}"
+                            HorizontalAlignment="Left" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Отмена"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding CancelCommand}"
+                                MinWidth="92"
+                                Margin="0,0,10,0" />
+                        <Button Content="Сохранить"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Command="{Binding SaveCommand}"
+                                MinWidth="126"
+                                IsDefault="True" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

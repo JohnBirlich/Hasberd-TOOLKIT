@@ -1,0 +1,227 @@
+<Window x:Class="HasberdLauncher.Views.Dialogs.ScanProgramsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Поиск программ в папке Programs"
+        Width="790"
+        Height="560"
+        MinWidth="660"
+        MinHeight="420"
+        ResizeMode="CanResizeWithGrip"
+        WindowStyle="None"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{StaticResource BrushBgShell}"
+        Foreground="{StaticResource BrushTextPrimary}"
+        FontFamily="{StaticResource AppFontFamily}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        KeyDown="OnWindowKeyDown">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="54"
+                      CornerRadius="0"
+                      GlassFrameThickness="0"
+                      ResizeBorderThickness="5" />
+    </WindowChrome.WindowChrome>
+
+    <Border BorderBrush="{StaticResource BrushBorderStrong}" BorderThickness="1" Background="{StaticResource BrushBgShell}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="2" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Rectangle Grid.Row="0" Fill="{StaticResource BrushAccentGradient}" />
+
+            <!-- Header -->
+            <Border Grid.Row="1" BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="0,0,0,1" Padding="20,14,12,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="38" Height="38" CornerRadius="9" Background="#2406B6D4" Margin="0,0,12,0">
+                        <Path Data="{StaticResource IconScan}"
+                              Fill="{StaticResource BrushCyanSoft}"
+                              Stretch="Uniform"
+                              Width="18"
+                              Height="18"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="Сканирование папки Programs"
+                                   FontFamily="{StaticResource AppDisplayFontFamily}"
+                                   FontSize="16"
+                                   FontWeight="SemiBold" />
+                        <TextBlock Text="Безопасный поиск новых EXE-файлов без их запуска • Относительные пути • Без прав администратора"
+                                   FontSize="12"
+                                   Foreground="{StaticResource BrushTextMuted}"
+                                   Margin="0,2,0,0" />
+                    </StackPanel>
+                    <Button Grid.Column="2"
+                            Style="{StaticResource WindowCloseButtonStyle}"
+                            Width="34"
+                            Height="30"
+                            Command="{Binding CancelCommand}"
+                            ToolTip="Закрыть (Esc)">
+                        <Path Data="{StaticResource IconClose}"
+                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              Stretch="Uniform"
+                              Width="10"
+                              Height="10" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- Info / Action bar -->
+            <Border Grid.Row="2" Background="#0F131D" BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="0,0,0,1" Padding="18,9">
+                <Grid>
+                    <TextBlock Text="{Binding StatusText}"
+                               FontSize="12"
+                               Foreground="{StaticResource BrushTextSecondary}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Выбрать все" Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding SelectAllCommand}" Padding="10,5" FontSize="11.5" Margin="0,0,6,0" />
+                        <Button Content="Снять выбор" Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding SelectNoneCommand}" Padding="10,5" FontSize="11.5" Margin="0,0,6,0" />
+                        <Button Content="Повторить" Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding RescanCommand}" Padding="10,5" FontSize="11.5" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Candidates list -->
+            <Grid Grid.Row="3" Background="{StaticResource BrushBgDeep}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,10"
+                              Visibility="{Binding HasCandidates, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <ItemsControl ItemsSource="{Binding Candidates}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource BrushSurface}"
+                                        BorderBrush="{StaticResource BrushBorderSubtle}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="12,9"
+                                        Margin="0,0,0,7">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="1.2*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="170" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="72" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <CheckBox Grid.Column="0"
+                                                  IsChecked="{Binding IsSelected}"
+                                                  Style="{StaticResource ModernCheckBoxStyle}"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,12,0" />
+
+                                        <StackPanel Grid.Column="1">
+                                            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                                     Style="{StaticResource ModernTextBoxStyle}"
+                                                     Padding="8,5"
+                                                     FontSize="12.5"
+                                                     FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding RelativePath}"
+                                                       FontFamily="{StaticResource AppMonoFontFamily}"
+                                                       FontSize="10.5"
+                                                       Foreground="{StaticResource BrushTextSubtle}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Margin="2,4,0,0"
+                                                       ToolTip="{Binding RelativePath}" />
+                                        </StackPanel>
+
+                                        <ComboBox Grid.Column="3"
+                                                  ItemsSource="{Binding Categories}"
+                                                  SelectedItem="{Binding SelectedCategory}"
+                                                  DisplayMemberPath="DisplayName"
+                                                  Style="{StaticResource ModernComboBoxStyle}"
+                                                  FontSize="12"
+                                                  Padding="8,5"
+                                                  VerticalAlignment="Top" />
+
+                                        <TextBlock Grid.Column="5"
+                                                   Text="{Binding SizeText}"
+                                                   FontSize="11"
+                                                   Foreground="{StaticResource BrushTextMuted}"
+                                                   HorizontalAlignment="Right"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <!-- Empty state -->
+                <StackPanel HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Path Data="{StaticResource IconFolder}"
+                          Fill="#323C56"
+                          Stretch="Uniform"
+                          Width="38"
+                          Height="38"
+                          HorizontalAlignment="Center"
+                          Margin="0,0,0,10" />
+                    <TextBlock Text="Новые EXE-файлы не найдены"
+                               FontSize="14"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource BrushTextMuted}"
+                               HorizontalAlignment="Center" />
+                    <TextBlock Text="Скопируйте портативные программы в папку Programs/&lt;Категория&gt;/ и нажмите «Повторить»."
+                               FontSize="12"
+                               Foreground="{StaticResource BrushTextSubtle}"
+                               HorizontalAlignment="Center"
+                               Margin="0,4,0,0" />
+                </StackPanel>
+
+                <!-- Scanning state -->
+                <TextBlock Text="Сканирование каталога Programs..."
+                           FontSize="13"
+                           Foreground="{StaticResource BrushCyanSoft}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibilityConverter}}" />
+            </Grid>
+
+            <!-- Footer -->
+            <Border Grid.Row="4"
+                    Background="#0D1018"
+                    BorderBrush="{StaticResource BrushBorderSubtle}"
+                    BorderThickness="0,1,0,0"
+                    Padding="20,12">
+                <Grid>
+                    <TextBlock Text="{Binding ProgramsDirectory}"
+                               FontFamily="{StaticResource AppMonoFontFamily}"
+                               FontSize="11"
+                               Foreground="{StaticResource BrushTextSubtle}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"
+                               Margin="0,0,280,0" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Отмена"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding CancelCommand}"
+                                MinWidth="92"
+                                Margin="0,0,10,0" />
+                        <Button Content="{Binding ImportButtonText}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Command="{Binding ImportSelectedCommand}"
+                                MinWidth="172" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>
