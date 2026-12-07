@@ -253,7 +253,7 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
                     }
                 }
 
-                string sizeStr = ByteSizeFormatter.Format(dl.BytesWritten);
+                string sizeStr = ByteSizeFormatter.Format(dl.BytesDownloaded);
                 string okMsg = extractedCount > 0
                     ? $"{cand.OriginLabel} ({sizeStr}) • распаковано файлов: {extractedCount}"
                     : string.IsNullOrWhiteSpace(verifyNote)
@@ -271,7 +271,7 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
                     resolvedExe,
                     actualSha,
                     officialSite,
-                    dl.BytesWritten,
+                    dl.BytesDownloaded,
                     extractedCount);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
