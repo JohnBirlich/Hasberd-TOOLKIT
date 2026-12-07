@@ -37,4 +37,9 @@ public sealed record DriveStatusInfo(
     string StatusText,
     string? ErrorMessage,
     IReadOnlyList<IsoImageInfo> IsoImages,
-    IReadOnlyList<UsbFolderStatus> ExpectedFolders);
+    IReadOnlyList<UsbFolderStatus> ExpectedFolders,
+    bool IsVentoyDetected = false,
+    string VentoyStatusText = "Не обнаружен",
+    bool RuntimesReady = false,
+    int DriverFilesCount = 0,
+    int ScriptFilesCount = 0);

@@ -1,7 +1,7 @@
 namespace HasberdLauncher.Core.Models;
 
 /// <summary>
-/// Result returned when loading apps.json, preserving recovery metadata on errors.
+/// Result returned when loading apps.json, preserving migration and recovery metadata.
 /// </summary>
 public sealed record ConfigLoadResult(
     AppsConfig Config,
@@ -10,4 +10,6 @@ public sealed record ConfigLoadResult(
     bool WasCorrupted,
     string? BackupPath,
     string? WarningMessage,
-    int SkippedInvalidEntries);
+    int SkippedInvalidEntries,
+    bool WasMigrated = false,
+    int MigratedFromVersion = 0);

@@ -5,6 +5,7 @@ namespace HasberdLauncher.Core.Services;
 
 /// <summary>
 /// Reads removable/fixed drive metrics using DriveInfo without hardcoding drive letters.
+/// Also checks Ventoy environment markers, Visual C++ Runtimes readiness, Drivers, and Scripts counts.
 /// </summary>
 public sealed class DriveMonitorService : IDriveMonitorService
 {
@@ -66,8 +67,23 @@ public sealed class DriveMonitorService : IDriveMonitorService
                 ? $"USB {shortRoot} ({fileSystem})"
                 : $"Диск {shortRoot} ({fileSystem})";
 
-            IReadOnlyList<IsoImageInfo> isos = includeDetails ? DiscoverIsoImages() : [];
+            IReadOnlyList<IsoImageInfo> isos = DiscoverIsoImages();
             IReadOnlyList<UsbFolderStatus> folders = includeDetails ? CheckExpectedFolders() : [];
+
+            bool hasVentoyDir = Directory.Exists(Path.Combine(_paths.UsbContainerDirectory, "ventoy")) ||
+                                Directory.Exists(Path.Combine(driveRoot, "ventoy"));
+            bool hasVentoyLabel = volumeLabel.Contains("ventoy", StringComparison.OrdinalIgnoreCase);
+            bool isVentoy = hasVentoyDir || hasVentoyLabel || isos.Count > 0;
+
+            string ventoyStatus = (hasVentoyDir || hasVentoyLabel)
+                ? (isos.Count > 0 ? $"Ventoy активен ({isos.Count} ISO)" : "Ventoy раздел")
+                : isos.Count > 0
+                    ? $"Обнаружено ISO: {isos.Count}"
+                    : "Совместимый раздел";
+
+            bool runtimesReady = File.Exists(Path.Combine(_paths.VcRuntimesDirectory, VcRuntimesService.ScriptFileName));
+            int driverFilesCount = CountRealFiles(_paths.DriversDirectory);
+            int scriptFilesCount = CountRealFiles(_paths.ScriptsDirectory);
 
             return new DriveStatusInfo(
                 IsAvailable: true,
@@ -86,7 +102,12 @@ public sealed class DriveMonitorService : IDriveMonitorService
                 StatusText: statusText,
                 ErrorMessage: null,
                 IsoImages: isos,
-                ExpectedFolders: folders);
+                ExpectedFolders: folders,
+                IsVentoyDetected: isVentoy,
+                VentoyStatusText: ventoyStatus,
+                RuntimesReady: runtimesReady,
+                DriverFilesCount: driverFilesCount,
+                ScriptFilesCount: scriptFilesCount);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or DriveNotFoundException)
         {
@@ -117,7 +138,7 @@ public sealed class DriveMonitorService : IDriveMonitorService
 
             if (created > 0)
             {
-                _logger.Info("USB", $"Создано недостающих каталогов структуры USB: {created}.");
+                _logger.Info("USB", $"Создано недостающих каталогов структуры USB v2.0: {created}.");
             }
 
             errorMessage = null;
@@ -188,6 +209,24 @@ public sealed class DriveMonitorService : IDriveMonitorService
         return list;
     }
 
+    private static int CountRealFiles(string directory)
+    {
+        try
+        {
+            if (!Directory.Exists(directory))
+            {
+                return 0;
+            }
+
+            return Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
+                .Count(f => !Path.GetFileName(f).Equals(".gitkeep", StringComparison.OrdinalIgnoreCase));
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
     private static DriveStatusInfo BuildUnavailableStatus(string driveRoot, string errorMessage) => new(
         IsAvailable: false,
         IsRemovable: true,
@@ -205,5 +244,10 @@ public sealed class DriveMonitorService : IDriveMonitorService
         StatusText: "USB недоступен",
         ErrorMessage: errorMessage,
         IsoImages: [],
-        ExpectedFolders: []);
+        ExpectedFolders: [],
+        IsVentoyDetected: false,
+        VentoyStatusText: "Накопитель отключён",
+        RuntimesReady: false,
+        DriverFilesCount: 0,
+        ScriptFilesCount: 0);
 }

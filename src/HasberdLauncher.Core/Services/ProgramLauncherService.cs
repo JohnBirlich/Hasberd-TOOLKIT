@@ -7,7 +7,7 @@ namespace HasberdLauncher.Core.Services;
 /// <summary>
 /// Safe process starter obeying all portable constraints:
 /// - Explicit user action only.
-/// - WorkingDirectory is always the executable's own folder.
+/// - WorkingDirectory is always the executable's own folder (or configured relative override).
 /// - No elevation unless RunAsAdmin is enabled or explicitly requested.
 /// - Never moves, copies, or modifies files on USB or system drive.
 /// </summary>
@@ -22,30 +22,60 @@ public sealed class ProgramLauncherService : IProgramLauncherService
 
     private readonly IPathService _paths;
     private readonly ILoggerService _logger;
+    private readonly IAppAvailabilityService _availability;
 
-    public ProgramLauncherService(IPathService paths, ILoggerService logger)
+    public ProgramLauncherService(
+        IPathService paths,
+        ILoggerService logger,
+        IAppAvailabilityService? availability = null)
     {
         _paths = paths;
         _logger = logger;
+        _availability = availability ?? new AppAvailabilityService(paths);
     }
 
-    public LaunchResult Launch(AppEntry entry, bool forceRunAsAdmin = false)
+    public LaunchResult Launch(AppEntry entry, bool forceRunAsAdmin = false, string? overrideExecutablePath = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
 
-        if (string.IsNullOrWhiteSpace(entry.Path))
+        string? resolvedPath;
+        string displayConfiguredPath;
+
+        if (!string.IsNullOrWhiteSpace(overrideExecutablePath))
         {
-            const string msg = "Для программы не указан путь к исполняемому файлу.";
-            _logger.Warn("Launcher", $"{entry.Name}: {msg}");
-            return new LaunchResult(LaunchStatus.InvalidPath, msg);
+            resolvedPath = _paths.TryResolvePath(overrideExecutablePath);
+            displayConfiguredPath = overrideExecutablePath;
+        }
+        else
+        {
+            var snapshot = _availability.Inspect(entry);
+            resolvedPath = snapshot.ResolvedPrimaryExecutable;
+            displayConfiguredPath = !string.IsNullOrWhiteSpace(entry.MainExecutable)
+                ? entry.MainExecutable
+                : entry.Path;
+
+            if (resolvedPath is null && entry.ParsedProgramType != ProgramType.System)
+            {
+                if (string.IsNullOrWhiteSpace(displayConfiguredPath))
+                {
+                    const string msg = "Для программы не указан путь к исполняемому файлу.";
+                    _logger.Warn("Launcher", $"{entry.Name}: {msg}");
+                    return new LaunchResult(LaunchStatus.InvalidPath, msg);
+                }
+
+                resolvedPath = _paths.TryResolvePath(displayConfiguredPath);
+            }
         }
 
-        string? resolvedPath = _paths.TryResolvePath(entry.Path);
         if (resolvedPath is null)
         {
-            string msg = $"Некорректный путь к файлу: {entry.Path}";
-            _logger.Error("Launcher", $"{entry.Name}: {msg}");
-            return new LaunchResult(LaunchStatus.InvalidPath, msg);
+            string msg = entry.ParsedProgramType == ProgramType.System
+                ? $"Системное приложение «{entry.Name}» не найдено в Windows."
+                : $"Некорректный путь к файлу: {displayConfiguredPath}";
+            _logger.Warn("Launcher", $"{entry.Name}: {msg}");
+            return new LaunchResult(
+                entry.ParsedProgramType == ProgramType.System ? LaunchStatus.FileNotFound : LaunchStatus.InvalidPath,
+                msg);
         }
 
         string? targetRoot = Path.GetPathRoot(resolvedPath);
@@ -58,22 +88,35 @@ public sealed class ProgramLauncherService : IProgramLauncherService
 
         if (!File.Exists(resolvedPath))
         {
-            string msg = $"Файл не найден: {entry.Path}";
+            string msg = $"Файл не найден: {displayConfiguredPath}";
             _logger.Warn("Launcher", $"{entry.Name}: файл отсутствует ({resolvedPath}).");
             return new LaunchResult(LaunchStatus.FileNotFound, msg, resolvedPath);
         }
 
+        // Preserve executable's own folder as WorkingDirectory unless a valid override is specified.
         string workingDir = Path.GetDirectoryName(resolvedPath) ?? _paths.BaseDirectory;
+        if (!string.IsNullOrWhiteSpace(entry.WorkingDirectory))
+        {
+            string? customWorkDir = _paths.TryResolvePath(entry.WorkingDirectory);
+            if (customWorkDir is not null && Directory.Exists(customWorkDir))
+            {
+                workingDir = customWorkDir;
+            }
+        }
+
         bool elevate = forceRunAsAdmin || entry.RunAsAdmin;
         string arguments = entry.Arguments?.Trim() ?? string.Empty;
 
         try
         {
+            bool isMsi = Path.GetExtension(resolvedPath).Equals(".msi", StringComparison.OrdinalIgnoreCase);
             var startInfo = new ProcessStartInfo
             {
-                FileName = resolvedPath,
+                FileName = isMsi ? "msiexec.exe" : resolvedPath,
                 WorkingDirectory = workingDir,
-                Arguments = arguments,
+                Arguments = isMsi
+                    ? (string.IsNullOrEmpty(arguments) ? $"/i \"{resolvedPath}\"" : $"/i \"{resolvedPath}\" {arguments}")
+                    : arguments,
                 UseShellExecute = true,
                 Verb = elevate ? "runas" : string.Empty
             };
@@ -94,7 +137,8 @@ public sealed class ProgramLauncherService : IProgramLauncherService
 
             string modeLabel = elevate ? " (от имени администратора)" : string.Empty;
             string argsLabel = string.IsNullOrEmpty(arguments) ? string.Empty : $" | args: {arguments}";
-            _logger.Info("Launcher", $"Запущена программа \"{entry.Name}\"{modeLabel}: {entry.Path}{argsLabel}");
+            string relLog = _paths.IsOnSameDrive(resolvedPath) ? _paths.ToPortablePath(resolvedPath).Path : resolvedPath;
+            _logger.Info("Launcher", $"Запущена программа \"{entry.Name}\" [{entry.ProgramType}]{modeLabel}: {relLog} (WD: {workingDir}){argsLabel}");
 
             return new LaunchResult(
                 LaunchStatus.Success,
@@ -111,7 +155,7 @@ public sealed class ProgramLauncherService : IProgramLauncherService
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode is ErrorFileNotFound or ErrorPathNotFound)
         {
-            string msg = $"Файл или путь не найден: {entry.Path}";
+            string msg = $"Файл или путь не найден: {displayConfiguredPath}";
             _logger.Error("Launcher", $"{entry.Name}: {msg}", ex);
             return new LaunchResult(LaunchStatus.FileNotFound, msg, resolvedPath, workingDir, NativeErrorCode: ex.NativeErrorCode);
         }
@@ -202,6 +246,51 @@ public sealed class ProgramLauncherService : IProgramLauncherService
         catch (Exception ex)
         {
             _logger.Error("Explorer", $"Не удалось открыть файл: {filePath}", ex);
+            errorMessage = ex.Message;
+            return false;
+        }
+    }
+
+    public bool OpenUrl(string url, string? browserExecutablePath, out string? errorMessage)
+    {
+        if (string.IsNullOrWhiteSpace(url) ||
+            !Uri.TryCreate(url.Trim(), UriKind.Absolute, out Uri? uri) ||
+            (!uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) &&
+             !uri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)))
+        {
+            errorMessage = "Некорректный адрес URL (разрешены только HTTPS/HTTP).";
+            return false;
+        }
+
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(browserExecutablePath) && File.Exists(browserExecutablePath))
+            {
+                using var proc = Process.Start(new ProcessStartInfo
+                {
+                    FileName = browserExecutablePath,
+                    Arguments = $"\"{uri}\"",
+                    WorkingDirectory = Path.GetDirectoryName(browserExecutablePath) ?? _paths.BaseDirectory,
+                    UseShellExecute = true
+                });
+                _logger.Info("Browser", $"Открыта ссылка {uri} в {Path.GetFileName(browserExecutablePath)}.");
+            }
+            else
+            {
+                using var proc = Process.Start(new ProcessStartInfo
+                {
+                    FileName = uri.ToString(),
+                    UseShellExecute = true
+                });
+                _logger.Info("Browser", $"Открыта ссылка {uri} в браузере по умолчанию.");
+            }
+
+            errorMessage = null;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Browser", $"Не удалось открыть ссылку: {uri}", ex);
             errorMessage = ex.Message;
             return false;
         }

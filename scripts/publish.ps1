@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-    Сборка, тестирование и публикация HASBERD TOOLKIT (Self-contained Single File, win-x64).
+    Сборка, тестирование и публикация HASBERD TOOLKIT v2.0.0 (Self-contained Single File, win-x64).
 .EXAMPLE
     .\scripts\publish.ps1
-    .\scripts\publish.ps1 -OutputDir "E:\PortableLauncher" -SkipTests
+    .\scripts\publish.ps1 -OutputDir "E:\PortableLauncher" -PreserveExistingConfig -SkipTests
 #>
 [CmdletBinding()]
 param(
@@ -24,7 +24,7 @@ if ([string]::IsNullOrWhiteSpace($OutputDir)) {
     $OutputDir = Join-Path $repoRoot "dist\PortableLauncher"
 }
 
-Write-Host "=== HASBERD TOOLKIT — Publish (win-x64 Single-File) ===" -ForegroundColor Cyan
+Write-Host "=== HASBERD TOOLKIT v2.0.0 — Publish (win-x64 Single-File) ===" -ForegroundColor Cyan
 
 # Проверка наличия .NET SDK
 $dotnetVersion = & dotnet --version
@@ -69,31 +69,52 @@ if ($LASTEXITCODE -ne 0) {
     throw "Публикация завершилась с ошибкой (код $LASTEXITCODE)."
 }
 
-# 3. Сборка готового каталога PortableLauncher/
+# 3. Сборка готового каталога PortableLauncher/ (без сторонних программ и коммерческих файлов)
 Write-Host "`n[3/3] Подготовка каталога: $OutputDir" -ForegroundColor Yellow
 $dataDir = Join-Path $OutputDir "Data"
 $logsDir = Join-Path $dataDir "Logs"
-New-Item -ItemType Directory -Path $logsDir -Force | Out-Null
+$backupsDir = Join-Path $dataDir "Backups"
+$cacheDir = Join-Path $dataDir "Cache"
+New-Item -ItemType Directory -Path $logsDir, $backupsDir, $cacheDir -Force | Out-Null
 
 $exeSrc = Join-Path $stagingDir "HASBERD.exe"
 $exeDst = Join-Path $OutputDir "HASBERD.exe"
 Copy-Item -Path $exeSrc -Destination $exeDst -Force
 
-$appsDst = Join-Path $OutputDir "apps.json"
-if (-not ($PreserveExistingConfig -and (Test-Path $appsDst))) {
-    Copy-Item -Path (Join-Path $templateDir "apps.json") -Destination $appsDst -Force
+$timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
+
+function Copy-ConfigSafe {
+    param(
+        [string]$SourcePath,
+        [string]$DestPath,
+        [string]$BackupName
+    )
+
+    if ($PreserveExistingConfig -and (Test-Path $DestPath)) {
+        Write-Host "  Сохранена существующая конфигурация: $DestPath" -ForegroundColor DarkGray
+        return
+    }
+
+    if (Test-Path $DestPath) {
+        $backupTarget = Join-Path $backupsDir "$BackupName.backup-$timestamp.json"
+        Copy-Item -Path $DestPath -Destination $backupTarget -Force
+        Write-Host "  Создана резервная копия: $backupTarget" -ForegroundColor DarkGray
+    }
+
+    Copy-Item -Path $SourcePath -Destination $DestPath -Force
 }
 
-$settingsDst = Join-Path $dataDir "Settings.json"
-if (-not ($PreserveExistingConfig -and (Test-Path $settingsDst))) {
-    Copy-Item -Path (Join-Path $templateDir "Data\Settings.json") -Destination $settingsDst -Force
-}
+Copy-ConfigSafe (Join-Path $templateDir "apps.json") (Join-Path $OutputDir "apps.json") "apps"
+Copy-ConfigSafe (Join-Path $templateDir "profiles.json") (Join-Path $OutputDir "profiles.json") "profiles"
+Copy-ConfigSafe (Join-Path $templateDir "sources.json") (Join-Path $OutputDir "sources.json") "sources"
+Copy-ConfigSafe (Join-Path $templateDir "Data\Settings.json") (Join-Path $dataDir "Settings.json") "Settings"
 
 Copy-Item -Path (Join-Path $templateDir "README.txt") -Destination (Join-Path $OutputDir "README.txt") -Force
 
 Remove-Item $stagingDir -Recurse -Force
 
 $exeSizeMb = [Math]::Round((Get-Item $exeDst).Length / 1MB, 2)
-Write-Host "`nГотово! HASBERD.exe успешно собран ($exeSizeMb МБ)." -ForegroundColor Green
+Write-Host "`nГотово! HASBERD.exe v2.0.0 успешно собран ($exeSizeMb МБ)." -ForegroundColor Green
 Write-Host "Результат: $OutputDir" -ForegroundColor Cyan
-Write-Host "Скопируйте папку PortableLauncher в корень USB-флешки Ventoy." -ForegroundColor Gray
+Write-Host "В комплект включены только HASBERD.exe, JSON-конфиги и README.txt (без сторонних программ)." -ForegroundColor Gray
+Write-Host "При обновлении с v1.0.0 просто замените HASBERD.exe — apps.json мигрирует автоматически с бэкапом." -ForegroundColor Gray

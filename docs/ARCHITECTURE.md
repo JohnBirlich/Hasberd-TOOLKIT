@@ -1,78 +1,104 @@
-# Архитектура HASBERD TOOLKIT — Portable Launcher
+# Архитектура HASBERD TOOLKIT v2.0.0
 
-## 1. Выбор UI-фреймворка
-
-Для реализации выбран **WPF (.NET 10, `net10.0-windows`)** без сторонних NuGet-пакетов:
-
-| Критерий | WPF | Windows Forms |
-|---|---|---|
-| Современный тёмный интерфейс | Векторная графика, `WindowChrome`, градиенты, скругления, кастомные `ControlTemplate` | Требует ручной GDI+ перерисовки |
-| Высокий DPI (100%–250%) | Нативное Per-Monitor V2 масштабирование без размытия | Требует сложной подгонки шрифтов |
-| Производительность на слабых ПК | Аппаратное ускорение DirectX | Программный рендеринг |
-| Разделение логики и UI | Чистый MVVM (`ObservableObject`, `RelayCommand`) | Смешение в code-behind |
-| Внешние зависимости | **0 NuGet-пакетов** в исполняемом проекте | — |
-
-Отказ от подключения `UseWindowsForms` дополнительно исключает конфликты имён типов в .NET 10 (`ContextMenu`, `Application`, `MessageBox`) и уменьшает размер итогового single-file `HASBERD.exe`.
+**HASBERD TOOLKIT v2.0.0** — полностью портативный **Launcher & Install Manager** для USB-накопителя **Ventoy** (Windows 10/11 x64, `exFAT`), написанный на **C# / .NET 10 / WPF** с нулевыми сторонними NuGet-зависимостями в `HasberdLauncher.Core` и публикацией в единый self-contained файл `HASBERD.exe`.
 
 ---
 
-## 2. Слоистая архитектура
-
-Решение разделено на три проекта:
+## 1. Структура решения (`HasberdToolkit.sln`)
 
 ```text
-HasberdToolkit.sln
-├── src/HasberdLauncher.Core      (net10.0)         — переносимая бизнес-логика без WPF
-├── src/HasberdLauncher           (net10.0-windows) — WPF-оболочка, MVVM, Win32 interop, ресурсы
-└── tests/HasberdLauncher.Tests   (net10.0)         — модульные тесты xUnit для Core
+Hasberd-TOOLKIT/
+├── src/
+│   ├── HasberdLauncher.Core/        # net10.0 — кроссплатформенная бизнес-логика и сервисы (0 NuGet)
+│   │   ├── Models/                  # AppEntry, AppsConfig, UserProfileType, ProgramType, SourceEntry,
+│   │   │                            # InstallationModels, BrowserModels, LauncherSettings, DriveStatusInfo,
+│   │   │                            # DiscoveredExecutable, ConfigLoadResult, CategoryDefinition, LaunchResult
+│   │   ├── Services/                # PortablePathService, AppsConfigService, ProfilesService, SourcesService,
+│   │   │                            # AppAvailabilityService, ProgramLauncherService, ProgramScannerService,
+│   │   │                            # SystemProcessRunner, InstallationQueueService, VcRuntimesService,
+│   │   │                            # FileVerificationService, DownloadService, DriverCatalogService,
+│   │   │                            # DriveMonitorService, SettingsService, FileLoggerService
+│   │   └── Utilities/               # AtomicFileWriter, ByteSizeFormatter, CategoryCatalog, IdGenerator
+│   └── HasberdLauncher/             # net10.0-windows — чистое WPF-приложение (AssemblyName=HASBERD)
+│       ├── Assets/                  # hasberd.ico (7 размеров), hasberd-256.png
+│       ├── Converters/              # ValueConverters (+ EqualsToBool / EqualsToVisibility)
+│       ├── Defaults/                # apps.json (41 запись), profiles.json, sources.json, README.txt
+│       ├── Native/                  # WindowDwmHelper, TrayIconManager, DeviceChangeListener (WM_DEVICECHANGE)
+│       ├── Services/                # IDialogService, DialogService, IIconExtractorService, IconExtractorService
+│       ├── Themes/                  # Colors.xaml, Icons.xaml, Controls.xaml, ScrollBar.xaml
+│       ├── ViewModels/              # MainViewModel + AppSection, AppCardViewModel, InstallQueueItemViewModel,
+│       │                            # SourceItemViewModel, SourceEditorViewModel, AppEditorViewModel,
+│       │                            # ScanProgramsViewModel, SettingsViewModel, UsbInfoViewModel, LogsViewModel
+│       └── Views/
+│           ├── MainWindow.xaml(.cs) # Тёмная оболочка, сайдбар (6 групп), живой переключатель профилей
+│           ├── Pages/               # 10 модульных UserControl-страниц
+│           └── Dialogs/             # AppEditor, SourceEditor, ScanPrograms, Settings, UsbInfo, Logs, Confirm, Message
+├── tests/HasberdLauncher.Tests/     # net10.0 xUnit (покрывает все 18 сценариев v2.0.0)
+├── usb-template/                    # Эталонная структура USB Ventoy (синхронизирована с Defaults/)
+├── scripts/                         # publish.ps1, publish.bat, init-usb-structure.ps1
+└── .github/workflows/build.yml      # windows-latest CI/CD (тесты, single-file publish, ZIP + SHA256SUMS.txt)
 ```
 
-### 2.1. `HasberdLauncher.Core`
-
-- **Models/** — чистые DTO и записи:
-  - `AppCategory`, `CategoryDefinition` — 9 элементов боковой панели (8 назначаемых категорий + `All`).
-  - `AppEntry`, `AppsConfig` — строгая схема `apps.json` (`name`, `description`, `category`, `path`, `arguments`, `runAsAdmin`).
-  - `LauncherSettings`, `CatalogViewMode` — схема `Data/Settings.json` с методом `Normalize()` для ограничения диапазонов.
-  - `DriveStatusInfo`, `IsoImageInfo`, `UsbFolderStatus` — снимок состояния накопителя, ISO-образов Ventoy и дерева папок.
-  - `LaunchResult` (`LaunchStatus`), `ConfigLoadResult`, `LogEntry` (`LogLevel`), `DiscoveredExecutable`.
-- **Services/** — интерфейсы и реализации с внедрением зависимостей через конструктор:
-  - `PortablePathService` — вычисление всех путей от `Path.GetDirectoryName(Environment.ProcessPath)` (fallback: `AppContext.BaseDirectory`). Корректно работает при `PublishSingleFile=true` и при любой букве диска Windows.
-  - `AppsConfigService` — чтение/запись `apps.json` (`UnsafeRelaxedJsonEscaping` для читаемой кириллицы, поддержка комментариев и завершающих запятых при ручном редактировании). При повреждении JSON создаётся резервная копия `apps.json.corrupted-<timestamp>.bak`, приложение не падает.
-  - `SettingsService` — чтение/запись `Data/Settings.json`. Реестр Windows и `%APPDATA%` не используются.
-  - `FileLoggerService` — потокобезопасное (`System.Threading.Lock`) ведение ежедневных журналов `Data/Logs/launcher-YYYY-MM-DD.log` с буфером в памяти (на случай отключённой/защищённой от записи флешки), парсингом строк и автоочисткой по `logRetentionDays`.
-  - `DriveMonitorService` — проверка доступности тома, свободного/занятого места, файловой системы (`exFAT`/`NTFS`/`FAT32`), поиск `*.iso` в корне флешки и создание недостающих подкаталогов `Programs/*` и `Drivers/*`.
-  - `ProgramLauncherService` — безопасный запуск через `ProcessStartInfo` (`UseShellExecute = true`, `WorkingDirectory = каталог EXE`, `Verb = "runas"` только при `runAsAdmin == true` или явном выборе пункта меню). Обрабатывает коды Win32 (`1223` — отмена UAC, `2/3` — файл не найден, `5/740` — доступ/права, `193` — повреждённый EXE).
-  - `ProgramScannerService` — **ручное** пассивное сканирование `../Programs/` для поиска ещё не добавленных `.exe` (пропускает `uninstall`/`updater`/`cache`). Ни один файл не запускается.
-- **Utilities/** — `AtomicFileWriter` (запись в `.tmp` с `FileOptions.WriteThrough` + `Flush(true)` + `File.Move(..., overwrite: true)` для защиты от обрыва питания и особенностей `exFAT`), `ByteSizeFormatter`, `CategoryCatalog`.
-
-### 2.2. `HasberdLauncher` (WPF + Win32)
-
-- **Native/**:
-  - `NativeMethods` — строго типизированные x64-совместимые P/Invoke-объявления (`shell32.dll`, `user32.dll`, `dwmapi.dll`).
-  - `TrayIconManager` — системный трей через `Shell_NotifyIconW` + нативное контекстное меню `TrackPopupMenuEx(TPM_RETURNCMD)` + перерегистрация иконки при перезапуске `explorer.exe` (`TaskbarCreated`).
-  - `WindowDwmHelper` — тёмная рамка (`DWMWA_USE_IMMERSIVE_DARK_MODE`), скруглённые углы Windows 11 (`DWMWA_WINDOW_CORNER_PREFERENCE`), безопасный отказ на Windows 10.
-  - `SingleInstanceGuard` — именованный `Mutex` с SHA-256 хэшем пути `BaseDirectory`: повторный запуск `HASBERD.exe` с той же флешки разворачивает окно (в том числе из трея), но не мешает запуску с другой флешки.
-- **Services/**:
-  - `IconExtractorService` — асинхронное извлечение оригинальных иконок EXE (48×48 / 32×32) через `PrivateExtractIconsW` с fallback на `SHGetFileInfoW`, ограничением параллельного I/O (`SemaphoreSlim(4)`), кэшированием замороженных (`Freeze()`) `BitmapSource` и обязательным освобождением `DestroyIcon`.
-  - `DialogService` — открытие кастомных тёмных WPF-диалогов (`AppEditorDialog`, `SettingsDialog`, `LogsDialog`, `UsbInfoDialog`, `ScanProgramsDialog`, `ConfirmDialog`, `MessageDialog`) и системного `Microsoft.Win32.OpenFileDialog`.
-- **ViewModels/** — `MainViewModel`, `AppCardViewModel`, `CategoryItemViewModel`, `AppEditorViewModel`, `SettingsViewModel`, `LogsViewModel`, `UsbInfoViewModel`, `ScanProgramsViewModel`.
-- **Themes/** — `Colors.xaml`, `Icons.xaml` (векторные `StreamGeometry` без зависимости от шрифтов Win11), `ScrollBar.xaml`, `Controls.xaml`.
-
 ---
 
-## 3. Жизненный цикл и надёжность
+## 2. Ключевые архитектурные решения
 
-1. **Определение базовой директории в Single-File**: используется `Environment.ProcessPath`, а `IncludeAllContentForSelfExtract` оставлен отключённым (`false`), поэтому `PortableLauncher/` всегда определяется на реальном USB-диске, а не во временной папке распаковки нативных библиотек WPF.
-2. **Смена мониторов и разрешения**: при запуске сохранённые `WindowLeft`/`WindowTop` проверяются на попадание в `SystemParameters.VirtualScreen*`; при переносе флешки с двухмониторного ПК на ноутбук окно автоматически центрируется на экране.
-3. **Горячее подключение/извлечение USB**: `MainWindow` перехватывает `WM_DEVICECHANGE` (`DBT_DEVICEARRIVAL`, `DBT_DEVICEREMOVECOMPLETE`, `DBT_DEVNODES_CHANGED`) с дебаунсом 550 мс и дополнительно опрашивает диск по таймеру (`usbRefreshIntervalSeconds`).
-4. **Режим «только чтение»**: при защите флешки от записи сбои сохранения не приводят к падению — ошибка фиксируется в буфере журнала и показывается пользователю.
-5. **Глобальный перехват исключений**: `DispatcherUnhandledException`, `AppDomain.UnhandledException`, `TaskScheduler.UnobservedTaskException` записывают детали в `Data/Logs/`.
+### 2.1 Портативность и относительные пути (`PortablePathService`)
+- Корень приложения определяется через `Environment.ProcessPath` (корректно работает в `.NET 10` single-file self-contained).
+- Все пути в `apps.json` хранятся **относительно `HASBERD.exe`** (например, `../Programs/Shared/Network/Telegram/Portable/Telegram.exe`) с прямыми слэшами `/`.
+- Поддерживаются настраиваемые относительные переопределения папок в `Data/Settings.json` (`folderPaths: programs, runtimes, vcRuntimesSubfolder, drivers, scripts`) с защитой от path traversal (`..` и абсолютных путей).
+- При смене буквы диска USB, временном отключении (`WM_DEVICECHANGE`) или переносе на другой ПК ничего не ломается; запись ведётся через `AtomicFileWriter` (совместим с `exFAT`).
+- Реестр Windows и `%AppData%` **не используются**.
 
----
+### 2.2 Схема `apps.json` v2 и безопасная миграция (`AppsConfigService`)
+- `schemaVersion: 2`, стабильный `id` (slug), `profiles` (`["Basic","Advanced"]`, `["Basic"]`, `["Advanced"]`), `programType` (`Portable`, `Installer`, `Package`, `System`), `path`, `mainExecutable`, `additionalExecutables`, `arguments`, `silentArguments`, `supportsSilentInstall`, `workingDirectory`, `runAsAdmin`, `sourceId`, `architecture`, `sha256`, `state`, `isBrowser`, `isRuntime`, `isRecommended`, `installedDetectPaths`.
+- При обнаружении `apps.json` формата **v1.0.0** (без `schemaVersion` или `< 2`):
+  1. Создаётся неизменяемая копия `Data/Backups/apps.v1-backup-YYYYMMDD-HHmmss.json`.
+  2. Все пользовательские записи сохраняются без потерь; записи без `profiles` получают `["Basic", "Advanced"]`.
+  3. Генерируются стабильные уникальные `id`, `path` и `mainExecutable` нормализуются.
+  4. Повреждённый JSON также копируется в `Data/Backups/apps.corrupted-*.bak` без падения приложения.
 
-## 4. Модель безопасности
+### 2.3 Профили (`Basic` / `Advanced`) и единый `Shared`
+- Общие программы (`Shared`) хранятся на USB **в одном экземпляре** (`Programs/Shared/...`) и в `apps.json` одной записью с `"profiles": ["Basic", "Advanced"]`.
+- `LauncherSettings.ProfileStates` хранит **раздельное состояние** для `Basic` и `Advanced`: выбранную категорию, режим отображения (`Cards`/`List`), сортировку, отмеченные браузеры, выбранные программы для установки, флаг Visual C++ Runtimes и браузер для поисковых систем.
 
-- Манифест `app.manifest` задаёт `level="asInvoker"` — лаунчер запускается с обычными правами пользователя.
-- Нет `autorun.inf`, планировщика задач, автозапуска, сетевых клиентов (`HttpClient` не используется).
-- Повышение привилегий (`runAsAdmin`) всегда по умолчанию `false`.
-- Удаление программы в интерфейсе удаляет только объект из `apps.json`; файлы на USB не модифицируются и не удаляются.
+### 2.4 Четыре типа программ и статусы (`AppAvailabilityService`)
+- **`Portable`**: запуск с USB с собственным `WorkingDirectory` (без копирования на системный диск).
+- **`Installer`**: установка на ПК через очередь или одиночно с фиксацией кода возврата и истории.
+- **`Package`**: папка с комплектом DLL/конфигов сохраняется целиком; поддерживается ручной выбор главного EXE из нескольких кандидатов.
+- **`System`**: пассивное обнаружение встроенного ПО Windows (например, `Microsoft Edge`).
+- Статус **`UpdateAvailable`** («Требуется обновление») выставляется **только** если и локальный установщик на USB, и установленный EXE в Windows имеют корректно читаемую PE-версию `FileVersionInfo` и версия установщика строго выше.
+
+### 2.5 Очередь установки и коды возврата (`InstallationQueueService`)
+- Абстракция `IProcessRunner` (`SystemProcessRunner` в runtime, mock в xUnit).
+- Используются **только проверенные документированные** тихие ключи:
+  - Firefox: `/S`
+  - Visual Studio Code: `/VERYSILENT /NORESTART /MERGETASKS=!runcode`
+  - WinRAR: `/S`
+  - qBittorrent: `/S`
+  - `.msi`: через `msiexec.exe /i`
+  - Остальные: `silentArguments: ""`, `supportsSilentInstall: false` (интерактивный режим).
+- Контракт кодов возврата (никогда не подменяем факт запуска успешной установкой):
+  - `0` → `Succeeded`
+  - `3010` / `1641` → `SucceededRebootRequired`
+  - `1602` / `1223` → `CancelledByUser`
+  - `null` (делегированный процесс) → `LaunchedUnverified`
+  - иной ненулевой код → `Failed`
+- `RequestStopAfterCurrent()` останавливает запуск **последующих** элементов очереди и **никогда не завершает принудительно** уже работающий установщик.
+- История сохраняется в `Data/Logs/install-history.json`.
+
+### 2.6 Visual C++ Runtimes (`VcRuntimesService`)
+- Инспектирует `Runtimes/Visual-C-Runtimes-All-in-One-Jul-2025/install_all.bat` и сопутствующие файлы (`vcredist*.exe`).
+- Отображает содержимое `install_all.bat` в режиме **только чтения** перед подтверждением пользователя.
+- Запускает строго с `WorkingDirectory = Runtimes/Visual-C-Runtimes-All-in-One-Jul-2025`, поддерживает опциональный UAC, не шлёт слепые нажатия Enter, потоково выводит stdout/stderr и сохраняет отдельный файл лога + запись в `install-history.json`.
+
+### 2.7 Проверка файлов и источники (`FileVerificationService`, `DownloadService`)
+- `sources.json` содержит только проверенные официальные HTTPS-сайты (`directDownloadUrl` пуст, если нет стабильной прямой ссылки). Альтернативные источники (SoftPortal) выключены по умолчанию (`allowAlternativeSources: false`).
+- Перед загрузкой выполняется `HEAD`-зонд (хост, имя файла, размер), требуется явное подтверждение пользователя. Загруженные EXE никогда не запускаются автоматически.
+- Проверка цифровой подписи на Windows выполняется через `wintrust.dll` (`WinVerifyTrust`, `WTD_CACHE_ONLY_URL_RETRIEVAL` — безопасно в офлайне) с чтением субъекта сертификата и расчётом SHA-256.
+
+### 2.8 Пассивный сканер (`ProgramScannerService`)
+- Рекурсивно обходит `Programs/{Shared,Basic,Advanced}` и legacy v1 `Programs/<Category>/` без единого запуска EXE.
+- Никогда не принимает `Shared`/`Basic`/`Advanced` за категорию — извлекает категорию из следующего сегмента пути.
+- Группирует несколько EXE внутри одной папки `Package/` в одного кандидата с выбором главного EXE.
+- Исключает дубликаты, деинсталляторы (`unins*.exe`, `uninstall*.exe`), crash-репортеры, `cache`/`temp`/update-утилиты.

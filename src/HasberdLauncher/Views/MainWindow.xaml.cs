@@ -264,18 +264,6 @@ public partial class MainWindow : Window
 
     private void OnCloseClick(object sender, RoutedEventArgs e) => Close();
 
-    private void OnCardMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ClickCount == 2 && sender is FrameworkElement { DataContext: AppCardViewModel card })
-        {
-            if (_viewModel.LaunchAppCommand.CanExecute(card))
-            {
-                _viewModel.LaunchAppCommand.Execute(card);
-                e.Handled = true;
-            }
-        }
-    }
-
     private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.F5)

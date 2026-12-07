@@ -5,7 +5,7 @@ using HasberdLauncher.Core.Services;
 namespace HasberdLauncher.ViewModels;
 
 /// <summary>
-/// ViewModel for the portable Settings dialog (saved strictly to Data/Settings.json).
+/// ViewModel for the portable Settings dialog (saved strictly to Data/Settings.json beside HASBERD.exe).
 /// </summary>
 public sealed class SettingsViewModel : ObservableObject
 {
@@ -22,6 +22,7 @@ public sealed class SettingsViewModel : ObservableObject
         IProgramLauncherService launcher)
     {
         _workingCopy = currentSettings.Clone();
+        _workingCopy.Normalize();
         _paths = paths;
         _driveMonitor = driveMonitor;
         _launcher = launcher;
@@ -30,12 +31,43 @@ public sealed class SettingsViewModel : ObservableObject
         CancelCommand = new RelayCommand(() => CloseRequested?.Invoke(false));
         ResetDefaultsCommand = new RelayCommand(ResetDefaults);
         OpenLauncherFolderCommand = new RelayCommand(() => OpenFolder(_paths.BaseDirectory));
-        OpenAppsJsonCommand = new RelayCommand(OpenAppsJson);
-        OpenReadmeCommand = new RelayCommand(OpenReadme);
+        OpenAppsJsonCommand = new RelayCommand(() => OpenText(_paths.AppsConfigPath, "apps.json"));
+        OpenProfilesJsonCommand = new RelayCommand(() => OpenText(_paths.ProfilesConfigPath, "profiles.json"));
+        OpenSourcesJsonCommand = new RelayCommand(() => OpenText(_paths.SourcesConfigPath, "sources.json"));
+        OpenReadmeCommand = new RelayCommand(() => OpenText(_paths.ReadmePath, "README.txt"));
+        OpenBackupsFolderCommand = new RelayCommand(() => OpenFolder(_paths.BackupsDirectory));
         CreateUsbFoldersCommand = new RelayCommand(CreateUsbFolders);
     }
 
     public event Action<bool>? CloseRequested;
+
+    public bool IsBasicDefaultProfile
+    {
+        get => string.Equals(_workingCopy.ActiveProfile, ProfileKeys.Basic, StringComparison.OrdinalIgnoreCase);
+        set
+        {
+            if (value)
+            {
+                _workingCopy.ActiveProfile = ProfileKeys.Basic;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(IsAdvancedDefaultProfile));
+            }
+        }
+    }
+
+    public bool IsAdvancedDefaultProfile
+    {
+        get => string.Equals(_workingCopy.ActiveProfile, ProfileKeys.Advanced, StringComparison.OrdinalIgnoreCase);
+        set
+        {
+            if (value)
+            {
+                _workingCopy.ActiveProfile = ProfileKeys.Advanced;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(IsBasicDefaultProfile));
+            }
+        }
+    }
 
     public bool ShowMissingApplications
     {
@@ -45,6 +77,32 @@ public sealed class SettingsViewModel : ObservableObject
             if (_workingCopy.ShowMissingApplications != value)
             {
                 _workingCopy.ShowMissingApplications = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public bool PreferSilentInstall
+    {
+        get => _workingCopy.PreferSilentInstall;
+        set
+        {
+            if (_workingCopy.PreferSilentInstall != value)
+            {
+                _workingCopy.PreferSilentInstall = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public bool AllowAlternativeSources
+    {
+        get => _workingCopy.AllowAlternativeSources;
+        set
+        {
+            if (_workingCopy.AllowAlternativeSources != value)
+            {
+                _workingCopy.AllowAlternativeSources = value;
                 OnPropertyChanged();
             }
         }
@@ -171,6 +229,37 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
+    // Configurable relative folder overrides (relative to USB root)
+    public string ProgramsFolderOverride
+    {
+        get => _workingCopy.FolderPaths.Programs;
+        set { _workingCopy.FolderPaths.Programs = value; OnPropertyChanged(); }
+    }
+
+    public string RuntimesFolderOverride
+    {
+        get => _workingCopy.FolderPaths.Runtimes;
+        set { _workingCopy.FolderPaths.Runtimes = value; OnPropertyChanged(); }
+    }
+
+    public string VcRuntimesSubfolderOverride
+    {
+        get => _workingCopy.FolderPaths.VcRuntimesSubfolder;
+        set { _workingCopy.FolderPaths.VcRuntimesSubfolder = value; OnPropertyChanged(); }
+    }
+
+    public string DriversFolderOverride
+    {
+        get => _workingCopy.FolderPaths.Drivers;
+        set { _workingCopy.FolderPaths.Drivers = value; OnPropertyChanged(); }
+    }
+
+    public string ScriptsFolderOverride
+    {
+        get => _workingCopy.FolderPaths.Scripts;
+        set { _workingCopy.FolderPaths.Scripts = value; OnPropertyChanged(); }
+    }
+
     public string LauncherDirectory => _paths.BaseDirectory;
     public string AppsConfigPath => _paths.AppsConfigPath;
     public string SettingsPath => _paths.SettingsPath;
@@ -197,7 +286,10 @@ public sealed class SettingsViewModel : ObservableObject
     public ICommand ResetDefaultsCommand { get; }
     public ICommand OpenLauncherFolderCommand { get; }
     public ICommand OpenAppsJsonCommand { get; }
+    public ICommand OpenProfilesJsonCommand { get; }
+    public ICommand OpenSourcesJsonCommand { get; }
     public ICommand OpenReadmeCommand { get; }
+    public ICommand OpenBackupsFolderCommand { get; }
     public ICommand CreateUsbFoldersCommand { get; }
 
     public LauncherSettings BuildResult()
@@ -215,7 +307,10 @@ public sealed class SettingsViewModel : ObservableObject
     private void ResetDefaults()
     {
         var defaults = new LauncherSettings();
+        IsBasicDefaultProfile = true;
         ShowMissingApplications = defaults.ShowMissingApplications;
+        PreferSilentInstall = defaults.PreferSilentInstall;
+        AllowAlternativeSources = defaults.AllowAlternativeSources;
         MinimizeToTrayOnMinimize = defaults.MinimizeToTrayOnMinimize;
         MinimizeToTrayOnClose = defaults.MinimizeToTrayOnClose;
         MinimizeToTrayOnLaunch = defaults.MinimizeToTrayOnLaunch;
@@ -224,6 +319,11 @@ public sealed class SettingsViewModel : ObservableObject
         UsbRefreshIntervalSeconds = defaults.UsbRefreshIntervalSeconds;
         LogRetentionDays = defaults.LogRetentionDays;
         IsCardsDefault = true;
+        ProgramsFolderOverride = defaults.FolderPaths.Programs;
+        RuntimesFolderOverride = defaults.FolderPaths.Runtimes;
+        VcRuntimesSubfolderOverride = defaults.FolderPaths.VcRuntimesSubfolder;
+        DriversFolderOverride = defaults.FolderPaths.Drivers;
+        ScriptsFolderOverride = defaults.FolderPaths.Scripts;
         ActionFeedback = "Восстановлены параметры по умолчанию. Нажмите «Сохранить» для применения.";
     }
 
@@ -235,19 +335,11 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
-    private void OpenAppsJson()
+    private void OpenText(string path, string label)
     {
-        if (!_launcher.OpenTextFile(_paths.AppsConfigPath, out string? error))
+        if (!_launcher.OpenTextFile(path, out string? error))
         {
-            ActionFeedback = error ?? "Не удалось открыть apps.json.";
-        }
-    }
-
-    private void OpenReadme()
-    {
-        if (!_launcher.OpenTextFile(_paths.ReadmePath, out string? error))
-        {
-            ActionFeedback = error ?? "Файл README.txt не найден рядом с HASBERD.exe.";
+            ActionFeedback = error ?? $"Файл {label} не найден рядом с HASBERD.exe.";
         }
     }
 
@@ -261,7 +353,7 @@ public sealed class SettingsViewModel : ObservableObject
         }
 
         ActionFeedback = created > 0
-            ? $"Создано недостающих папок структуры USB: {created}."
-            : "Все стандартные папки Programs/ и Drivers/ уже существуют.";
+            ? $"Создано недостающих папок структуры USB v2.0: {created}."
+            : "Все стандартные папки Programs/, Runtimes/, Drivers/ и Scripts/ уже существуют.";
     }
 }

@@ -1,9 +1,10 @@
 <#
 .SYNOPSIS
-    Создаёт стандартную структуру папок HASBERD TOOLKIT на USB-флешке Ventoy.
-    Существующие файлы, ISO-образы и конфигурации НЕ перезаписываются.
+    Создаёт стандартную структуру папок HASBERD TOOLKIT v2.0.0 на USB-флешке Ventoy.
+    Существующие файлы, ISO-образы, legacy v1 папки и конфигурации НЕ перезаписываются и НЕ удаляются.
 .EXAMPLE
     .\scripts\init-usb-structure.ps1 -DriveLetter E
+    .\scripts\init-usb-structure.ps1 -DriveLetter E -CopyCompiledLauncher
 #>
 [CmdletBinding()]
 param(
@@ -39,20 +40,33 @@ $folders = @(
     "PortableLauncher",
     "PortableLauncher\Data",
     "PortableLauncher\Data\Logs",
+    "PortableLauncher\Data\Backups",
+    "PortableLauncher\Data\Cache",
     "Programs",
-    "Programs\Browsers",
-    "Programs\Utilities",
-    "Programs\Diagnostics",
-    "Programs\Multimedia",
-    "Programs\Development",
-    "Programs\Network",
-    "Programs\Archives",
-    "Programs\Other",
+    "Programs\Shared",
+    "Programs\Shared\Browsers",
+    "Programs\Shared\Utilities",
+    "Programs\Shared\Network",
+    "Programs\Shared\Other",
+    "Programs\Basic",
+    "Programs\Basic\Utilities",
+    "Programs\Basic\Archives",
+    "Programs\Advanced",
+    "Programs\Advanced\Utilities",
+    "Programs\Advanced\Network",
+    "Programs\Advanced\Development",
+    "Programs\Advanced\Diagnostics",
+    "Programs\Advanced\Other",
+    "Runtimes",
+    "Runtimes\Visual-C-Runtimes-All-in-One-Jul-2025",
     "Drivers",
     "Drivers\WiFi",
     "Drivers\Bluetooth",
     "Drivers\Chipset",
-    "Drivers\Other"
+    "Drivers\Audio",
+    "Drivers\GPU",
+    "Drivers\Other",
+    "Scripts"
 )
 
 $created = 0
@@ -68,22 +82,15 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $templateLauncher = Join-Path $repoRoot "usb-template\PortableLauncher"
 $targetLauncher = Join-Path $usbRoot "PortableLauncher"
 
-$appsTarget = Join-Path $targetLauncher "apps.json"
-if (-not (Test-Path $appsTarget)) {
-    Copy-Item (Join-Path $templateLauncher "apps.json") $appsTarget
-    Write-Host "Скопирован шаблон: apps.json" -ForegroundColor Gray
-}
-
-$settingsTarget = Join-Path $targetLauncher "Data\Settings.json"
-if (-not (Test-Path $settingsTarget)) {
-    Copy-Item (Join-Path $templateLauncher "Data\Settings.json") $settingsTarget
-    Write-Host "Скопирован шаблон: Data\Settings.json" -ForegroundColor Gray
-}
-
-$readmeTarget = Join-Path $targetLauncher "README.txt"
-if (-not (Test-Path $readmeTarget)) {
-    Copy-Item (Join-Path $templateLauncher "README.txt") $readmeTarget
-    Write-Host "Скопирован файл: README.txt" -ForegroundColor Gray
+foreach ($relFile in @("apps.json", "profiles.json", "sources.json", "README.txt", "Data\Settings.json")) {
+    $dst = Join-Path $targetLauncher $relFile
+    if (-not (Test-Path $dst)) {
+        Copy-Item (Join-Path $templateLauncher $relFile) $dst
+        Write-Host "Скопирован шаблон: $relFile" -ForegroundColor Gray
+    }
+    else {
+        Write-Host "Сохранён существующий файл: $relFile" -ForegroundColor DarkGray
+    }
 }
 
 if ($CopyCompiledLauncher) {
@@ -95,4 +102,4 @@ if ($CopyCompiledLauncher) {
     Write-Host "Скопирован HASBERD.exe -> $targetLauncher\HASBERD.exe" -ForegroundColor Green
 }
 
-Write-Host "`nГотово! Создано новых папок: $created. Существующие файлы не затронуты." -ForegroundColor Green
+Write-Host "`nГотово! Создано новых папок v2.0.0: $created. Существующие файлы и ISO не затронуты." -ForegroundColor Green

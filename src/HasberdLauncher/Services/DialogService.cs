@@ -43,8 +43,8 @@ public sealed class DialogService : IDialogService
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Выберите исполняемый файл портативной программы",
-            Filter = "Исполняемые файлы (*.exe)|*.exe|Пакетные скрипты (*.bat;*.cmd)|*.bat;*.cmd|Все файлы (*.*)|*.*",
+            Title = "Выберите исполняемый файл или установщик",
+            Filter = "Приложения и установщики (*.exe;*.msi)|*.exe;*.msi|Скрипты (*.bat;*.cmd)|*.bat;*.cmd|Все файлы (*.*)|*.*",
             CheckFileExists = true,
             CheckPathExists = true,
             Multiselect = false,
@@ -61,16 +61,25 @@ public sealed class DialogService : IDialogService
         return result == true ? dialog.FileName : null;
     }
 
-    public AppEntry? ShowAppEditor(AppEntry? existingEntry, string? defaultCategoryKey = null)
+    public AppEntry? ShowAppEditor(AppEntry? existingEntry, string? defaultCategoryKey = null, string? defaultProfileKey = null)
     {
         var vm = new AppEditorViewModel(
             _paths,
             _iconExtractor,
             BrowseExecutableFile,
             existingEntry,
-            defaultCategoryKey);
+            defaultCategoryKey,
+            defaultProfileKey);
 
         var dialog = new AppEditorDialog(vm);
+        AttachOwner(dialog);
+        return dialog.ShowDialog() == true ? vm.BuildResult() : null;
+    }
+
+    public SourceEntry? ShowSourceEditor(SourceEntry? existingEntry = null)
+    {
+        var vm = new SourceEditorViewModel(existingEntry);
+        var dialog = new SourceEditorDialog(vm);
         AttachOwner(dialog);
         return dialog.ShowDialog() == true ? vm.BuildResult() : null;
     }

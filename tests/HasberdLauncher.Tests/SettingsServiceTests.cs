@@ -74,6 +74,62 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Equal(10, loaded.UsbRefreshIntervalSeconds);
     }
 
+    [Fact]
+    public void SaveAndLoad_IsolatesPerProfileStateAndFolderOverrides()
+    {
+        var settings = new LauncherSettings
+        {
+            ActiveProfile = ProfileKeys.Advanced,
+            PreferSilentInstall = true,
+            AllowAlternativeSources = false,
+            FolderPaths = new FolderPathOverrides
+            {
+                Programs = "Apps",
+                Drivers = "Drv"
+            }
+        };
+
+        var basic = settings.GetOrCreateProfileState(ProfileKeys.Basic);
+        basic.SelectedCategory = "Archives";
+        basic.ViewMode = nameof(CatalogViewMode.Cards);
+        basic.SelectedBrowserIds = ["browser-firefox"];
+        basic.SelectedInstallAppIds = ["winrar", "happ"];
+        basic.IncludeVcRuntimesInInstall = true;
+
+        var advanced = settings.GetOrCreateProfileState(ProfileKeys.Advanced);
+        advanced.SelectedCategory = "Diagnostics";
+        advanced.ViewMode = nameof(CatalogViewMode.List);
+        advanced.SelectedBrowserIds = ["browser-brave", "browser-tor"];
+        advanced.SelectedInstallAppIds = ["vscode", "filezilla"];
+        advanced.IncludeVcRuntimesInInstall = false;
+
+        Assert.True(_service.Save(settings, out string? error));
+        Assert.Null(error);
+
+        LauncherSettings reloaded = _service.Load();
+        Assert.Equal(2, reloaded.SchemaVersion);
+        Assert.Equal(ProfileKeys.Advanced, reloaded.ActiveProfile);
+        Assert.True(reloaded.PreferSilentInstall);
+        Assert.False(reloaded.AllowAlternativeSources);
+        Assert.Equal("Apps", reloaded.FolderPaths.Programs);
+        Assert.Equal("Drv", reloaded.FolderPaths.Drivers);
+
+        var rBasic = reloaded.GetOrCreateProfileState(ProfileKeys.Basic);
+        var rAdv = reloaded.GetOrCreateProfileState(ProfileKeys.Advanced);
+
+        Assert.Equal("Archives", rBasic.SelectedCategory);
+        Assert.Equal("Cards", rBasic.ViewMode);
+        Assert.Equal(["browser-firefox"], rBasic.SelectedBrowserIds);
+        Assert.Equal(["winrar", "happ"], rBasic.SelectedInstallAppIds);
+        Assert.True(rBasic.IncludeVcRuntimesInInstall);
+
+        Assert.Equal("Diagnostics", rAdv.SelectedCategory);
+        Assert.Equal("List", rAdv.ViewMode);
+        Assert.Equal(["browser-brave", "browser-tor"], rAdv.SelectedBrowserIds);
+        Assert.Equal(["vscode", "filezilla"], rAdv.SelectedInstallAppIds);
+        Assert.False(rAdv.IncludeVcRuntimesInInstall);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempDir))

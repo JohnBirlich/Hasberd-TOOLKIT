@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using HasberdLauncher.Native;
 using HasberdLauncher.ViewModels;
@@ -32,6 +33,11 @@ public partial class AppEditorDialog : Window
 
     private void OnCloseRequested(bool accepted)
     {
+        if (accepted && Keyboard.FocusedElement is TextBox focusedTextBox)
+        {
+            focusedTextBox.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        }
+
         DialogResult = accepted;
         Close();
     }

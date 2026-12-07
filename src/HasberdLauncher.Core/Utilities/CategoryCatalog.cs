@@ -3,7 +3,8 @@ using HasberdLauncher.Core.Models;
 namespace HasberdLauncher.Core.Utilities;
 
 /// <summary>
-/// Single source of truth for all HASBERD TOOLKIT program categories.
+/// Single source of truth for all HASBERD TOOLKIT program categories
+/// and path-based inference for v2 (Programs/{Shared,Basic,Advanced}/{Category}/...) and legacy v1 trees.
 /// </summary>
 public static class CategoryCatalog
 {
@@ -23,6 +24,13 @@ public static class CategoryCatalog
     public static readonly IReadOnlyList<CategoryDefinition> AssignableCategories =
         AllSidebarCategories.Where(c => c.IsAssignable).ToArray();
 
+    private static readonly HashSet<string> ProfileFolderSegments = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ProfileKeys.Shared,
+        ProfileKeys.Basic,
+        ProfileKeys.Advanced
+    };
+
     private static readonly Dictionary<string, CategoryDefinition> ByKey =
         AllSidebarCategories.ToDictionary(c => c.Key, StringComparer.OrdinalIgnoreCase);
 
@@ -36,8 +44,11 @@ public static class CategoryCatalog
         ["system utilities"] = "Utilities",
         ["utility"] = "Utilities",
         ["tools"] = "Utilities",
+        ["runtimes"] = "Utilities",
+        ["runtime"] = "Utilities",
         ["diagnostic"] = "Diagnostics",
         ["hardware"] = "Diagnostics",
+        ["benchmarks"] = "Diagnostics",
         ["media"] = "Multimedia",
         ["audio"] = "Multimedia",
         ["video"] = "Multimedia",
@@ -48,12 +59,14 @@ public static class CategoryCatalog
         ["archive"] = "Archives",
         ["archivers"] = "Archives",
         ["compression"] = "Archives",
+        ["office"] = "Other",
+        ["games"] = "Other",
         ["misc"] = "Other",
         ["утилиты"] = "Utilities"
     };
 
     /// <summary>
-    /// Resolves any stored category key or alias to a canonical assignable category key (never "All").
+    /// Resolves any stored category key or alias to a canonical assignable category key (never "All", never a profile name).
     /// </summary>
     public static string NormalizeAssignableKey(string? rawCategory)
     {
@@ -63,6 +76,11 @@ public static class CategoryCatalog
         }
 
         string trimmed = rawCategory.Trim();
+
+        if (ProfileFolderSegments.Contains(trimmed))
+        {
+            return "Other";
+        }
 
         if (ByKey.TryGetValue(trimmed, out var def) && def.IsAssignable)
         {
@@ -111,7 +129,73 @@ public static class CategoryCatalog
     }
 
     /// <summary>
+    /// Checks whether a folder name is a profile root (Shared / Basic / Advanced).
+    /// </summary>
+    public static bool IsProfileSegment(string? segment) =>
+        !string.IsNullOrWhiteSpace(segment) && ProfileFolderSegments.Contains(segment.Trim());
+
+    /// <summary>
+    /// Infers the profile bucket (Shared, Basic, Advanced) from a path inside Programs/.
+    /// Legacy v1 paths without a profile folder default to Shared so items stay visible in both profiles.
+    /// </summary>
+    public static string DetectProfileFromPath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return ProfileKeys.Shared;
+        }
+
+        string[] segments = path.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        for (int i = 0; i < segments.Length - 1; i++)
+        {
+            if (string.Equals(segments[i], "Programs", StringComparison.OrdinalIgnoreCase) &&
+                i + 1 < segments.Length)
+            {
+                string next = segments[i + 1];
+                if (string.Equals(next, ProfileKeys.Basic, StringComparison.OrdinalIgnoreCase))
+                {
+                    return ProfileKeys.Basic;
+                }
+
+                if (string.Equals(next, ProfileKeys.Advanced, StringComparison.OrdinalIgnoreCase))
+                {
+                    return ProfileKeys.Advanced;
+                }
+
+                if (string.Equals(next, ProfileKeys.Shared, StringComparison.OrdinalIgnoreCase))
+                {
+                    return ProfileKeys.Shared;
+                }
+
+                return ProfileKeys.Shared;
+            }
+        }
+
+        return ProfileKeys.Shared;
+    }
+
+    /// <summary>
+    /// Converts a profile bucket key into an explicit list of assigned profile names.
+    /// </summary>
+    public static List<string> ProfileBucketToList(string bucket)
+    {
+        if (string.Equals(bucket, ProfileKeys.Basic, StringComparison.OrdinalIgnoreCase))
+        {
+            return [ProfileKeys.Basic];
+        }
+
+        if (string.Equals(bucket, ProfileKeys.Advanced, StringComparison.OrdinalIgnoreCase))
+        {
+            return [ProfileKeys.Advanced];
+        }
+
+        return [ProfileKeys.Basic, ProfileKeys.Advanced];
+    }
+
+    /// <summary>
     /// Attempts to infer a category from a relative or full path inside the Programs folder.
+    /// Supports both v2 (Programs/{Shared|Basic|Advanced}/{Category}/...) and legacy v1 (Programs/{Category}/...).
+    /// Profile folder names (Shared, Basic, Advanced) are NEVER returned as categories.
     /// </summary>
     public static string DetectFromPath(string? path)
     {
@@ -125,19 +209,40 @@ public static class CategoryCatalog
 
         for (int i = 0; i < segments.Length - 1; i++)
         {
-            if (string.Equals(segments[i], "Programs", StringComparison.OrdinalIgnoreCase) &&
-                i + 1 < segments.Length)
+            if (string.Equals(segments[i], "Programs", StringComparison.OrdinalIgnoreCase))
             {
-                string candidate = segments[i + 1];
-                if (ByKey.TryGetValue(candidate, out var def) && def.IsAssignable)
+                int catIndex = i + 1;
+                if (catIndex < segments.Length && ProfileFolderSegments.Contains(segments[catIndex]))
                 {
-                    return def.Key;
+                    catIndex++;
+                }
+
+                if (catIndex < segments.Length)
+                {
+                    string candidate = segments[catIndex];
+                    if (ByKey.TryGetValue(candidate, out var def) && def.IsAssignable)
+                    {
+                        return def.Key;
+                    }
+
+                    if (Aliases.TryGetValue(candidate, out var aliasKey))
+                    {
+                        return aliasKey;
+                    }
                 }
             }
         }
 
-        foreach (string segment in segments)
+        // Fallback search across directory segments only (skip last segment if it's a file name).
+        int maxDirSegment = segments.Length > 1 ? segments.Length - 1 : segments.Length;
+        for (int i = 0; i < maxDirSegment; i++)
         {
+            string segment = segments[i];
+            if (ProfileFolderSegments.Contains(segment))
+            {
+                continue;
+            }
+
             if (ByKey.TryGetValue(segment, out var def) && def.IsAssignable)
             {
                 return def.Key;
@@ -145,5 +250,54 @@ public static class CategoryCatalog
         }
 
         return "Other";
+    }
+
+    /// <summary>
+    /// Infers a ProgramType from subfolder naming (Installer / Portable / Package) or file extension/name.
+    /// </summary>
+    public static ProgramType DetectProgramTypeFromPath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return ProgramType.Portable;
+        }
+
+        string normalized = path.Replace('\\', '/');
+        string[] segments = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
+
+        // Explicit v2 storage subfolder wins.
+        for (int i = 0; i < segments.Length - 1; i++)
+        {
+            if (string.Equals(segments[i], "Installer", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(segments[i], "Installers", StringComparison.OrdinalIgnoreCase))
+            {
+                return ProgramType.Installer;
+            }
+
+            if (string.Equals(segments[i], "Package", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(segments[i], "Packages", StringComparison.OrdinalIgnoreCase))
+            {
+                return ProgramType.Package;
+            }
+
+            if (string.Equals(segments[i], "Portable", StringComparison.OrdinalIgnoreCase))
+            {
+                return ProgramType.Portable;
+            }
+        }
+
+        // Check extension & file name hint.
+        string fileName = segments.Length > 0 ? segments[^1] : string.Empty;
+        string lower = fileName.ToLowerInvariant();
+        if (lower.EndsWith(".msi", StringComparison.Ordinal) ||
+            lower.EndsWith(".msix", StringComparison.Ordinal) ||
+            lower.Contains("setup", StringComparison.Ordinal) ||
+            lower.Contains("installer", StringComparison.Ordinal) ||
+            lower.Contains("install_", StringComparison.Ordinal))
+        {
+            return ProgramType.Installer;
+        }
+
+        return ProgramType.Portable;
     }
 }

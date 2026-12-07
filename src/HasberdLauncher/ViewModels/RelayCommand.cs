@@ -115,3 +115,53 @@ public sealed class AsyncRelayCommand : ICommand
         }
     }
 }
+
+/// <summary>
+/// Strongly-typed parameterized Async ICommand preventing concurrent re-entry.
+/// </summary>
+public sealed class AsyncRelayCommand<T> : ICommand
+{
+    private readonly Func<T?, Task> _execute;
+    private readonly Predicate<T?>? _canExecute;
+    private bool _isExecuting;
+
+    public AsyncRelayCommand(Func<T?, Task> execute, Predicate<T?>? canExecute = null)
+    {
+        _execute = execute ?? throw new ArgumentNullException(nameof(execute));
+        _canExecute = canExecute;
+    }
+
+    public event EventHandler? CanExecuteChanged
+    {
+        add => CommandManager.RequerySuggested += value;
+        remove => CommandManager.RequerySuggested -= value;
+    }
+
+    public bool CanExecute(object? parameter)
+    {
+        if (_isExecuting) return false;
+        if (_canExecute is null) return true;
+        return parameter is T typed ? _canExecute(typed) : _canExecute(default);
+    }
+
+    public async void Execute(object? parameter)
+    {
+        if (!CanExecute(parameter))
+        {
+            return;
+        }
+
+        _isExecuting = true;
+        CommandManager.InvalidateRequerySuggested();
+        try
+        {
+            T? arg = parameter is T typed ? typed : default;
+            await _execute(arg);
+        }
+        finally
+        {
+            _isExecuting = false;
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+}

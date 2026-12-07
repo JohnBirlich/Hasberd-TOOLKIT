@@ -13,6 +13,7 @@ public partial class App : Application
 {
     private SingleInstanceGuard? _instanceGuard;
     private ILoggerService? _logger;
+    private DownloadService? _downloadService;
     private MainViewModel? _mainViewModel;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -30,7 +31,7 @@ public partial class App : Application
             return;
         }
 
-        // Safely ensure portable Data/ and Data/Logs/ directories next to HASBERD.exe.
+        // Safely ensure portable Data/{Logs,Backups,Cache} directories next to HASBERD.exe.
         try
         {
             pathService.EnsureLauncherDataDirectories();
@@ -43,16 +44,26 @@ public partial class App : Application
         _logger = new FileLoggerService(pathService);
         RegisterGlobalExceptionHandlers();
 
-        _logger.Info("App", $"Запуск HASBERD TOOLKIT из каталога: {pathService.BaseDirectory}");
+        _logger.Info("App", $"Запуск HASBERD TOOLKIT v2.0.0 из каталога: {pathService.BaseDirectory}");
+
+        var settingsService = new SettingsService(pathService, _logger);
+        LauncherSettings settings = settingsService.Load();
+        pathService.ApplyFolderOverrides(settings.FolderPaths);
 
         var configService = new AppsConfigService(pathService, _logger);
-        var settingsService = new SettingsService(pathService, _logger);
+        var profilesService = new ProfilesService(pathService, _logger);
+        var sourcesService = new SourcesService(pathService, _logger);
+        var availabilityService = new AppAvailabilityService(pathService);
+        var verificationService = new FileVerificationService();
+        _downloadService = new DownloadService(pathService, _logger);
         var driveMonitor = new DriveMonitorService(pathService, _logger);
-        var launcherService = new ProgramLauncherService(pathService, _logger);
+        var launcherService = new ProgramLauncherService(pathService, _logger, availabilityService);
         var scannerService = new ProgramScannerService(pathService);
+        var processRunner = new SystemProcessRunner();
+        var installQueueService = new InstallationQueueService(pathService, availabilityService, processRunner, _logger);
+        var vcRuntimesService = new VcRuntimesService(pathService, processRunner, installQueueService, _logger);
+        var driverCatalogService = new DriverCatalogService(pathService);
         var iconExtractor = new IconExtractorService();
-
-        LauncherSettings settings = settingsService.Load();
 
         var dialogService = new DialogService(
             pathService,
@@ -67,9 +78,17 @@ public partial class App : Application
             pathService,
             _logger,
             configService,
+            profilesService,
+            sourcesService,
+            availabilityService,
+            verificationService,
+            _downloadService,
             settingsService,
             driveMonitor,
             launcherService,
+            installQueueService,
+            vcRuntimesService,
+            driverCatalogService,
             iconExtractor,
             dialogService,
             settings);
@@ -81,7 +100,8 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        _logger?.Info("App", "Завершение работы HASBERD TOOLKIT.");
+        _logger?.Info("App", "Завершение работы HASBERD TOOLKIT v2.0.0.");
+        _downloadService?.Dispose();
         _instanceGuard?.Dispose();
         base.OnExit(e);
     }

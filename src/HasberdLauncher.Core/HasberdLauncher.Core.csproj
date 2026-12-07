@@ -7,12 +7,12 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>HasberdLauncher.Core</RootNamespace>
     <AssemblyName>HasberdLauncher.Core</AssemblyName>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
-    <Product>HASBERD TOOLKIT — Portable Launcher</Product>
+    <Version>2.0.0</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
+    <Product>HASBERD TOOLKIT — Portable Launcher &amp; Install Manager</Product>
     <Company>HASBERD TOOLKIT</Company>
-    <Description>Core portable services, models, and storage engine for HASBERD TOOLKIT.</Description>
+    <Description>Core portable services, profiles, installation queue, verification, and storage engine for HASBERD TOOLKIT v2.0.</Description>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
 

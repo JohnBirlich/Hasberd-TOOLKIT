@@ -20,6 +20,8 @@
             <converters:InverseBoolConverter x:Key="InverseBoolConverter" />
             <converters:HexToBrushConverter x:Key="HexToBrushConverter" />
             <converters:ResourceKeyToGeometryConverter x:Key="ResourceKeyToGeometryConverter" />
+            <converters:EqualsToBoolConverter x:Key="EqualsToBoolConverter" />
+            <converters:EqualsToVisibilityConverter x:Key="EqualsToVisibilityConverter" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

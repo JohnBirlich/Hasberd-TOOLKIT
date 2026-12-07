@@ -171,7 +171,7 @@ public sealed class UsbInfoViewModel : ObservableObject
     public bool HasMissingFolders => MissingFoldersCount > 0;
     public string FoldersSummary => HasMissingFolders
         ? $"Отсутствует папок: {MissingFoldersCount}"
-        : "Структура каталогов Programs/ и Drivers/ полностью готова";
+        : "Структура каталогов Programs/, Runtimes/, Drivers/ и Scripts/ полностью готова";
 
     public string FeedbackText
     {

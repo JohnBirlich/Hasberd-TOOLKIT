@@ -1,8 +1,10 @@
+using HasberdLauncher.Core.Models;
+
 namespace HasberdLauncher.Core.Services;
 
 /// <summary>
-/// Resolves all launcher, configuration, log, program, and driver paths
-/// relative to the physical directory of HASBERD.exe without hardcoding drive letters.
+/// Resolves all launcher, configuration, backup, cache, log, program, runtime, driver,
+/// and script paths relative to the physical directory of HASBERD.exe without hardcoding drive letters.
 /// </summary>
 public interface IPathService
 {
@@ -18,6 +20,12 @@ public interface IPathService
     /// <summary>Path to apps.json next to HASBERD.exe.</summary>
     string AppsConfigPath { get; }
 
+    /// <summary>Path to profiles.json next to HASBERD.exe.</summary>
+    string ProfilesConfigPath { get; }
+
+    /// <summary>Path to sources.json next to HASBERD.exe.</summary>
+    string SourcesConfigPath { get; }
+
     /// <summary>Path to Data directory next to HASBERD.exe.</summary>
     string DataDirectory { get; }
 
@@ -27,17 +35,41 @@ public interface IPathService
     /// <summary>Path to Data/Logs directory.</summary>
     string LogsDirectory { get; }
 
-    /// <summary>Path to sibling ../Programs directory.</summary>
+    /// <summary>Path to Data/Backups directory for safe automatic config backups.</summary>
+    string BackupsDirectory { get; }
+
+    /// <summary>Path to Data/Cache directory for temporary downloads and metadata.</summary>
+    string CacheDirectory { get; }
+
+    /// <summary>Path to Data/Logs/install-history.json.</summary>
+    string InstallHistoryPath { get; }
+
+    /// <summary>Path to sibling ../Programs directory (supports override from Settings.json).</summary>
     string ProgramsDirectory { get; }
 
-    /// <summary>Path to sibling ../Drivers directory.</summary>
+    /// <summary>Path to sibling ../Runtimes directory (supports override from Settings.json).</summary>
+    string RuntimesDirectory { get; }
+
+    /// <summary>Path to sibling ../Runtimes/Visual-C-Runtimes-All-in-One-Jul-2025 directory.</summary>
+    string VcRuntimesDirectory { get; }
+
+    /// <summary>Path to sibling ../Drivers directory (supports override from Settings.json).</summary>
     string DriversDirectory { get; }
+
+    /// <summary>Path to sibling ../Scripts directory (supports override from Settings.json).</summary>
+    string ScriptsDirectory { get; }
 
     /// <summary>Path to README.txt next to HASBERD.exe.</summary>
     string ReadmePath { get; }
 
+    /// <summary>Applies configurable relative folder overrides loaded from Settings.json.</summary>
+    void ApplyFolderOverrides(FolderPathOverrides? overrides);
+
     /// <summary>Resolves a relative or absolute configured path to a canonical OS path.</summary>
     string? TryResolvePath(string? configuredPath);
+
+    /// <summary>Expands %ProgramFiles%, %LocalAppData%, etc. for read-only Windows installation probes.</summary>
+    string? TryResolveEnvironmentPath(string? templatePath);
 
     /// <summary>Converts an absolute path to a portable forward-slash relative path when on the same drive.</summary>
     (string Path, bool IsPortable) ToPortablePath(string fullOrRelativePath);
@@ -45,9 +77,9 @@ public interface IPathService
     /// <summary>Checks whether a resolved path shares the same filesystem root as HASBERD.exe.</summary>
     bool IsOnSameDrive(string? path);
 
-    /// <summary>Ensures Data and Data/Logs directories exist beside HASBERD.exe.</summary>
+    /// <summary>Ensures Data, Data/Logs, Data/Backups, and Data/Cache directories exist beside HASBERD.exe.</summary>
     void EnsureLauncherDataDirectories();
 
-    /// <summary>Gets the canonical expected USB subdirectories under Programs/ and Drivers/.</summary>
+    /// <summary>Gets the canonical expected v2.0 USB subdirectories under Programs/, Runtimes/, Drivers/, and Scripts/.</summary>
     IReadOnlyList<string> GetExpectedUsbRelativeFolders();
 }

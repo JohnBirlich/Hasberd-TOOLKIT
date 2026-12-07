@@ -171,3 +171,56 @@ public sealed class ResourceKeyToGeometryConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         Binding.DoNothing;
 }
+
+/// <summary>
+/// Compares a string or enum value against ConverterParameter (case-insensitive) for RadioButton IsChecked bindings.
+/// </summary>
+public sealed class EqualsToBoolConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is null || parameter is null)
+        {
+            return false;
+        }
+
+        return string.Equals(value.ToString(), parameter.ToString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is true && parameter is not null)
+        {
+            string? targetText = parameter.ToString();
+            if (targetType.IsEnum && targetText is not null && Enum.TryParse(targetType, targetText, ignoreCase: true, out object? parsed))
+            {
+                return parsed;
+            }
+
+            return targetText ?? Binding.DoNothing;
+        }
+
+        return Binding.DoNothing;
+    }
+}
+
+/// <summary>
+/// Shows an element when the bound value matches ConverterParameter (case-insensitive).
+/// </summary>
+public sealed class EqualsToVisibilityConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is null || parameter is null)
+        {
+            return Visibility.Collapsed;
+        }
+
+        return string.Equals(value.ToString(), parameter.ToString(), StringComparison.OrdinalIgnoreCase)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        Binding.DoNothing;
+}

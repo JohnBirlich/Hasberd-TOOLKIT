@@ -12,15 +12,15 @@
     <!-- Application Identity -->
     <AssemblyName>HASBERD</AssemblyName>
     <RootNamespace>HasberdLauncher</RootNamespace>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
-    <InformationalVersion>1.0.0</InformationalVersion>
+    <Version>2.0.0</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
+    <InformationalVersion>2.0.0</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <Product>HASBERD TOOLKIT — Portable Launcher</Product>
+    <Product>HASBERD TOOLKIT — Portable Launcher &amp; Install Manager</Product>
     <Company>HASBERD TOOLKIT</Company>
     <Copyright>Copyright © 2026 HASBERD TOOLKIT (GPL-3.0)</Copyright>
-    <Description>Портативный лаунчер программ для USB-накопителя Ventoy (Windows 10/11 x64).</Description>
+    <Description>Портативный лаунчер и центр установки программ для USB-накопителя Ventoy (Windows 10/11 x64).</Description>
 
     <!-- Windows Icon & Manifest -->
     <ApplicationIcon>Assets\hasberd.ico</ApplicationIcon>
@@ -50,10 +50,24 @@
 
   <ItemGroup>
     <None Remove="Defaults\apps.json" />
+    <None Remove="Defaults\profiles.json" />
+    <None Remove="Defaults\sources.json" />
     <None Remove="Defaults\README.txt" />
     <!-- Default template files copied next to HASBERD.exe on build/publish without bundling inside single-file -->
     <Content Include="Defaults\apps.json" Link="apps.json">
       <TargetPath>apps.json</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+    </Content>
+    <Content Include="Defaults\profiles.json" Link="profiles.json">
+      <TargetPath>profiles.json</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+    </Content>
+    <Content Include="Defaults\sources.json" Link="sources.json">
+      <TargetPath>sources.json</TargetPath>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
       <ExcludeFromSingleFile>true</ExcludeFromSingleFile>

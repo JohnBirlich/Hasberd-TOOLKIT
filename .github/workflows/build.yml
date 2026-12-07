@@ -46,6 +46,12 @@ jobs:
         shell: pwsh
         run: |
           .\scripts\publish.ps1 -SkipTests -OutputDir "dist\PortableLauncher"
+          foreach ($required in @("HASBERD.exe", "apps.json", "profiles.json", "sources.json", "README.txt", "Data\Settings.json")) {
+            $full = Join-Path "dist\PortableLauncher" $required
+            if (-not (Test-Path $full)) {
+              throw "Отсутствует обязательный файл релиза: $required"
+            }
+          }
           Get-ChildItem -Recurse dist\PortableLauncher | Format-Table Name, Length, FullName
 
       - name: Package portable ZIP & SHA-256 checksums

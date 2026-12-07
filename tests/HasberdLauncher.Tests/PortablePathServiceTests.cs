@@ -95,23 +95,51 @@ public sealed class PortablePathServiceTests : IDisposable
     }
 
     [Fact]
-    public void GetExpectedUsbRelativeFolders_ContainsProgramsAndDriversHierarchy()
+    public void GetExpectedUsbRelativeFolders_ContainsV2ProgramsRuntimesDriversAndScriptsHierarchy()
     {
         var service = new PortablePathService(_launcherDir);
         var folders = service.GetExpectedUsbRelativeFolders();
 
-        Assert.Contains("Programs/Browsers", folders);
-        Assert.Contains("Programs/Utilities", folders);
-        Assert.Contains("Programs/Diagnostics", folders);
-        Assert.Contains("Programs/Multimedia", folders);
-        Assert.Contains("Programs/Development", folders);
-        Assert.Contains("Programs/Network", folders);
-        Assert.Contains("Programs/Archives", folders);
-        Assert.Contains("Programs/Other", folders);
+        Assert.Contains("Programs/Shared", folders);
+        Assert.Contains("Programs/Shared/Browsers", folders);
+        Assert.Contains("Programs/Shared/Utilities", folders);
+        Assert.Contains("Programs/Shared/Network", folders);
+        Assert.Contains("Programs/Shared/Other", folders);
+        Assert.Contains("Programs/Basic/Utilities", folders);
+        Assert.Contains("Programs/Basic/Archives", folders);
+        Assert.Contains("Programs/Advanced/Utilities", folders);
+        Assert.Contains("Programs/Advanced/Network", folders);
+        Assert.Contains("Programs/Advanced/Development", folders);
+        Assert.Contains("Programs/Advanced/Diagnostics", folders);
+        Assert.Contains("Programs/Advanced/Other", folders);
+        Assert.Contains("Runtimes/Visual-C-Runtimes-All-in-One-Jul-2025", folders);
         Assert.Contains("Drivers/WiFi", folders);
         Assert.Contains("Drivers/Bluetooth", folders);
         Assert.Contains("Drivers/Chipset", folders);
+        Assert.Contains("Drivers/Audio", folders);
+        Assert.Contains("Drivers/GPU", folders);
         Assert.Contains("Drivers/Other", folders);
+        Assert.Contains("Scripts", folders);
+    }
+
+    [Fact]
+    public void SupportsConfigurableRelativeFolderOverridesWithoutTraversal()
+    {
+        var overrides = new HasberdLauncher.Core.Models.FolderPathOverrides
+        {
+            Programs = "CustomApps",
+            Runtimes = "CustomRuntimes",
+            VcRuntimesSubfolder = "VC2025",
+            Drivers = "MyDrivers",
+            Scripts = "../escape-attempt"
+        };
+
+        var service = new PortablePathService(_launcherDir, overrides);
+
+        Assert.Equal(Path.Combine(_tempUsbRoot, "CustomApps"), service.ProgramsDirectory);
+        Assert.Equal(Path.Combine(_tempUsbRoot, "CustomRuntimes", "VC2025"), service.VcRuntimesDirectory);
+        Assert.Equal(Path.Combine(_tempUsbRoot, "MyDrivers"), service.DriversDirectory);
+        Assert.Equal(Path.Combine(_tempUsbRoot, "Scripts"), service.ScriptsDirectory);
     }
 
     public void Dispose()

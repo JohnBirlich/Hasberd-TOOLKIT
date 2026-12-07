@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Text;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -13,72 +14,135 @@ using HasberdLauncher.Services;
 namespace HasberdLauncher.ViewModels;
 
 /// <summary>
-/// Primary ViewModel orchestrating HASBERD TOOLKIT's catalog, categories, search, sorting,
-/// USB drive monitoring, configuration persistence, and native icon loading.
+/// Central application ViewModel orchestrating all HASBERD TOOLKIT v2.0.0 views:
+/// - Live Basic / Advanced profile switching with single-instance Shared programs
+/// - Separate per-profile persisted UI and selection state
+/// - Overview dashboard, Catalog, Browsers + Search Engines, Install Center, Queue, History
+/// - Sources manager (Official -> SoftPortal opt-in -> Local) with HEAD probe + download + SHA-256/Authenticode verification
+/// - Visual C++ Runtimes All-in-One BAT inspector & safe runner
+/// - Drivers & Scripts browser, Catalog Management, Settings, Logs, USB/Ventoy monitor
 /// </summary>
 public sealed class MainViewModel : ObservableObject, IDisposable
 {
     private readonly IPathService _paths;
     private readonly ILoggerService _logger;
     private readonly IAppsConfigService _configService;
+    private readonly IProfilesService _profilesService;
+    private readonly ISourcesService _sourcesService;
+    private readonly IAppAvailabilityService _availability;
+    private readonly IFileVerificationService _verification;
+    private readonly IDownloadService _downloader;
     private readonly ISettingsService _settingsService;
     private readonly IDriveMonitorService _driveMonitor;
-    private readonly IProgramLauncherService _launcherService;
+    private readonly IProgramLauncherService _launcher;
+    private readonly IInstallationQueueService _installQueue;
+    private readonly IVcRuntimesService _vcRuntimes;
+    private readonly IDriverCatalogService _driverCatalog;
     private readonly IIconExtractorService _iconExtractor;
     private readonly IDialogService _dialogs;
 
-    private readonly List<AppCardViewModel> _allApps = [];
     private readonly DispatcherTimer _toastTimer;
+    private readonly List<AppCardViewModel> _allCards = [];
+    private ProfilesConfig _profilesConfig;
+    private SourcesConfig _sourcesConfig = new();
+    private LauncherSettings _settings;
     private CancellationTokenSource? _iconLoadCts;
-    private bool _isInitializing;
+    private CancellationTokenSource? _downloadCts;
+    private bool _suppressSelectionPersist;
+    private bool _wasDriveAvailable = true;
     private bool _disposed;
 
-    private LauncherSettings _settings;
-    private CategoryItemViewModel _selectedCategory;
+    // Navigation & Profile state
+    private AppSection _activeSection = AppSection.Overview;
+    private string _activeProfileKey = ProfileKeys.Basic;
+    private string _selectedCategoryKey = "All";
+    private string _selectedTypeFilter = "All";
     private string _searchQuery = string.Empty;
     private bool _sortAscending = true;
-    private bool _isCardsView = true;
-    private bool _onlyMissingFilter;
+    private CatalogViewMode _viewMode = CatalogViewMode.Cards;
+    private string _manageProfileFilter = "All";
+    private string _manageSearchQuery = string.Empty;
+    private string _sourcesSearchQuery = string.Empty;
+    private string _selectedDriverCategory = "All";
+    private string _historyFilterText = string.Empty;
 
-    // Header USB state
+    // Browser search target
+    private BrowserLaunchTarget? _selectedSearchBrowser;
+
+    // Install Center & Queue state
+    private bool _includeSelectedBrowsersInInstall = true;
+    private bool _includeVcRuntimesInInstall = true;
+    private bool _preferSilentInstall;
+    private bool _isQueueRunning;
+    private bool _isQueueStopRequested;
+    private double _queueProgressPercent;
+    private string _queueStatusHeadline = "Очередь готова к настройке";
+    private string _queueCurrentOperation = "Выберите программы в Центре установки или добавьте из раздела Браузеры.";
+    private int _queueSucceededCount;
+    private int _queueFailedCount;
+    private int _queueSkippedCount;
+
+    // Visual C++ Runtimes state
+    private RuntimePackageStatus? _vcRuntimeStatus;
+    private bool _vcRunAsAdmin = true;
+    private bool _vcIsRunning;
+    private string _vcOutputLog = string.Empty;
+    private string _vcLastResultSummary = string.Empty;
+    private string? _vcLastSavedLogPath;
+
+    // Dashboard / USB status
     private bool _isDriveAvailable = true;
-    private string _driveStatusText = "Проверка диска...";
-    private string _driveVolumeTooltip = string.Empty;
-    private string _freeSpaceText = "—";
-    private string _freeSpaceDetailText = string.Empty;
-    private double _usedSpacePercent;
+    private string _driveBadgeText = "USB";
+    private string _driveHeaderText = "Проверка накопителя...";
+    private string _driveFileSystem = "—";
+    private string _driveVolumeLabel = "—";
+    private string _driveFreeText = "—";
+    private string _driveTotalText = "—";
+    private string _driveSpaceText = "—";
+    private double _driveUsedPercent;
     private bool _isLowSpace;
     private bool _isCriticalSpace;
-    private string _driveWarningBannerText = string.Empty;
+    private bool _isVentoyDetected;
+    private string _ventoyStatusText = "Проверка...";
+    private int _isoCount;
+    private int _driverFilesCount;
+    private int _scriptFilesCount;
+    private bool _isRefreshing;
 
-    // Config warning banner
-    private string _configWarningText = string.Empty;
+    // Counts for active profile
+    private int _profileTotalCount;
+    private int _profileAvailableCount;
+    private int _profilePortableCount;
+    private int _profileInstallerCount;
+    private int _profilePackageCount;
+    private int _profileInstalledCount;
+    private int _profileMissingCount;
+    private int _profileSharedCount;
+    private int _selectedBrowsersCount;
+    private int _selectedInstallCount;
 
-    // Counters
-    private int _foundCount;
-    private int _totalCount;
-    private int _missingCount;
-    private int _activeCategoriesCount;
-    private int _sessionErrorCount;
-
-    // Empty state
-    private bool _isEmptyState;
-    private string _emptyStateTitle = string.Empty;
-    private string _emptyStateSubtitle = string.Empty;
-    private bool _canResetFilters;
-
-    // Toast notification
+    // Banners & Toast
+    private string _warningBanner = string.Empty;
     private string _toastMessage = string.Empty;
     private string _toastAccentHex = "#8B5CF6";
     private bool _isToastVisible;
+    private int _sessionErrorCount;
 
     public MainViewModel(
         IPathService paths,
         ILoggerService logger,
         IAppsConfigService configService,
+        IProfilesService profilesService,
+        ISourcesService sourcesService,
+        IAppAvailabilityService availability,
+        IFileVerificationService verification,
+        IDownloadService downloader,
         ISettingsService settingsService,
         IDriveMonitorService driveMonitor,
-        IProgramLauncherService launcherService,
+        IProgramLauncherService launcher,
+        IInstallationQueueService installQueue,
+        IVcRuntimesService vcRuntimes,
+        IDriverCatalogService driverCatalog,
         IIconExtractorService iconExtractor,
         IDialogService dialogs,
         LauncherSettings initialSettings)
@@ -86,128 +150,280 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _paths = paths;
         _logger = logger;
         _configService = configService;
+        _profilesService = profilesService;
+        _sourcesService = sourcesService;
+        _availability = availability;
+        _verification = verification;
+        _downloader = downloader;
         _settingsService = settingsService;
         _driveMonitor = driveMonitor;
-        _launcherService = launcherService;
+        _launcher = launcher;
+        _installQueue = installQueue;
+        _vcRuntimes = vcRuntimes;
+        _driverCatalog = driverCatalog;
         _iconExtractor = iconExtractor;
         _dialogs = dialogs;
-        _settings = initialSettings;
 
-        Version? asmVersion = Assembly.GetExecutingAssembly().GetName().Version;
-        AppVersion = asmVersion is not null
-            ? $"v{asmVersion.Major}.{asmVersion.Minor}.{asmVersion.Build}"
-            : "v1.0.0";
+        _settings = initialSettings.Clone();
+        _settings.Normalize();
+        _paths.ApplyFolderOverrides(_settings.FolderPaths);
 
-        _isInitializing = true;
+        _activeProfileKey = _settings.ActiveProfile;
+        _preferSilentInstall = _settings.PreferSilentInstall;
+        _profilesConfig = _profilesService.CreateDefaultConfig();
 
-        foreach (var cat in CategoryCatalog.AllSidebarCategories)
-        {
-            Categories.Add(new CategoryItemViewModel(cat));
-        }
+        Version? asmVer = Assembly.GetExecutingAssembly().GetName().Version;
+        AppVersion = asmVer is not null ? $"v{asmVer.Major}.{asmVer.Minor}.{Math.Max(0, asmVer.Build)}" : "v2.0.0";
 
-        string savedCategoryKey = CategoryCatalog.NormalizeFilterKey(_settings.SelectedCategory);
-        _selectedCategory = Categories.FirstOrDefault(c =>
-            string.Equals(c.Key, savedCategoryKey, StringComparison.OrdinalIgnoreCase)) ?? Categories[0];
-        _selectedCategory.IsSelected = true;
-
-        _sortAscending = _settings.SortAscending;
-        _isCardsView = !string.Equals(_settings.ViewMode, nameof(CatalogViewMode.List), StringComparison.OrdinalIgnoreCase);
-
-        _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.6) };
+        _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4.5) };
         _toastTimer.Tick += (_, _) =>
         {
             _toastTimer.Stop();
             IsToastVisible = false;
         };
 
-        _logger.EntryLogged += OnLogEntryLogged;
+        _logger.EntryLogged += OnLoggerEntryLogged;
 
-        // Wire commands
+        foreach (var def in CategoryCatalog.AllSidebarCategories)
+        {
+            Categories.Add(new CategoryItemViewModel(def));
+        }
+
+        SearchEngines = SearchEngineCatalog.DefaultEngines;
+        DriverCategories = ["All", .. PortablePathService.DriverSubfolders];
+
+        // Navigation & Profile commands
+        NavigateCommand = new RelayCommand<string>(NavigateToSectionKey);
+        SwitchProfileCommand = new RelayCommand<string>(SwitchProfile);
         SelectCategoryCommand = new RelayCommand<CategoryItemViewModel>(SelectCategory);
+        SetTypeFilterCommand = new RelayCommand<string>(key =>
+        {
+            SelectedTypeFilter = string.IsNullOrWhiteSpace(key) ? "All" : key;
+            ApplyCatalogFilter();
+        });
+        SetManageProfileFilterCommand = new RelayCommand<string>(key =>
+        {
+            ManageProfileFilter = string.IsNullOrWhiteSpace(key) ? "All" : key;
+            ApplyManageFilter();
+        });
+        SetDriverCategoryCommand = new RelayCommand<string>(key =>
+        {
+            SelectedDriverCategory = string.IsNullOrWhiteSpace(key) ? "All" : key;
+            RefreshDriversAndScripts();
+        });
+
+        // Search, sort, view
         ClearSearchCommand = new RelayCommand(() => SearchQuery = string.Empty, () => HasSearchQuery);
         ToggleSortCommand = new RelayCommand(ToggleSort);
-        SetCardsViewCommand = new RelayCommand(() => SetViewMode(CatalogViewMode.Cards));
-        SetListViewCommand = new RelayCommand(() => SetViewMode(CatalogViewMode.List));
-        ToggleOnlyMissingCommand = new RelayCommand(() => OnlyMissingFilter = !OnlyMissingFilter);
-        ResetFiltersCommand = new RelayCommand(ResetFilters);
-        DismissConfigWarningCommand = new RelayCommand(() => ConfigWarningText = string.Empty);
+        SetViewModeCommand = new RelayCommand<string>(SetViewMode);
 
-        LaunchAppCommand = new RelayCommand<AppCardViewModel>(card => LaunchApp(card, forceAdmin: false), card => card is not null);
-        LaunchAppAsAdminCommand = new RelayCommand<AppCardViewModel>(card => LaunchApp(card, forceAdmin: true), card => card is not null && card.IsAvailable);
-        AddAppCommand = new RelayCommand(AddProgram);
-        EditAppCommand = new RelayCommand<AppCardViewModel>(EditProgram, card => card is not null);
-        DeleteAppCommand = new RelayCommand<AppCardViewModel>(DeleteProgram, card => card is not null);
-        OpenAppFolderCommand = new RelayCommand<AppCardViewModel>(OpenProgramFolder, card => card is not null);
-        CopyRelativePathCommand = new RelayCommand<AppCardViewModel>(CopyRelativePath, card => card is not null);
+        // App CRUD & launch commands
+        LaunchAppCommand = new RelayCommand<AppCardViewModel>(card => LaunchCard(card, forceAdmin: false));
+        LaunchAppAsAdminCommand = new RelayCommand<AppCardViewModel>(card => LaunchCard(card, forceAdmin: true));
+        LaunchPackageExecutableCommand = new RelayCommand<AppCardViewModel>(LaunchSelectedPackageExecutable);
+        SetPackageMainExecutableCommand = new RelayCommand<AppCardViewModel>(SetSelectedPackageMainExecutable);
+        OpenAppFolderCommand = new RelayCommand<AppCardViewModel>(OpenAppFolder);
+        CopyRelativePathCommand = new RelayCommand<AppCardViewModel>(CopyRelativePath);
+        AddAppCommand = new RelayCommand(AddApplication);
+        EditAppCommand = new RelayCommand<AppCardViewModel>(EditApplication);
+        DeleteAppCommand = new RelayCommand<AppCardViewModel>(DeleteApplication);
+        ScanProgramsCommand = new RelayCommand(ScanForPrograms);
+        VerifyAppFileCommand = new AsyncRelayCommand<AppCardViewModel>(VerifyAppCardAsync);
+        BackupConfigCommand = new RelayCommand(CreateManualBackup);
+        QueueSingleAppCommand = new RelayCommand<AppCardViewModel>(AddSingleCardToQueue);
 
+        // Browsers & Search Engines
+        SelectAllBrowsersCommand = new RelayCommand(() => SetAllBrowsersSelected(true));
+        ClearBrowsersSelectionCommand = new RelayCommand(() => SetAllBrowsersSelected(false));
+        QueueSelectedBrowsersCommand = new RelayCommand(AddSelectedBrowsersToQueue, () => SelectedBrowsersCount > 0);
+        OpenSearchEngineCommand = new RelayCommand<SearchEngineEntry>(OpenSearchEngine);
+
+        // Install Center & Queue
+        SelectRecommendedForInstallCommand = new RelayCommand(SelectRecommendedAppsForInstall);
+        SelectAvailableForInstallCommand = new RelayCommand(SelectAvailableAppsForInstall);
+        SelectAllForInstallCommand = new RelayCommand(() => SetAllInstallSelection(true));
+        ClearInstallSelectionCommand = new RelayCommand(() => SetAllInstallSelection(false));
+        BuildQueueFromSelectionCommand = new RelayCommand(BuildQueueFromSelection);
+        StartQueueCommand = new AsyncRelayCommand(StartQueueWithConfirmationAsync, () => QueueItems.Count > 0 && !IsQueueRunning);
+        StopQueueCommand = new RelayCommand(RequestStopQueue, () => IsQueueRunning && !IsQueueStopRequested);
+        RemoveQueueItemCommand = new RelayCommand<InstallQueueItemViewModel>(RemoveQueueItem, item => item is not null && !IsQueueRunning);
+        MoveQueueItemUpCommand = new RelayCommand<InstallQueueItemViewModel>(MoveQueueItemUp, item => item is not null && !IsQueueRunning);
+        MoveQueueItemDownCommand = new RelayCommand<InstallQueueItemViewModel>(MoveQueueItemDown, item => item is not null && !IsQueueRunning);
+        RetryQueueItemCommand = new RelayCommand<InstallQueueItemViewModel>(RetryQueueItem, item => item is not null && !IsQueueRunning && item.CanRetry);
+        RetryAllFailedCommand = new RelayCommand(RetryAllFailedItems, () => !IsQueueRunning && QueueItems.Any(i => i.CanRetry));
+        ClearCompletedQueueCommand = new RelayCommand(ClearCompletedQueueItems, () => !IsQueueRunning && QueueItems.Any(i => i.Status != InstallItemStatus.Queued));
+        ClearAllQueueCommand = new RelayCommand(ClearAllQueueItems, () => !IsQueueRunning && QueueItems.Count > 0);
+
+        // History
+        RefreshHistoryCommand = new RelayCommand(RefreshHistory);
+        ClearHistoryCommand = new RelayCommand(ClearHistory);
+
+        // Sources
+        AddSourceCommand = new RelayCommand(AddSource);
+        EditSourceCommand = new RelayCommand<SourceItemViewModel>(EditSource);
+        DeleteSourceCommand = new RelayCommand<SourceItemViewModel>(DeleteSource);
+        OpenSourceWebsiteCommand = new RelayCommand<SourceItemViewModel>(OpenSourceWebsite);
+        OpenAlternativeSourceCommand = new RelayCommand<SourceItemViewModel>(OpenAlternativeSource);
+        DownloadFromSourceCommand = new AsyncRelayCommand<SourceItemViewModel>(DownloadFromSourceAsync);
+        CancelDownloadCommand = new RelayCommand(() => _downloadCts?.Cancel(), () => _downloadCts is not null);
+        VerifySourceLocalFileCommand = new AsyncRelayCommand<SourceItemViewModel>(VerifySourceLocalFileAsync);
+
+        // Visual C++ Runtimes
+        RefreshVcRuntimesCommand = new RelayCommand(RefreshVcRuntimes);
+        RunVcRuntimesCommand = new AsyncRelayCommand(RunVcRuntimesWithConfirmationAsync, () => !VcIsRunning && (VcRuntimeStatus?.InstallBatExists ?? false));
+        OpenVcRuntimesFolderCommand = new RelayCommand(() => OpenFolderOrCreate(_paths.VcRuntimesDirectory, "Visual C++ Runtimes"));
+        OpenVcLastLogCommand = new RelayCommand(OpenVcLastLog, () => !string.IsNullOrEmpty(VcLastSavedLogPath) && File.Exists(VcLastSavedLogPath));
+
+        // Drivers & Scripts
+        RefreshDriversCommand = new RelayCommand(RefreshDriversAndScripts);
+        LaunchDriverFileCommand = new RelayCommand<DriverFileInfo>(LaunchDriverFile);
+        OpenDriverItemFolderCommand = new RelayCommand<DriverFileInfo>(OpenDriverItemFolder);
+        OpenScriptsFolderCommand = new RelayCommand(() => OpenFolderOrCreate(_paths.ScriptsDirectory, "Scripts"));
+
+        // System / Utilities / Dialogs
         RefreshCommand = new RelayCommand(() => RefreshAll(showToast: true, reloadIcons: true));
-        ScanProgramsCommand = new RelayCommand(ScanPrograms);
         OpenSettingsCommand = new RelayCommand(OpenSettings);
         OpenLogsCommand = new RelayCommand(OpenLogs);
         OpenUsbInfoCommand = new RelayCommand(OpenUsbInfo);
-        OpenProgramsFolderCommand = new RelayCommand(() => OpenQuickFolder(_paths.ProgramsDirectory, "Programs"));
-        OpenDriversFolderCommand = new RelayCommand(() => OpenQuickFolder(_paths.DriversDirectory, "Drivers"));
+        OpenProgramsFolderCommand = new RelayCommand(() => OpenFolderOrCreate(_paths.ProgramsDirectory, "Programs"));
+        OpenDriversFolderCommand = new RelayCommand(() => OpenFolderOrCreate(_paths.DriversDirectory, "Drivers"));
+        OpenLauncherFolderCommand = new RelayCommand(() => OpenFolderOrCreate(_paths.BaseDirectory, "PortableLauncher"));
+        EnsureUsbFoldersCommand = new RelayCommand(EnsureUsbFolders);
         MinimizeToTrayCommand = new RelayCommand(() => RequestMinimizeToTray?.Invoke(this, EventArgs.Empty));
-
-        _isInitializing = false;
+        DismissWarningCommand = new RelayCommand(() => WarningBanner = string.Empty);
+        DismissToastCommand = new RelayCommand(() =>
+        {
+            _toastTimer.Stop();
+            IsToastVisible = false;
+        });
     }
 
     public event EventHandler? RequestMinimizeToTray;
     public event EventHandler<int>? RefreshIntervalChanged;
     public event EventHandler<string>? TrayTooltipUpdated;
 
-    public string AppTitle => "HASBERD TOOLKIT";
-    public string AppSubtitle => "PORTABLE LAUNCHER";
     public string AppVersion { get; }
-    public string RuntimeTag => ".NET 10 • x64";
-    public string LauncherDirectory => _paths.BaseDirectory;
-    public int TotalCategoriesCount => CategoryCatalog.AssignableCategories.Count;
-
     public LauncherSettings CurrentSettings => _settings;
 
+    // Observable Collections
     public ObservableCollection<CategoryItemViewModel> Categories { get; } = [];
-    public ObservableCollection<AppCardViewModel> VisibleApps { get; } = [];
+    public ObservableCollection<AppCardViewModel> FilteredApps { get; } = [];
+    public ObservableCollection<AppCardViewModel> RecommendedApps { get; } = [];
+    public ObservableCollection<AppCardViewModel> SelectableBrowsers { get; } = [];
+    public ObservableCollection<AppCardViewModel> SystemBrowsers { get; } = [];
+    public ObservableCollection<BrowserLaunchTarget> BrowserLaunchTargets { get; } = [];
+    public IReadOnlyList<SearchEngineEntry> SearchEngines { get; }
 
-    public CategoryItemViewModel SelectedCategory
+    public ObservableCollection<AppCardViewModel> InstallableApps { get; } = [];
+    public ObservableCollection<InstallQueueItemViewModel> QueueItems { get; } = [];
+    public ObservableCollection<InstallHistoryRecord> HistoryRecords { get; } = [];
+    public ObservableCollection<InstallHistoryRecord> FilteredHistoryRecords { get; } = [];
+
+    public ObservableCollection<SourceItemViewModel> Sources { get; } = [];
+    public ObservableCollection<SourceItemViewModel> FilteredSources { get; } = [];
+    public ObservableCollection<AppCardViewModel> ManageApps { get; } = [];
+
+    public IReadOnlyList<string> DriverCategories { get; }
+    public ObservableCollection<DriverFileInfo> DriverFiles { get; } = [];
+    public ObservableCollection<DriverFileInfo> ScriptFiles { get; } = [];
+
+    // Navigation properties
+    public AppSection ActiveSection
     {
-        get => _selectedCategory;
+        get => _activeSection;
         set
         {
-            if (value is null || ReferenceEquals(_selectedCategory, value))
+            if (SetProperty(ref _activeSection, value))
             {
-                return;
+                OnPropertyChanged(nameof(ActiveSectionTitle));
+                OnPropertyChanged(nameof(ActiveSectionSubtitle));
+                OnPropertyChanged(nameof(IsCatalogSection));
             }
-
-            _selectedCategory.IsSelected = false;
-            _selectedCategory = value;
-            _selectedCategory.IsSelected = true;
-
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(ActiveCategoryTitle));
-            OnPropertyChanged(nameof(ActiveCategoryAccentHex));
-
-            if (!_isInitializing)
-            {
-                _settings.SelectedCategory = _selectedCategory.Key;
-                PersistSettingsQuietly();
-            }
-
-            ApplyFilterAndSort();
         }
     }
 
-    public string ActiveCategoryTitle => OnlyMissingFilter
-        ? $"{SelectedCategory.DisplayName} — отсутствующие файлы"
-        : SelectedCategory.DisplayName;
+    public bool IsCatalogSection => ActiveSection == AppSection.Catalog;
 
-    public string ActiveCategoryAccentHex => SelectedCategory.AccentHex;
+    public string ActiveSectionTitle => ActiveSection switch
+    {
+        AppSection.Overview => "Обзор и состояние USB",
+        AppSection.Catalog => CategoryCatalog.GetDefinition(SelectedCategoryKey).DisplayName,
+        AppSection.Browsers => "Браузеры и поисковые системы",
+        AppSection.InstallCenter => "Центр установки программ",
+        AppSection.InstallQueue => "Очередь установки",
+        AppSection.InstallHistory => "История установок",
+        AppSection.Sources => "Источники загрузки и проверка",
+        AppSection.ManageApps => "Управление каталогом apps.json",
+        AppSection.Drivers => "Драйверы и скрипты",
+        AppSection.VcRuntimes => "Visual C++ Runtimes All-in-One",
+        _ => "HASBERD TOOLKIT"
+    };
 
-    public string ActiveCategorySubtitle =>
-        TotalCount == 0
-            ? "Добавьте первую портативную программу с USB-накопителя"
-            : FoundCount == TotalCount && SelectedCategory.IsAll && !HasSearchQuery && !OnlyMissingFilter
-                ? $"Всего в каталоге: {TotalCount} • Доступно: {TotalCount - MissingCount}"
-                : $"Показано: {FoundCount} из {TotalCount}";
+    public string ActiveSectionSubtitle => ActiveSection switch
+    {
+        AppSection.Overview => $"Профиль: {ActiveProfileDisplayName} · {ActiveProfileDescription}",
+        AppSection.Catalog => $"Показано {FilteredApps.Count} из {ProfileTotalCount} программ профиля {ActiveProfileShortLabel}",
+        AppSection.Browsers => "Выбирайте нужные браузеры вручную — массовая автоустановка всех браузеров отключена",
+        AppSection.InstallCenter => $"Отметьте программы профиля {ActiveProfileShortLabel} и сформируйте последовательную очередь",
+        AppSection.InstallQueue => "Последовательное выполнение без принудительного закрытия запущенных установщиков",
+        AppSection.InstallHistory => "Журнал всех запусков установщиков и Visual C++ Runtimes (Data/Logs/install-history.json)",
+        AppSection.Sources => "Приоритет: Официальный сайт → SoftPortal (только вручную) → Локальный файл USB",
+        AppSection.ManageApps => $"Полный каталог: {_allCards.Count} записей (Shared, Basic, Advanced) · относительные пути",
+        AppSection.Drivers => $"Папки ../Drivers/ ({DriverFilesCount} файлов) и ../Scripts/ ({ScriptFilesCount} файлов)",
+        AppSection.VcRuntimes => "Инспекция и безопасный запуск Runtimes/Visual-C-Runtimes-All-in-One-Jul-2025/install_all.bat",
+        _ => string.Empty
+    };
+
+    // Active Profile properties
+    public string ActiveProfileKey
+    {
+        get => _activeProfileKey;
+        private set
+        {
+            if (SetProperty(ref _activeProfileKey, value))
+            {
+                OnPropertyChanged(nameof(IsBasicProfile));
+                OnPropertyChanged(nameof(IsAdvancedProfile));
+                OnPropertyChanged(nameof(ActiveProfileDisplayName));
+                OnPropertyChanged(nameof(ActiveProfileShortLabel));
+                OnPropertyChanged(nameof(ActiveProfileDescription));
+                OnPropertyChanged(nameof(ActiveProfileAccentHex));
+                OnPropertyChanged(nameof(ActiveSectionSubtitle));
+            }
+        }
+    }
+
+    public bool IsBasicProfile => string.Equals(ActiveProfileKey, ProfileKeys.Basic, StringComparison.OrdinalIgnoreCase);
+    public bool IsAdvancedProfile => string.Equals(ActiveProfileKey, ProfileKeys.Advanced, StringComparison.OrdinalIgnoreCase);
+
+    public UserProfileDefinition ActiveProfileDefinition =>
+        _profilesConfig.Profiles.FirstOrDefault(p => string.Equals(p.Key, ActiveProfileKey, StringComparison.OrdinalIgnoreCase))
+        ?? _profilesConfig.Profiles[0];
+
+    public string ActiveProfileDisplayName => ActiveProfileDefinition.DisplayName;
+    public string ActiveProfileShortLabel => ActiveProfileDefinition.ShortLabel;
+    public string ActiveProfileDescription => ActiveProfileDefinition.Description;
+    public string ActiveProfileAccentHex => ActiveProfileDefinition.AccentHex;
+
+    // Catalog filter & search properties
+    public string SelectedCategoryKey
+    {
+        get => _selectedCategoryKey;
+        private set
+        {
+            if (SetProperty(ref _selectedCategoryKey, value))
+            {
+                OnPropertyChanged(nameof(ActiveSectionTitle));
+                OnPropertyChanged(nameof(ActiveSectionSubtitle));
+            }
+        }
+    }
+
+    public string SelectedTypeFilter
+    {
+        get => _selectedTypeFilter;
+        set => SetProperty(ref _selectedTypeFilter, value);
+    }
 
     public string SearchQuery
     {
@@ -217,7 +433,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _searchQuery, value))
             {
                 OnPropertyChanged(nameof(HasSearchQuery));
-                ApplyFilterAndSort();
+                ApplyCatalogFilter();
+                if (ActiveSection == AppSection.Overview && !string.IsNullOrWhiteSpace(value))
+                {
+                    ActiveSection = AppSection.Catalog;
+                }
             }
         }
     }
@@ -232,86 +452,454 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _sortAscending, value))
             {
                 OnPropertyChanged(nameof(SortLabel));
-                OnPropertyChanged(nameof(SortTooltip));
             }
         }
     }
 
-    public string SortLabel => SortAscending ? "А → Я" : "Я → А";
-    public string SortTooltip => SortAscending
-        ? "Сортировка по алфавиту (от А до Я). Нажмите для обратного порядка."
-        : "Обратная сортировка (от Я до А). Нажмите для прямого порядка.";
+    public string SortLabel => SortAscending ? "А–Я" : "Я–А";
 
-    public bool IsCardsView
+    public CatalogViewMode ViewMode
     {
-        get => _isCardsView;
+        get => _viewMode;
         private set
         {
-            if (SetProperty(ref _isCardsView, value))
+            if (SetProperty(ref _viewMode, value))
             {
+                OnPropertyChanged(nameof(IsCardsView));
                 OnPropertyChanged(nameof(IsListView));
             }
         }
     }
 
-    public bool IsListView => !IsCardsView;
+    public bool IsCardsView => ViewMode == CatalogViewMode.Cards;
+    public bool IsListView => ViewMode == CatalogViewMode.List;
+    public bool IsCatalogEmpty => FilteredApps.Count == 0;
 
-    public bool OnlyMissingFilter
+    public string ManageProfileFilter
     {
-        get => _onlyMissingFilter;
+        get => _manageProfileFilter;
+        set => SetProperty(ref _manageProfileFilter, value);
+    }
+
+    public string ManageSearchQuery
+    {
+        get => _manageSearchQuery;
         set
         {
-            if (SetProperty(ref _onlyMissingFilter, value))
+            if (SetProperty(ref _manageSearchQuery, value))
             {
-                OnPropertyChanged(nameof(ActiveCategoryTitle));
-                ApplyFilterAndSort();
+                ApplyManageFilter();
             }
         }
     }
 
-    // Header USB properties
+    public string SourcesSearchQuery
+    {
+        get => _sourcesSearchQuery;
+        set
+        {
+            if (SetProperty(ref _sourcesSearchQuery, value))
+            {
+                ApplySourcesFilter();
+            }
+        }
+    }
+
+    public bool AllowAlternativeSources
+    {
+        get => _settings.AllowAlternativeSources;
+        set
+        {
+            if (_settings.AllowAlternativeSources != value)
+            {
+                _settings.AllowAlternativeSources = value;
+                OnPropertyChanged();
+                SyncSourcesLinkedCards();
+                PersistSettingsSafely();
+                ShowToast(
+                    value ? "Альтернативные источники (SoftPortal) включены вручную." : "Используются только официальные и локальные источники.",
+                    value ? "#F59E0B" : "#10B981");
+            }
+        }
+    }
+
+    public string SelectedDriverCategory
+    {
+        get => _selectedDriverCategory;
+        set => SetProperty(ref _selectedDriverCategory, value);
+    }
+
+    public string HistoryFilterText
+    {
+        get => _historyFilterText;
+        set
+        {
+            if (SetProperty(ref _historyFilterText, value))
+            {
+                ApplyHistoryFilter();
+            }
+        }
+    }
+
+    public BrowserLaunchTarget? SelectedSearchBrowser
+    {
+        get => _selectedSearchBrowser;
+        set
+        {
+            if (SetProperty(ref _selectedSearchBrowser, value) && value is not null && !_suppressSelectionPersist)
+            {
+                var st = _settings.GetOrCreateProfileState(ActiveProfileKey);
+                st.PreferredSearchBrowserId = value.Id;
+                PersistSettingsSafely();
+            }
+        }
+    }
+
+    // Install Center & Queue properties
+    public bool IncludeSelectedBrowsersInInstall
+    {
+        get => _includeSelectedBrowsersInInstall;
+        set
+        {
+            if (SetProperty(ref _includeSelectedBrowsersInInstall, value))
+            {
+                OnPropertyChanged(nameof(InstallPreviewSummary));
+            }
+        }
+    }
+
+    public bool IncludeVcRuntimesInInstall
+    {
+        get => _includeVcRuntimesInInstall;
+        set
+        {
+            if (SetProperty(ref _includeVcRuntimesInInstall, value))
+            {
+                if (!_suppressSelectionPersist)
+                {
+                    _settings.GetOrCreateProfileState(ActiveProfileKey).IncludeVcRuntimesInInstall = value;
+                    PersistSettingsSafely();
+                }
+                OnPropertyChanged(nameof(InstallPreviewSummary));
+            }
+        }
+    }
+
+    public bool PreferSilentInstall
+    {
+        get => _preferSilentInstall;
+        set
+        {
+            if (SetProperty(ref _preferSilentInstall, value))
+            {
+                _settings.PreferSilentInstall = value;
+                if (!_suppressSelectionPersist)
+                {
+                    PersistSettingsSafely();
+                }
+            }
+        }
+    }
+
+    public int SelectedBrowsersCount
+    {
+        get => _selectedBrowsersCount;
+        private set
+        {
+            if (SetProperty(ref _selectedBrowsersCount, value))
+            {
+                OnPropertyChanged(nameof(InstallPreviewSummary));
+            }
+        }
+    }
+
+    public int SelectedInstallCount
+    {
+        get => _selectedInstallCount;
+        private set
+        {
+            if (SetProperty(ref _selectedInstallCount, value))
+            {
+                OnPropertyChanged(nameof(InstallPreviewSummary));
+            }
+        }
+    }
+
+    public string InstallPreviewSummary
+    {
+        get
+        {
+            int apps = SelectedInstallCount;
+            int browsers = IncludeSelectedBrowsersInInstall ? SelectedBrowsersCount : 0;
+            int rt = IncludeVcRuntimesInInstall && !InstallableApps.Any(a => a.IsRuntime && a.IsInstallSelected) ? 1 : 0;
+            int total = apps + browsers + rt;
+            return $"Выбрано: программ {apps} · браузеров {browsers}{(rt > 0 ? " · +VC++ Runtimes" : "")} (всего {total})";
+        }
+    }
+
+    public int QueueCount => QueueItems.Count;
+    public bool HasQueueItems => QueueItems.Count > 0;
+    public bool IsQueueEmpty => QueueItems.Count == 0;
+
+    public bool IsQueueRunning
+    {
+        get => _isQueueRunning;
+        private set
+        {
+            if (SetProperty(ref _isQueueRunning, value))
+            {
+                RelayCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool IsQueueStopRequested
+    {
+        get => _isQueueStopRequested;
+        private set
+        {
+            if (SetProperty(ref _isQueueStopRequested, value))
+            {
+                RelayCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public double QueueProgressPercent
+    {
+        get => _queueProgressPercent;
+        private set => SetProperty(ref _queueProgressPercent, value);
+    }
+
+    public string QueueStatusHeadline
+    {
+        get => _queueStatusHeadline;
+        private set => SetProperty(ref _queueStatusHeadline, value);
+    }
+
+    public string QueueCurrentOperation
+    {
+        get => _queueCurrentOperation;
+        private set => SetProperty(ref _queueCurrentOperation, value);
+    }
+
+    public int QueueSucceededCount
+    {
+        get => _queueSucceededCount;
+        private set => SetProperty(ref _queueSucceededCount, value);
+    }
+
+    public int QueueFailedCount
+    {
+        get => _queueFailedCount;
+        private set => SetProperty(ref _queueFailedCount, value);
+    }
+
+    public int QueueSkippedCount
+    {
+        get => _queueSkippedCount;
+        private set => SetProperty(ref _queueSkippedCount, value);
+    }
+
+    public bool IsHistoryEmpty => FilteredHistoryRecords.Count == 0;
+    public bool IsSourcesEmpty => FilteredSources.Count == 0;
+    public bool IsDriversEmpty => DriverFiles.Count == 0;
+    public bool IsScriptsEmpty => ScriptFiles.Count == 0;
+
+    // Visual C++ Runtimes properties
+    public RuntimePackageStatus? VcRuntimeStatus
+    {
+        get => _vcRuntimeStatus;
+        private set
+        {
+            if (SetProperty(ref _vcRuntimeStatus, value))
+            {
+                OnPropertyChanged(nameof(VcIsReady));
+                OnPropertyChanged(nameof(VcStatusBadgeText));
+                OnPropertyChanged(nameof(VcStatusAccentHex));
+                OnPropertyChanged(nameof(VcHasBatPreview));
+                OnPropertyChanged(nameof(VcHasWarnings));
+                RelayCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool VcIsReady => VcRuntimeStatus?.IsReady ?? false;
+    public string VcStatusBadgeText => VcRuntimeStatus switch
+    {
+        { IsReady: true } => "Готов к запуску",
+        { InstallBatExists: true } => "Нет установщиков",
+        _ => "Не найден"
+    };
+    public string VcStatusAccentHex => VcRuntimeStatus switch
+    {
+        { IsReady: true } => "#34D399",
+        { InstallBatExists: true } => "#FBBF24",
+        _ => "#F87171"
+    };
+    public bool VcHasBatPreview => !string.IsNullOrWhiteSpace(VcRuntimeStatus?.BatScriptContent);
+    public bool VcHasWarnings => (VcRuntimeStatus?.Warnings.Count ?? 0) > 0;
+
+    public bool VcRunAsAdmin
+    {
+        get => _vcRunAsAdmin;
+        set => SetProperty(ref _vcRunAsAdmin, value);
+    }
+
+    public bool VcIsRunning
+    {
+        get => _vcIsRunning;
+        private set
+        {
+            if (SetProperty(ref _vcIsRunning, value))
+            {
+                RelayCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public string VcOutputLog
+    {
+        get => _vcOutputLog;
+        private set => SetProperty(ref _vcOutputLog, value);
+    }
+
+    public string VcLastResultSummary
+    {
+        get => _vcLastResultSummary;
+        private set
+        {
+            if (SetProperty(ref _vcLastResultSummary, value))
+            {
+                OnPropertyChanged(nameof(HasVcLastResult));
+            }
+        }
+    }
+
+    public bool HasVcLastResult => !string.IsNullOrWhiteSpace(VcLastResultSummary);
+
+    public string? VcLastSavedLogPath
+    {
+        get => _vcLastSavedLogPath;
+        private set
+        {
+            if (SetProperty(ref _vcLastSavedLogPath, value))
+            {
+                RelayCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    // Dashboard / Profile statistics
+    public int TotalCatalogCount => _allCards.Count;
+
+    public int ProfileTotalCount
+    {
+        get => _profileTotalCount;
+        private set => SetProperty(ref _profileTotalCount, value);
+    }
+
+    public int ProfileAvailableCount
+    {
+        get => _profileAvailableCount;
+        private set => SetProperty(ref _profileAvailableCount, value);
+    }
+
+    public int ProfilePortableCount
+    {
+        get => _profilePortableCount;
+        private set => SetProperty(ref _profilePortableCount, value);
+    }
+
+    public int ProfileInstallerCount
+    {
+        get => _profileInstallerCount;
+        private set => SetProperty(ref _profileInstallerCount, value);
+    }
+
+    public int ProfilePackageCount
+    {
+        get => _profilePackageCount;
+        private set => SetProperty(ref _profilePackageCount, value);
+    }
+
+    public int ProfileInstalledCount
+    {
+        get => _profileInstalledCount;
+        private set => SetProperty(ref _profileInstalledCount, value);
+    }
+
+    public int ProfileMissingCount
+    {
+        get => _profileMissingCount;
+        private set => SetProperty(ref _profileMissingCount, value);
+    }
+
+    public int ProfileSharedCount
+    {
+        get => _profileSharedCount;
+        private set => SetProperty(ref _profileSharedCount, value);
+    }
+
+    public bool IsRefreshing
+    {
+        get => _isRefreshing;
+        private set => SetProperty(ref _isRefreshing, value);
+    }
+
+    // USB Drive properties
     public bool IsDriveAvailable
     {
         get => _isDriveAvailable;
-        private set
-        {
-            if (SetProperty(ref _isDriveAvailable, value))
-            {
-                OnPropertyChanged(nameof(HasDriveWarning));
-            }
-        }
+        private set => SetProperty(ref _isDriveAvailable, value);
     }
 
-    public bool HasDriveWarning => !IsDriveAvailable;
-
-    public string DriveStatusText
+    public string DriveBadgeText
     {
-        get => _driveStatusText;
-        private set => SetProperty(ref _driveStatusText, value);
+        get => _driveBadgeText;
+        private set => SetProperty(ref _driveBadgeText, value);
     }
 
-    public string DriveVolumeTooltip
+    public string DriveHeaderText
     {
-        get => _driveVolumeTooltip;
-        private set => SetProperty(ref _driveVolumeTooltip, value);
+        get => _driveHeaderText;
+        private set => SetProperty(ref _driveHeaderText, value);
     }
 
-    public string FreeSpaceText
+    public string DriveFileSystem
     {
-        get => _freeSpaceText;
-        private set => SetProperty(ref _freeSpaceText, value);
+        get => _driveFileSystem;
+        private set => SetProperty(ref _driveFileSystem, value);
     }
 
-    public string FreeSpaceDetailText
+    public string DriveVolumeLabel
     {
-        get => _freeSpaceDetailText;
-        private set => SetProperty(ref _freeSpaceDetailText, value);
+        get => _driveVolumeLabel;
+        private set => SetProperty(ref _driveVolumeLabel, value);
     }
 
-    public double UsedSpacePercent
+    public string DriveFreeText
     {
-        get => _usedSpacePercent;
-        private set => SetProperty(ref _usedSpacePercent, value);
+        get => _driveFreeText;
+        private set => SetProperty(ref _driveFreeText, value);
+    }
+
+    public string DriveTotalText
+    {
+        get => _driveTotalText;
+        private set => SetProperty(ref _driveTotalText, value);
+    }
+
+    public string DriveSpaceText
+    {
+        get => _driveSpaceText;
+        private set => SetProperty(ref _driveSpaceText, value);
+    }
+
+    public double DriveUsedPercent
+    {
+        get => _driveUsedPercent;
+        private set => SetProperty(ref _driveUsedPercent, value);
     }
 
     public bool IsLowSpace
@@ -326,113 +914,56 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _isCriticalSpace, value);
     }
 
-    public string DriveWarningBannerText
+    public bool IsVentoyDetected
     {
-        get => _driveWarningBannerText;
-        private set => SetProperty(ref _driveWarningBannerText, value);
+        get => _isVentoyDetected;
+        private set => SetProperty(ref _isVentoyDetected, value);
     }
 
-    // Config warning banner
-    public string ConfigWarningText
+    public string VentoyStatusText
     {
-        get => _configWarningText;
+        get => _ventoyStatusText;
+        private set => SetProperty(ref _ventoyStatusText, value);
+    }
+
+    public int IsoCount
+    {
+        get => _isoCount;
+        private set => SetProperty(ref _isoCount, value);
+    }
+
+    public int DriverFilesCount
+    {
+        get => _driverFilesCount;
+        private set => SetProperty(ref _driverFilesCount, value);
+    }
+
+    public int ScriptFilesCount
+    {
+        get => _scriptFilesCount;
+        private set => SetProperty(ref _scriptFilesCount, value);
+    }
+
+    public string ProgramsDirectory => _paths.ProgramsDirectory;
+    public string DriversDirectory => _paths.DriversDirectory;
+    public string ScriptsDirectory => _paths.ScriptsDirectory;
+    public string BaseDirectory => _paths.BaseDirectory;
+
+    // Banners & Toast
+    public string WarningBanner
+    {
+        get => _warningBanner;
         private set
         {
-            if (SetProperty(ref _configWarningText, value))
+            if (SetProperty(ref _warningBanner, value))
             {
-                OnPropertyChanged(nameof(HasConfigWarning));
+                OnPropertyChanged(nameof(HasWarningBanner));
             }
         }
     }
 
-    public bool HasConfigWarning => !string.IsNullOrWhiteSpace(ConfigWarningText);
+    public bool HasWarningBanner => !string.IsNullOrWhiteSpace(WarningBanner);
 
-    // Counters
-    public int FoundCount
-    {
-        get => _foundCount;
-        private set
-        {
-            if (SetProperty(ref _foundCount, value))
-            {
-                OnPropertyChanged(nameof(ActiveCategorySubtitle));
-            }
-        }
-    }
-
-    public int TotalCount
-    {
-        get => _totalCount;
-        private set
-        {
-            if (SetProperty(ref _totalCount, value))
-            {
-                OnPropertyChanged(nameof(ActiveCategorySubtitle));
-            }
-        }
-    }
-
-    public int MissingCount
-    {
-        get => _missingCount;
-        private set
-        {
-            if (SetProperty(ref _missingCount, value))
-            {
-                OnPropertyChanged(nameof(HasAnyMissing));
-                OnPropertyChanged(nameof(ActiveCategorySubtitle));
-            }
-        }
-    }
-
-    public bool HasAnyMissing => MissingCount > 0;
-
-    public int ActiveCategoriesCount
-    {
-        get => _activeCategoriesCount;
-        private set => SetProperty(ref _activeCategoriesCount, value);
-    }
-
-    public int SessionErrorCount
-    {
-        get => _sessionErrorCount;
-        private set
-        {
-            if (SetProperty(ref _sessionErrorCount, value))
-            {
-                OnPropertyChanged(nameof(HasSessionErrors));
-            }
-        }
-    }
-
-    public bool HasSessionErrors => SessionErrorCount > 0;
-
-    // Empty state
-    public bool IsEmptyState
-    {
-        get => _isEmptyState;
-        private set => SetProperty(ref _isEmptyState, value);
-    }
-
-    public string EmptyStateTitle
-    {
-        get => _emptyStateTitle;
-        private set => SetProperty(ref _emptyStateTitle, value);
-    }
-
-    public string EmptyStateSubtitle
-    {
-        get => _emptyStateSubtitle;
-        private set => SetProperty(ref _emptyStateSubtitle, value);
-    }
-
-    public bool CanResetFilters
-    {
-        get => _canResetFilters;
-        private set => SetProperty(ref _canResetFilters, value);
-    }
-
-    // Toast notification
     public string ToastMessage
     {
         get => _toastMessage;
@@ -451,498 +982,1775 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _isToastVisible, value);
     }
 
+    public int SessionErrorCount
+    {
+        get => _sessionErrorCount;
+        private set => SetProperty(ref _sessionErrorCount, value);
+    }
+
     // Commands
+    public ICommand NavigateCommand { get; }
+    public ICommand SwitchProfileCommand { get; }
     public ICommand SelectCategoryCommand { get; }
+    public ICommand SetTypeFilterCommand { get; }
+    public ICommand SetManageProfileFilterCommand { get; }
+    public ICommand SetDriverCategoryCommand { get; }
     public ICommand ClearSearchCommand { get; }
     public ICommand ToggleSortCommand { get; }
-    public ICommand SetCardsViewCommand { get; }
-    public ICommand SetListViewCommand { get; }
-    public ICommand ToggleOnlyMissingCommand { get; }
-    public ICommand ResetFiltersCommand { get; }
-    public ICommand DismissConfigWarningCommand { get; }
+    public ICommand SetViewModeCommand { get; }
 
     public ICommand LaunchAppCommand { get; }
     public ICommand LaunchAppAsAdminCommand { get; }
+    public ICommand LaunchPackageExecutableCommand { get; }
+    public ICommand SetPackageMainExecutableCommand { get; }
+    public ICommand OpenAppFolderCommand { get; }
+    public ICommand CopyRelativePathCommand { get; }
     public ICommand AddAppCommand { get; }
     public ICommand EditAppCommand { get; }
     public ICommand DeleteAppCommand { get; }
-    public ICommand OpenAppFolderCommand { get; }
-    public ICommand CopyRelativePathCommand { get; }
+    public ICommand ScanProgramsCommand { get; }
+    public ICommand VerifyAppFileCommand { get; }
+    public ICommand BackupConfigCommand { get; }
+    public ICommand QueueSingleAppCommand { get; }
+
+    public ICommand SelectAllBrowsersCommand { get; }
+    public ICommand ClearBrowsersSelectionCommand { get; }
+    public ICommand QueueSelectedBrowsersCommand { get; }
+    public ICommand OpenSearchEngineCommand { get; }
+
+    public ICommand SelectRecommendedForInstallCommand { get; }
+    public ICommand SelectAvailableForInstallCommand { get; }
+    public ICommand SelectAllForInstallCommand { get; }
+    public ICommand ClearInstallSelectionCommand { get; }
+    public ICommand BuildQueueFromSelectionCommand { get; }
+    public ICommand StartQueueCommand { get; }
+    public ICommand StopQueueCommand { get; }
+    public ICommand RemoveQueueItemCommand { get; }
+    public ICommand MoveQueueItemUpCommand { get; }
+    public ICommand MoveQueueItemDownCommand { get; }
+    public ICommand RetryQueueItemCommand { get; }
+    public ICommand RetryAllFailedCommand { get; }
+    public ICommand ClearCompletedQueueCommand { get; }
+    public ICommand ClearAllQueueCommand { get; }
+
+    public ICommand RefreshHistoryCommand { get; }
+    public ICommand ClearHistoryCommand { get; }
+
+    public ICommand AddSourceCommand { get; }
+    public ICommand EditSourceCommand { get; }
+    public ICommand DeleteSourceCommand { get; }
+    public ICommand OpenSourceWebsiteCommand { get; }
+    public ICommand OpenAlternativeSourceCommand { get; }
+    public ICommand DownloadFromSourceCommand { get; }
+    public ICommand CancelDownloadCommand { get; }
+    public ICommand VerifySourceLocalFileCommand { get; }
+
+    public ICommand RefreshVcRuntimesCommand { get; }
+    public ICommand RunVcRuntimesCommand { get; }
+    public ICommand OpenVcRuntimesFolderCommand { get; }
+    public ICommand OpenVcLastLogCommand { get; }
+
+    public ICommand RefreshDriversCommand { get; }
+    public ICommand LaunchDriverFileCommand { get; }
+    public ICommand OpenDriverItemFolderCommand { get; }
+    public ICommand OpenScriptsFolderCommand { get; }
 
     public ICommand RefreshCommand { get; }
-    public ICommand ScanProgramsCommand { get; }
     public ICommand OpenSettingsCommand { get; }
     public ICommand OpenLogsCommand { get; }
     public ICommand OpenUsbInfoCommand { get; }
     public ICommand OpenProgramsFolderCommand { get; }
     public ICommand OpenDriversFolderCommand { get; }
+    public ICommand OpenLauncherFolderCommand { get; }
+    public ICommand EnsureUsbFoldersCommand { get; }
     public ICommand MinimizeToTrayCommand { get; }
+    public ICommand DismissWarningCommand { get; }
+    public ICommand DismissToastCommand { get; }
 
     /// <summary>
-    /// Initializes drive monitor, cleans expired logs, and loads apps.json.
+    /// Initial load executed right after MainWindow loads.
     /// </summary>
     public void Initialize()
     {
-        int removedLogs = _logger.CleanupOldLogs(_settings.LogRetentionDays);
-        if (removedLogs > 0)
-        {
-            _logger.Info("Logs", $"Автоочистка старых журналов: удалено {removedLogs}.");
-        }
-
-        RefreshAll(showToast: false, reloadIcons: false);
+        _ = _logger.CleanupOldLogs(_settings.LogRetentionDays);
+        RefreshAll(showToast: false, reloadIcons: true);
     }
 
-    /// <summary>
-    /// Reloads drive info, apps.json, availability flags, and native EXE icons.
-    /// </summary>
     public void RefreshAll(bool showToast, bool reloadIcons)
     {
-        RefreshDriveStatus(checkAvailabilityOnReconnect: false);
+        if (IsRefreshing) return;
+        IsRefreshing = true;
 
-        if (reloadIcons)
+        try
         {
-            _iconExtractor.ClearCache();
+            _profilesConfig = _profilesService.Load();
+
+            ConfigLoadResult loadResult = _configService.Load();
+            string? sourcesWarn;
+            _sourcesConfig = _sourcesService.Load(out sourcesWarn);
+
+            var warnings = new List<string>();
+            if (!string.IsNullOrWhiteSpace(loadResult.WarningMessage))
+            {
+                warnings.Add(loadResult.WarningMessage);
+            }
+
+            if (!string.IsNullOrWhiteSpace(sourcesWarn))
+            {
+                warnings.Add(sourcesWarn);
+            }
+
+            WarningBanner = warnings.Count > 0 ? string.Join(" ", warnings) : string.Empty;
+
+            if (reloadIcons)
+            {
+                _iconExtractor.ClearCache();
+            }
+
+            _allCards.Clear();
+            foreach (AppEntry entry in loadResult.Config.Applications)
+            {
+                _allCards.Add(CreateCard(entry));
+            }
+
+            Sources.Clear();
+            foreach (SourceEntry source in _sourcesConfig.Sources)
+            {
+                Sources.Add(new SourceItemViewModel(source, _settings.AllowAlternativeSources));
+            }
+
+            ApplyActiveProfileState();
+            SyncSourcesLinkedCards();
+            ApplySourcesFilter();
+            ApplyManageFilter();
+            RefreshHistory();
+            RefreshVcRuntimes();
+            RefreshDriversAndScripts();
+            RefreshDriveStatus(checkAvailabilityOnReconnect: false);
+            OnPropertyChanged(nameof(TotalCatalogCount));
+
+            StartAsyncIconLoading();
+
+            if (showToast)
+            {
+                ShowToast($"Обновлено: {ProfileAvailableCount} из {ProfileTotalCount} доступно ({ActiveProfileShortLabel}).", "#10B981");
+            }
         }
-
-        ConfigLoadResult loadResult = _configService.Load();
-        ConfigWarningText = loadResult.WarningMessage ?? string.Empty;
-
-        _allApps.Clear();
-        foreach (AppEntry entry in loadResult.Config.Applications)
+        finally
         {
-            _allApps.Add(new AppCardViewModel(entry, _paths));
-        }
-
-        RecalculateCategoryCounts();
-        ApplyFilterAndSort();
-        StartLoadingIcons(_allApps);
-
-        SessionErrorCount = _logger.SessionErrorCount;
-
-        if (showToast)
-        {
-            string info = MissingCount > 0
-                ? $"Список обновлён: {TotalCount} прогр. (отсутствует: {MissingCount})"
-                : $"Список программ обновлён ({TotalCount})";
-            ShowToast(info, MissingCount > 0 ? "#F59E0B" : "#10B981");
+            IsRefreshing = false;
         }
     }
 
-    /// <summary>
-    /// Refreshes USB availability and free space metrics. Called by periodic timer and WM_DEVICECHANGE.
-    /// </summary>
-    public void RefreshDriveStatus(bool checkAvailabilityOnReconnect = true)
+    public void RefreshDriveStatus(bool checkAvailabilityOnReconnect)
     {
-        bool wasAvailable = IsDriveAvailable;
         DriveStatusInfo info = _driveMonitor.GetStatus(includeDetails: false);
+        bool reconnected = !_wasDriveAvailable && info.IsAvailable;
+        _wasDriveAvailable = info.IsAvailable;
 
         IsDriveAvailable = info.IsAvailable;
-        DriveStatusText = info.StatusText;
+        DriveFileSystem = info.FileSystem;
+        DriveVolumeLabel = info.VolumeLabel;
+        DriveUsedPercent = info.UsedPercent;
         IsLowSpace = info.IsLowSpace;
         IsCriticalSpace = info.IsCriticalSpace;
+        IsVentoyDetected = info.IsVentoyDetected;
+        VentoyStatusText = info.VentoyStatusText;
+        IsoCount = info.IsoImages.Count;
+        DriverFilesCount = info.DriverFilesCount;
+        ScriptFilesCount = info.ScriptFilesCount;
 
         if (info.IsAvailable)
         {
-            string freeStr = ByteSizeFormatter.Format(info.FreeBytes);
-            string totalStr = ByteSizeFormatter.Format(info.TotalBytes);
-            string usedStr = ByteSizeFormatter.Format(info.UsedBytes);
-
-            FreeSpaceText = $"{freeStr} / {totalStr}";
-            FreeSpaceDetailText = string.Format(
+            string shortRoot = info.DriveRoot.TrimEnd('\\', '/');
+            DriveBadgeText = $"{shortRoot} · {info.FileSystem}";
+            DriveHeaderText = info.StatusText;
+            DriveFreeText = ByteSizeFormatter.Format(info.FreeBytes);
+            DriveTotalText = ByteSizeFormatter.Format(info.TotalBytes);
+            DriveSpaceText = string.Format(
                 CultureInfo.GetCultureInfo("ru-RU"),
-                "Свободно {0} ({1:0.#}%) • Занято {2}",
-                freeStr,
-                info.FreePercent,
-                usedStr);
+                "Свободно {0} из {1}",
+                DriveFreeText,
+                DriveTotalText);
 
-            UsedSpacePercent = info.UsedPercent;
-            DriveVolumeTooltip = $"{info.DriveTypeLabel}: {info.DriveRoot} [{info.VolumeLabel}]\nФайловая система: {info.FileSystem}\n{FreeSpaceDetailText}\nНажмите для подробностей о Ventoy USB";
-            DriveWarningBannerText = string.Empty;
-
-            TrayTooltipUpdated?.Invoke(this, $"HASBERD TOOLKIT {AppVersion} • {info.StatusText} • Свободно {freeStr}");
-
-            if (checkAvailabilityOnReconnect && !wasAvailable)
-            {
-                _logger.Info("USB", $"Накопитель {info.DriveRoot} снова доступен.");
-                RevalidateAppFiles();
-                ShowToast($"Накопитель {info.DriveRoot} подключён", "#10B981");
-            }
+            TrayTooltipUpdated?.Invoke(
+                this,
+                $"HASBERD TOOLKIT {AppVersion} ({ActiveProfileShortLabel}) — {shortRoot} ({DriveFreeText} свободно)");
         }
         else
         {
-            FreeSpaceText = "Нет доступа";
-            FreeSpaceDetailText = info.ErrorMessage ?? "Накопитель недоступен";
-            UsedSpacePercent = 100;
-            DriveVolumeTooltip = $"Накопитель {info.DriveRoot} недоступен.\n{info.ErrorMessage}";
-            DriveWarningBannerText = $"Накопитель {info.DriveRoot} недоступен. {info.ErrorMessage}";
-
-            TrayTooltipUpdated?.Invoke(this, $"HASBERD TOOLKIT {AppVersion} • USB недоступен");
-
-            if (wasAvailable)
-            {
-                _logger.Warn("USB", DriveWarningBannerText);
-                RevalidateAppFiles();
-            }
+            DriveBadgeText = "USB отключён";
+            DriveHeaderText = "USB недоступен";
+            DriveFreeText = "—";
+            DriveTotalText = "—";
+            DriveSpaceText = info.ErrorMessage ?? "Накопитель временно отключён";
+            TrayTooltipUpdated?.Invoke(this, $"HASBERD TOOLKIT {AppVersion} — USB недоступен");
         }
-    }
 
-    public void SaveWindowBounds(double width, double height, double left, double top, bool isMaximized)
-    {
-        _settings.WindowMaximized = isMaximized;
-        if (!isMaximized && width >= 600 && height >= 400 && double.IsFinite(left) && double.IsFinite(top))
+        if (checkAvailabilityOnReconnect && reconnected)
         {
-            _settings.WindowWidth = Math.Round(width);
-            _settings.WindowHeight = Math.Round(height);
-            _settings.WindowLeft = Math.Round(left);
-            _settings.WindowTop = Math.Round(top);
+            _logger.Info("USB", $"Накопитель {info.DriveRoot} снова доступен — обновление статусов.");
+            ReinspectAllCards(reloadIcons: true);
+            RefreshVcRuntimes();
+            RefreshDriversAndScripts();
+            ShowToast("USB-накопитель снова подключён — статусы программ обновлены.", "#10B981");
         }
-
-        PersistSettingsQuietly();
     }
 
-    public void OpenLogsFromExternal() => OpenLogs();
-    public void OpenProgramsFolderFromExternal() => OpenQuickFolder(_paths.ProgramsDirectory, "Programs");
-    public void OpenDriversFolderFromExternal() => OpenQuickFolder(_paths.DriversDirectory, "Drivers");
-
-    public void Dispose()
+    public void SaveWindowBounds(double width, double height, double left, double top, bool maximized)
     {
-        if (_disposed)
+        _settings.WindowWidth = width;
+        _settings.WindowHeight = height;
+        _settings.WindowLeft = left;
+        _settings.WindowTop = top;
+        _settings.WindowMaximized = maximized;
+        _settings.Normalize();
+        PersistSettingsSafely();
+    }
+
+    public void OpenProgramsFolderFromExternal() => OpenFolderOrCreate(_paths.ProgramsDirectory, "Programs");
+    public void OpenDriversFolderFromExternal() => OpenFolderOrCreate(_paths.DriversDirectory, "Drivers");
+    public void OpenLogsFromExternal() => OpenLogs();
+
+    private void NavigateToSectionKey(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return;
+        if (Enum.TryParse<AppSection>(key.Trim(), ignoreCase: true, out var section))
+        {
+            ActiveSection = section;
+            if (section == AppSection.InstallHistory) RefreshHistory();
+            else if (section == AppSection.VcRuntimes) RefreshVcRuntimes();
+            else if (section == AppSection.Drivers) RefreshDriversAndScripts();
+            else if (section == AppSection.Sources) { SyncSourcesLinkedCards(); ApplySourcesFilter(); }
+            else if (section == AppSection.ManageApps) ApplyManageFilter();
+        }
+    }
+
+    private void SwitchProfile(string? profileKey)
+    {
+        string target = ProfileKeys.Normalize(profileKey);
+        if (string.Equals(target, ActiveProfileKey, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
 
-        _disposed = true;
-        _toastTimer.Stop();
-        _logger.EntryLogged -= OnLogEntryLogged;
-        _iconLoadCts?.Cancel();
-        _iconLoadCts?.Dispose();
+        SaveCurrentProfileStateToSettings();
+        ActiveProfileKey = target;
+        _settings.ActiveProfile = target;
+        ApplyActiveProfileState();
+        PersistSettingsSafely();
+
+        _logger.Info("Profile", $"Переключён активный профиль на: {ActiveProfileDisplayName} ({target}).");
+        ShowToast($"Активный профиль: {ActiveProfileDisplayName} ({ActiveProfileShortLabel})", ActiveProfileAccentHex);
+    }
+
+    private void SaveCurrentProfileStateToSettings()
+    {
+        var st = _settings.GetOrCreateProfileState(ActiveProfileKey);
+        st.SelectedCategory = SelectedCategoryKey;
+        st.SortAscending = SortAscending;
+        st.ViewMode = ViewMode.ToString();
+        st.IncludeVcRuntimesInInstall = IncludeVcRuntimesInInstall;
+        st.SelectedBrowserIds = SelectableBrowsers.Where(b => b.IsBrowserSelected).Select(b => b.Id).ToList();
+        st.SelectedInstallAppIds = InstallableApps.Where(a => a.IsInstallSelected).Select(a => a.Id).ToList();
+        if (SelectedSearchBrowser is not null)
+        {
+            st.PreferredSearchBrowserId = SelectedSearchBrowser.Id;
+        }
+        st.Normalize();
+    }
+
+    private void ApplyActiveProfileState()
+    {
+        _suppressSelectionPersist = true;
+        try
+        {
+            ProfileUiState st = _settings.GetOrCreateProfileState(ActiveProfileKey);
+            SelectedCategoryKey = CategoryCatalog.NormalizeFilterKey(st.SelectedCategory);
+            SortAscending = st.SortAscending;
+            ViewMode = string.Equals(st.ViewMode, nameof(CatalogViewMode.List), StringComparison.OrdinalIgnoreCase)
+                ? CatalogViewMode.List
+                : CatalogViewMode.Cards;
+            IncludeVcRuntimesInInstall = st.IncludeVcRuntimesInInstall;
+
+            var selectedBrowsers = new HashSet<string>(st.SelectedBrowserIds, StringComparer.OrdinalIgnoreCase);
+            var selectedInstalls = new HashSet<string>(st.SelectedInstallAppIds, StringComparer.OrdinalIgnoreCase);
+
+            foreach (var card in _allCards)
+            {
+                card.SetBrowserSelectedSilent(card.IsSelectableBrowser && selectedBrowsers.Contains(card.Id));
+                card.SetInstallSelectedSilent(card.Entry.BelongsToProfile(ActiveProfileKey) && selectedInstalls.Contains(card.Id));
+            }
+
+            RebuildProfileViews(st.PreferredSearchBrowserId);
+        }
+        finally
+        {
+            _suppressSelectionPersist = false;
+        }
+    }
+
+    private void RebuildProfileViews(string? preferredSearchBrowserId = null)
+    {
+        var profileCards = _allCards.Where(c => c.Entry.BelongsToProfile(ActiveProfileKey)).ToList();
+
+        // Update Dashboard statistics
+        ProfileTotalCount = profileCards.Count;
+        ProfileAvailableCount = profileCards.Count(c => c.IsAvailable);
+        ProfilePortableCount = profileCards.Count(c => c.ProgramType == ProgramType.Portable && (c.HasPortable || c.IsAvailable));
+        ProfileInstallerCount = profileCards.Count(c => c.HasInstaller);
+        ProfilePackageCount = profileCards.Count(c => c.ProgramType == ProgramType.Package);
+        ProfileInstalledCount = profileCards.Count(c => c.IsInstalledOnWindows);
+        ProfileMissingCount = profileCards.Count(c => c.IsMissing);
+        ProfileSharedCount = profileCards.Count(c => c.IsShared);
+
+        // Update Sidebar category counts for the ACTIVE profile
+        foreach (var catVm in Categories)
+        {
+            catVm.Count = catVm.IsAll
+                ? profileCards.Count
+                : profileCards.Count(c => string.Equals(c.CategoryKey, catVm.Key, StringComparison.OrdinalIgnoreCase));
+            catVm.IsSelected = string.Equals(catVm.Key, SelectedCategoryKey, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Recommended apps for Overview page
+        var recIds = new HashSet<string>(ActiveProfileDefinition.RecommendedAppIds, StringComparer.OrdinalIgnoreCase);
+        RecommendedApps.Clear();
+        foreach (var card in profileCards
+            .Where(c => c.IsRecommended || recIds.Contains(c.Id))
+            .OrderByDescending(c => c.IsAvailable)
+            .ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Take(10))
+        {
+            RecommendedApps.Add(card);
+        }
+
+        // Browsers section (Shared across profiles — selectable multi-select cards + Edge System)
+        SelectableBrowsers.Clear();
+        SystemBrowsers.Clear();
+        foreach (var browser in _allCards
+            .Where(c => c.IsBrowser)
+            .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            if (browser.IsSystemApp)
+            {
+                SystemBrowsers.Add(browser);
+            }
+            else
+            {
+                SelectableBrowsers.Add(browser);
+            }
+        }
+
+        RebuildBrowserLaunchTargets(preferredSearchBrowserId ?? _settings.GetOrCreateProfileState(ActiveProfileKey).PreferredSearchBrowserId);
+        SelectedBrowsersCount = SelectableBrowsers.Count(b => b.IsBrowserSelected);
+
+        // Install Center checklist for active profile (exclude browsers shown separately and System apps)
+        InstallableApps.Clear();
+        foreach (var card in profileCards
+            .Where(c => !c.IsBrowser && !c.IsSystemApp)
+            .OrderByDescending(c => c.HasInstaller || c.IsAvailable)
+            .ThenBy(c => c.CategoryDisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            InstallableApps.Add(card);
+        }
+
+        SelectedInstallCount = InstallableApps.Count(a => a.IsInstallSelected);
+
+        ApplyCatalogFilter();
+        OnPropertyChanged(nameof(ActiveSectionSubtitle));
+        OnPropertyChanged(nameof(InstallPreviewSummary));
+    }
+
+    private void RebuildBrowserLaunchTargets(string preferredId)
+    {
+        BrowserLaunchTargets.Clear();
+        BrowserLaunchTargets.Add(new BrowserLaunchTarget(
+            "system-default",
+            "Браузер по умолчанию Windows",
+            null,
+            IsSystemDefault: true));
+
+        foreach (var b in _allCards.Where(c => c.IsBrowser))
+        {
+            string? exe = b.InstalledExecutablePath ?? b.PortableExecutablePath;
+            if (!string.IsNullOrWhiteSpace(exe) && File.Exists(exe))
+            {
+                string tag = b.IsSystemApp ? "Windows" : (b.IsInstalledOnWindows ? "установлен" : "Portable");
+                BrowserLaunchTargets.Add(new BrowserLaunchTarget(
+                    b.Id,
+                    $"{b.Name} ({tag})",
+                    exe,
+                    IsSystemDefault: false));
+            }
+        }
+
+        SelectedSearchBrowser = BrowserLaunchTargets.FirstOrDefault(t =>
+            string.Equals(t.Id, preferredId, StringComparison.OrdinalIgnoreCase)) ?? BrowserLaunchTargets[0];
+    }
+
+    private void ApplyCatalogFilter()
+    {
+        IEnumerable<AppCardViewModel> query = _allCards.Where(c => c.Entry.BelongsToProfile(ActiveProfileKey));
+
+        if (!string.Equals(SelectedCategoryKey, "All", StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(c => string.Equals(c.CategoryKey, SelectedCategoryKey, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (!string.Equals(SelectedTypeFilter, "All", StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.Equals(SelectedTypeFilter, "Available", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(c => c.IsAvailable);
+            }
+            else if (string.Equals(SelectedTypeFilter, "Missing", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(c => c.IsMissing);
+            }
+            else if (Enum.TryParse<ProgramType>(SelectedTypeFilter, ignoreCase: true, out var pt))
+            {
+                query = query.Where(c => c.ProgramType == pt);
+            }
+        }
+
+        if (!_settings.ShowMissingApplications)
+        {
+            query = query.Where(c => c.IsAvailable);
+        }
+
+        if (!string.IsNullOrWhiteSpace(SearchQuery))
+        {
+            string term = SearchQuery.Trim();
+            query = query.Where(c =>
+                c.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+                c.Description.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+                c.CategoryDisplayName.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+                c.ProgramTypeLabel.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                c.RelativePath.Contains(term, StringComparison.OrdinalIgnoreCase));
+        }
+
+        query = SortAscending
+            ? query.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
+            : query.OrderByDescending(c => c.Name, StringComparer.CurrentCultureIgnoreCase);
+
+        FilteredApps.Clear();
+        foreach (var item in query)
+        {
+            FilteredApps.Add(item);
+        }
+
+        OnPropertyChanged(nameof(IsCatalogEmpty));
+        OnPropertyChanged(nameof(ActiveSectionSubtitle));
+    }
+
+    private void ApplyManageFilter()
+    {
+        IEnumerable<AppCardViewModel> query = _allCards;
+
+        if (string.Equals(ManageProfileFilter, ProfileKeys.Shared, StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(c => c.IsShared);
+        }
+        else if (string.Equals(ManageProfileFilter, ProfileKeys.Basic, StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(c => !c.IsShared && c.Entry.BelongsToProfile(ProfileKeys.Basic));
+        }
+        else if (string.Equals(ManageProfileFilter, ProfileKeys.Advanced, StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(c => !c.IsShared && c.Entry.BelongsToProfile(ProfileKeys.Advanced));
+        }
+
+        if (!string.IsNullOrWhiteSpace(ManageSearchQuery))
+        {
+            string term = ManageSearchQuery.Trim();
+            query = query.Where(c =>
+                c.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+                c.Id.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                c.CategoryDisplayName.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+                c.RelativePath.Contains(term, StringComparison.OrdinalIgnoreCase));
+        }
+
+        ManageApps.Clear();
+        foreach (var card in query.OrderBy(c => c.ProfileScopeLabel).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            ManageApps.Add(card);
+        }
+    }
+
+    private void SyncSourcesLinkedCards()
+    {
+        var bySourceId = _allCards
+            .GroupBy(c => c.Entry.EffectiveSourceId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+        foreach (var src in Sources)
+        {
+            bySourceId.TryGetValue(src.Id, out var linked);
+            src.UpdateLinkedCard(linked, _settings.AllowAlternativeSources);
+        }
+    }
+
+    private void ApplySourcesFilter()
+    {
+        IEnumerable<SourceItemViewModel> query = Sources;
+        if (!string.IsNullOrWhiteSpace(SourcesSearchQuery))
+        {
+            string term = SourcesSearchQuery.Trim();
+            query = query.Where(s =>
+                s.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+                s.Publisher.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+                s.OfficialWebsite.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                s.Notes.Contains(term, StringComparison.CurrentCultureIgnoreCase));
+        }
+
+        FilteredSources.Clear();
+        foreach (var s in query.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            FilteredSources.Add(s);
+        }
+
+        OnPropertyChanged(nameof(IsSourcesEmpty));
     }
 
     private void SelectCategory(CategoryItemViewModel? item)
     {
-        if (item is not null)
+        if (item is null) return;
+        SelectedCategoryKey = item.Key;
+        foreach (var cat in Categories)
         {
-            SelectedCategory = item;
+            cat.IsSelected = ReferenceEquals(cat, item);
         }
+
+        _settings.GetOrCreateProfileState(ActiveProfileKey).SelectedCategory = item.Key;
+        _settings.SelectedCategory = item.Key;
+        PersistSettingsSafely();
+        ActiveSection = AppSection.Catalog;
+        ApplyCatalogFilter();
     }
 
     private void ToggleSort()
     {
         SortAscending = !SortAscending;
+        _settings.GetOrCreateProfileState(ActiveProfileKey).SortAscending = SortAscending;
         _settings.SortAscending = SortAscending;
-        PersistSettingsQuietly();
-        ApplyFilterAndSort();
+        PersistSettingsSafely();
+        ApplyCatalogFilter();
     }
 
-    private void SetViewMode(CatalogViewMode mode)
+    private void SetViewMode(string? mode)
     {
-        bool cards = mode == CatalogViewMode.Cards;
-        if (IsCardsView == cards)
-        {
-            return;
-        }
+        CatalogViewMode parsed = string.Equals(mode, nameof(CatalogViewMode.List), StringComparison.OrdinalIgnoreCase)
+            ? CatalogViewMode.List
+            : CatalogViewMode.Cards;
+        if (ViewMode == parsed) return;
 
-        IsCardsView = cards;
-        _settings.ViewMode = mode.ToString();
-        PersistSettingsQuietly();
+        ViewMode = parsed;
+        _settings.GetOrCreateProfileState(ActiveProfileKey).ViewMode = parsed.ToString();
+        _settings.ViewMode = parsed.ToString();
+        PersistSettingsSafely();
     }
 
-    private void ResetFilters()
+    private void LaunchCard(AppCardViewModel? card, bool forceAdmin)
     {
-        _searchQuery = string.Empty;
-        OnPropertyChanged(nameof(SearchQuery));
-        OnPropertyChanged(nameof(HasSearchQuery));
+        if (card is null) return;
 
-        _onlyMissingFilter = false;
-        OnPropertyChanged(nameof(OnlyMissingFilter));
-
-        SelectedCategory = Categories[0];
-        ApplyFilterAndSort();
-    }
-
-    private void LaunchApp(AppCardViewModel? card, bool forceAdmin)
-    {
-        if (card is null)
+        if (card.IsRuntime)
         {
+            ActiveSection = AppSection.VcRuntimes;
+            RefreshVcRuntimes();
             return;
         }
 
-        // Re-check file availability immediately before starting.
-        card.RefreshAvailability(_paths);
-        if (card.IsMissing)
+        // For unknown/non-portable installers, launch strictly on explicit user click;
+        // if BAT/CMD script, show preview notice if not the dedicated VC++ Runtimes page.
+        string? targetExe = card.SelectedPackageExecutable;
+        if (!card.IsPackageApp)
         {
-            RecalculateCategoryCounts();
-            _logger.Warn("Launcher", $"Попытка запуска отсутствующего файла «{card.Name}»: {card.RelativePath}");
-            _dialogs.ShowMessage(
-                "Файл программы не найден",
-                $"Не удалось запустить «{card.Name}», так как исполняемый файл отсутствует на накопителе.",
-                $"Относительный путь: {card.RelativePath}\nОжидаемый путь: {card.ResolvedPath ?? "—"}\n\nПроверьте содержимое папки Programs или измените путь через «Редактировать».",
-                DialogTone.Warning);
-            return;
+            targetExe = null;
         }
 
-        LaunchResult result = _launcherService.Launch(card.Entry, forceRunAsAdmin: forceAdmin);
-        SessionErrorCount = _logger.SessionErrorCount;
-
-        switch (result.Status)
+        if (card.IsBrowser && card.IsInstalledOnWindows && !forceAdmin && !string.IsNullOrEmpty(card.InstalledExecutablePath))
         {
-            case LaunchStatus.Success:
-                ShowToast(result.Message, "#8B5CF6");
-                if (_settings.MinimizeToTrayOnLaunch)
-                {
-                    RequestMinimizeToTray?.Invoke(this, EventArgs.Empty);
-                }
-                break;
-
-            case LaunchStatus.CancelledByUser:
-                ShowToast(result.Message, "#F59E0B");
-                break;
-
-            case LaunchStatus.FileNotFound:
-                card.RefreshAvailability(_paths);
-                RecalculateCategoryCounts();
-                _dialogs.ShowMessage("Файл не найден", result.Message, result.ResolvedPath, DialogTone.Warning);
-                break;
-
-            case LaunchStatus.DriveUnavailable:
-                RefreshDriveStatus(checkAvailabilityOnReconnect: false);
-                _dialogs.ShowMessage("Накопитель недоступен", result.Message, result.ResolvedPath, DialogTone.Error);
-                break;
-
-            default:
-                _dialogs.ShowMessage(
-                    "Ошибка запуска программы",
-                    result.Message,
-                    result.ResolvedPath is not null ? $"Путь: {result.ResolvedPath}\nПодробности записаны в Data/Logs." : null,
-                    DialogTone.Error);
-                break;
-        }
-    }
-
-    private void AddProgram()
-    {
-        string defaultCat = SelectedCategory.IsAll ? "Other" : SelectedCategory.Key;
-        AppEntry? newEntry = _dialogs.ShowAppEditor(existingEntry: null, defaultCategoryKey: defaultCat);
-        if (newEntry is null)
-        {
-            return;
+            targetExe = card.InstalledExecutablePath;
         }
 
-        var card = new AppCardViewModel(newEntry, _paths);
-        _allApps.Add(card);
-
-        if (!SaveCatalog(out string? error))
+        LaunchResult result = _launcher.Launch(card.Entry, forceRunAsAdmin: forceAdmin, overrideExecutablePath: targetExe);
+        if (result.IsSuccess)
         {
-            _allApps.Remove(card);
-            _dialogs.ShowMessage(
-                "Ошибка сохранения",
-                "Не удалось сохранить изменения в apps.json.",
-                error,
-                DialogTone.Error);
-            return;
-        }
-
-        _logger.Info("Catalog", $"Добавлена программа «{newEntry.Name}» ({newEntry.Category}): {newEntry.Path}");
-        RecalculateCategoryCounts();
-        ApplyFilterAndSort();
-        StartLoadingSingleIcon(card);
-        ShowToast($"Программа «{newEntry.Name}» добавлена", "#10B981");
-    }
-
-    private void EditProgram(AppCardViewModel? card)
-    {
-        if (card is null)
-        {
-            return;
-        }
-
-        AppEntry snapshot = card.Entry.Clone();
-        AppEntry? updated = _dialogs.ShowAppEditor(card.Entry);
-        if (updated is null)
-        {
-            return;
-        }
-
-        card.ApplyUpdatedEntry(updated, _paths);
-
-        if (!SaveCatalog(out string? error))
-        {
-            card.ApplyUpdatedEntry(snapshot, _paths);
-            _dialogs.ShowMessage(
-                "Ошибка сохранения",
-                "Не удалось сохранить изменения в apps.json.",
-                error,
-                DialogTone.Error);
-            return;
-        }
-
-        _logger.Info("Catalog", $"Обновлена программа «{updated.Name}» ({updated.Category}): {updated.Path}");
-        RecalculateCategoryCounts();
-        ApplyFilterAndSort();
-        StartLoadingSingleIcon(card);
-        ShowToast($"Изменения для «{updated.Name}» сохранены", "#3B82F6");
-    }
-
-    private void DeleteProgram(AppCardViewModel? card)
-    {
-        if (card is null)
-        {
-            return;
-        }
-
-        if (_settings.ConfirmBeforeDelete)
-        {
-            bool confirmed = _dialogs.ShowConfirm(
-                "Удалить из каталога?",
-                $"Убрать «{card.Name}» из списка HASBERD TOOLKIT?",
-                $"Сам файл «{card.RelativePath}» на USB-накопителе НЕ будет удалён — изменяется только запись в apps.json.",
-                confirmText: "Удалить из списка",
-                cancelText: "Отмена",
-                isDanger: true);
-
-            if (!confirmed)
+            ShowToast(result.Message, "#10B981");
+            if (_settings.MinimizeToTrayOnLaunch)
             {
-                return;
+                RequestMinimizeToTray?.Invoke(this, EventArgs.Empty);
             }
         }
-
-        int index = _allApps.IndexOf(card);
-        if (index < 0)
+        else if (result.Status == LaunchStatus.CancelledByUser)
         {
-            return;
+            ShowToast(result.Message, "#F59E0B");
         }
-
-        _allApps.RemoveAt(index);
-
-        if (!SaveCatalog(out string? error))
+        else
         {
-            _allApps.Insert(index, card);
             _dialogs.ShowMessage(
-                "Ошибка сохранения",
-                "Не удалось обновить файл apps.json.",
-                error,
-                DialogTone.Error);
-            return;
+                "Не удалось запустить программу",
+                result.Message,
+                $"Путь: {card.RelativePath}\nПоместите файл на USB в папку {card.FolderRelativePath} или проверьте раздел «Источники».",
+                result.Status == LaunchStatus.FileNotFound ? DialogTone.Warning : DialogTone.Error);
         }
-
-        _logger.Info("Catalog", $"Удалена из каталога (файл сохранён): «{card.Name}» ({card.RelativePath})");
-        RecalculateCategoryCounts();
-        ApplyFilterAndSort();
-        ShowToast($"«{card.Name}» удалена из каталога (файл не тронут)", "#06B6D4");
     }
 
-    private void OpenProgramFolder(AppCardViewModel? card)
+    private void LaunchSelectedPackageExecutable(AppCardViewModel? card)
     {
-        if (card is null)
+        if (card is null || string.IsNullOrWhiteSpace(card.SelectedPackageExecutable)) return;
+        LaunchResult result = _launcher.Launch(card.Entry, forceRunAsAdmin: false, overrideExecutablePath: card.SelectedPackageExecutable);
+        if (result.IsSuccess)
         {
+            ShowToast($"Запуск {Path.GetFileName(card.SelectedPackageExecutable)}...", "#10B981");
+        }
+        else
+        {
+            _dialogs.ShowMessage("Ошибка запуска файла пакета", result.Message, card.SelectedPackageExecutable, DialogTone.Warning);
+        }
+    }
+
+    private void SetSelectedPackageMainExecutable(AppCardViewModel? card)
+    {
+        if (card is null || string.IsNullOrWhiteSpace(card.SelectedPackageExecutable)) return;
+        card.Entry.MainExecutable = card.SelectedPackageExecutable;
+        card.RefreshAvailability(_availability);
+        if (SaveAppsConfig(out string? err))
+        {
+            ShowToast($"Главный EXE для «{card.Name}» сохранён: {Path.GetFileName(card.SelectedPackageExecutable)}", "#10B981");
+        }
+        else
+        {
+            _dialogs.ShowMessage("Ошибка сохранения", $"Не удалось обновить apps.json: {err}", null, DialogTone.Error);
+        }
+    }
+
+    private void OpenAppFolder(AppCardViewModel? card)
+    {
+        if (card is null) return;
+        string? selectFile = card.ResolvedPath is not null && File.Exists(card.ResolvedPath) ? card.ResolvedPath : null;
+        string? folder = selectFile is not null
+            ? Path.GetDirectoryName(selectFile)
+            : card.ResolvedProgramFolder;
+
+        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+        {
+            if (!string.IsNullOrWhiteSpace(folder) &&
+                _dialogs.ShowConfirm(
+                    "Папка программы отсутствует",
+                    $"Папка для «{card.Name}» ещё не создана на USB.",
+                    $"Создать папку:\n{folder}\n(с подпапками Installer / Portable / Package)?",
+                    "Создать папку",
+                    "Отмена"))
+            {
+                try
+                {
+                    Directory.CreateDirectory(folder);
+                    string sub = card.ProgramType switch
+                    {
+                        ProgramType.Installer => "Installer",
+                        ProgramType.Package => "Package",
+                        _ => "Portable"
+                    };
+                    Directory.CreateDirectory(Path.Combine(folder, sub));
+                    _launcher.OpenFolderInExplorer(folder, null, out _);
+                    ShowToast($"Создана папка для «{card.Name}».", "#10B981");
+                }
+                catch (Exception ex)
+                {
+                    _dialogs.ShowMessage("Ошибка", $"Не удалось создать папку: {ex.Message}", null, DialogTone.Error);
+                }
+            }
+
             return;
         }
 
-        string folder = card.WorkingDirectory;
-        string? selectFile = card.IsAvailable ? card.ResolvedPath : null;
-
-        if (!_launcherService.OpenFolderInExplorer(folder, selectFile, out string? error))
+        if (!_launcher.OpenFolderInExplorer(folder, selectFile, out string? error))
         {
-            ShowToast(error ?? "Папка программы не найдена на накопителе", "#F59E0B");
+            ShowToast(error ?? "Не удалось открыть папку.", "#EF4444");
         }
     }
 
     private void CopyRelativePath(AppCardViewModel? card)
     {
-        if (card is null)
-        {
-            return;
-        }
-
+        if (card is null) return;
         try
         {
             Clipboard.SetText(card.RelativePath);
-            ShowToast($"Скопирован путь: {card.RelativePath}", "#06B6D4");
+            ShowToast($"Скопировано: {card.RelativePath}", "#06B6D4");
         }
         catch (Exception ex)
         {
-            ShowToast($"Не удалось скопировать: {ex.Message}", "#EF4444");
+            _logger.Warn("Clipboard", $"Не удалось скопировать путь: {ex.Message}");
         }
     }
 
-    private void ScanPrograms()
+    private void AddApplication()
     {
-        var existing = _allApps.Select(a => a.Entry).ToArray();
-        IReadOnlyList<AppEntry>? imported = _dialogs.ShowScanPrograms(existing);
-        if (imported is null || imported.Count == 0)
+        string? defaultCat = string.Equals(SelectedCategoryKey, "All", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : SelectedCategoryKey;
+
+        AppEntry? created = _dialogs.ShowAppEditor(null, defaultCat, ActiveProfileKey);
+        if (created is null) return;
+
+        var usedIds = new HashSet<string>(_allCards.Select(c => c.Id), StringComparer.OrdinalIgnoreCase);
+        created.Id = IdGenerator.EnsureUnique(created.Id, created.Name, usedIds);
+        if (string.IsNullOrWhiteSpace(created.SourceId)) created.SourceId = created.Id;
+
+        var card = CreateCard(created);
+        _allCards.Add(card);
+
+        if (SaveAppsConfig(out string? err))
         {
-            return;
-        }
-
-        var addedCards = new List<AppCardViewModel>(imported.Count);
-        foreach (AppEntry entry in imported)
-        {
-            var card = new AppCardViewModel(entry, _paths);
-            _allApps.Add(card);
-            addedCards.Add(card);
-        }
-
-        if (!SaveCatalog(out string? error))
-        {
-            foreach (var card in addedCards)
-            {
-                _allApps.Remove(card);
-            }
-
-            _dialogs.ShowMessage("Ошибка сохранения", "Не удалось записать импортированные программы в apps.json.", error, DialogTone.Error);
-            return;
-        }
-
-        _logger.Info("Scanner", $"Добавлено программ из папки Programs: {addedCards.Count}.");
-        RecalculateCategoryCounts();
-        ApplyFilterAndSort();
-        foreach (var card in addedCards)
-        {
-            StartLoadingSingleIcon(card);
-        }
-
-        ShowToast($"Добавлено программ: {addedCards.Count}", "#10B981");
-    }
-
-    private void OpenSettings()
-    {
-        LauncherSettings? updated = _dialogs.ShowSettings(_settings);
-        if (updated is null)
-        {
-            return;
-        }
-
-        int oldInterval = _settings.UsbRefreshIntervalSeconds;
-        updated.SelectedCategory = _settings.SelectedCategory;
-        updated.SortAscending = _settings.SortAscending;
-        updated.WindowWidth = _settings.WindowWidth;
-        updated.WindowHeight = _settings.WindowHeight;
-        updated.WindowLeft = _settings.WindowLeft;
-        updated.WindowTop = _settings.WindowTop;
-        updated.WindowMaximized = _settings.WindowMaximized;
-
-        _settings = updated;
-        IsCardsView = !string.Equals(_settings.ViewMode, nameof(CatalogViewMode.List), StringComparison.OrdinalIgnoreCase);
-
-        if (!_settingsService.Save(_settings, out string? error))
-        {
-            _dialogs.ShowMessage(
-                "Ошибка сохранения настроек",
-                "Не удалось записать Data/Settings.json (возможно, накопитель защищён от записи).",
-                error,
-                DialogTone.Warning);
+            _logger.Info("Catalog", $"Добавлена программа «{created.Name}» ({created.ProgramType}): {created.EffectiveExecutablePath}");
+            RebuildProfileViews();
+            ApplyManageFilter();
+            SyncSourcesLinkedCards();
+            _ = card.LoadIconAsync(_iconExtractor, CancellationToken.None);
+            ShowToast($"Добавлено: {created.Name}", "#10B981");
         }
         else
         {
-            ShowToast("Настройки сохранены в Data/Settings.json", "#10B981");
+            _allCards.Remove(card);
+            _dialogs.ShowMessage("Ошибка сохранения", $"Не удалось сохранить apps.json: {err}", null, DialogTone.Error);
+        }
+    }
+
+    private void EditApplication(AppCardViewModel? card)
+    {
+        if (card is null) return;
+        AppEntry snapshot = card.Entry.Clone();
+        AppEntry? updated = _dialogs.ShowAppEditor(snapshot);
+        if (updated is null) return;
+
+        card.ApplyUpdatedEntry(updated, _paths, _availability);
+
+        if (SaveAppsConfig(out string? err))
+        {
+            _logger.Info("Catalog", $"Обновлена карточка «{updated.Name}» ({updated.ProgramType}).");
+            RebuildProfileViews();
+            ApplyManageFilter();
+            SyncSourcesLinkedCards();
+            _ = card.LoadIconAsync(_iconExtractor, CancellationToken.None);
+            ShowToast($"Сохранено: {updated.Name}", "#10B981");
+        }
+        else
+        {
+            card.ApplyUpdatedEntry(snapshot, _paths, _availability);
+            _dialogs.ShowMessage("Ошибка сохранения", $"Не удалось сохранить apps.json: {err}", null, DialogTone.Error);
+        }
+    }
+
+    private void DeleteApplication(AppCardViewModel? card)
+    {
+        if (card is null) return;
+        if (_settings.ConfirmBeforeDelete)
+        {
+            bool confirmed = _dialogs.ShowConfirm(
+                "Удалить карточку из каталога?",
+                $"Удалить запись «{card.Name}» из apps.json?",
+                "Файлы программы на USB-накопителе НЕ будут удалены или изменены.",
+                "Удалить карточку",
+                "Отмена",
+                isDanger: true);
+
+            if (!confirmed) return;
         }
 
-        if (oldInterval != _settings.UsbRefreshIntervalSeconds)
+        int idx = _allCards.IndexOf(card);
+        if (idx < 0) return;
+
+        _allCards.RemoveAt(idx);
+        if (SaveAppsConfig(out string? err))
+        {
+            _logger.Info("Catalog", $"Удалена карточка «{card.Name}» из apps.json (файлы на USB сохранены).");
+            RebuildProfileViews();
+            ApplyManageFilter();
+            SyncSourcesLinkedCards();
+            ShowToast($"Удалено из каталога: {card.Name} (файлы сохранены)", "#F59E0B");
+        }
+        else
+        {
+            _allCards.Insert(idx, card);
+            _dialogs.ShowMessage("Ошибка сохранения", $"Не удалось обновить apps.json: {err}", null, DialogTone.Error);
+        }
+    }
+
+    private void ScanForPrograms()
+    {
+        var existing = _allCards.Select(c => c.Entry).ToArray();
+        IReadOnlyList<AppEntry>? selected = _dialogs.ShowScanPrograms(existing);
+        if (selected is null || selected.Count == 0) return;
+
+        var usedIds = new HashSet<string>(_allCards.Select(c => c.Id), StringComparer.OrdinalIgnoreCase);
+        var addedCards = new List<AppCardViewModel>();
+        foreach (var entry in selected)
+        {
+            entry.Id = IdGenerator.EnsureUnique(entry.Id, entry.Name, usedIds);
+            if (string.IsNullOrWhiteSpace(entry.SourceId)) entry.SourceId = entry.Id;
+            var card = CreateCard(entry);
+            _allCards.Add(card);
+            addedCards.Add(card);
+        }
+
+        if (SaveAppsConfig(out string? err))
+        {
+            _logger.Info("Scanner", $"Импортировано программ из Programs/: {addedCards.Count}.");
+            RebuildProfileViews();
+            ApplyManageFilter();
+            SyncSourcesLinkedCards();
+            StartAsyncIconLoading();
+            ShowToast($"Добавлено программ: {addedCards.Count}", "#10B981");
+        }
+        else
+        {
+            foreach (var c in addedCards) _allCards.Remove(c);
+            _dialogs.ShowMessage("Ошибка сохранения", $"Не удалось сохранить apps.json: {err}", null, DialogTone.Error);
+        }
+    }
+
+    private async Task VerifyAppCardAsync(AppCardViewModel? card)
+    {
+        if (card is null) return;
+        string? file = card.InstallerExecutablePath ?? card.ResolvedPath;
+        if (string.IsNullOrWhiteSpace(file) || !File.Exists(file))
+        {
+            _dialogs.ShowMessage("Файл не найден", $"Для «{card.Name}» нет локального файла на USB для проверки.", card.RelativePath, DialogTone.Warning);
+            return;
+        }
+
+        card.IsVerifying = true;
+        try
+        {
+            SourceEntry? src = _sourcesService.FindById(_sourcesConfig, card.Entry.EffectiveSourceId);
+            string? expectedHash = !string.IsNullOrWhiteSpace(card.Entry.Sha256) ? card.Entry.Sha256 : src?.Sha256;
+            string? expectedPub = src?.Publisher;
+
+            FileVerificationResult res = await _verification.VerifyFileAsync(file, expectedHash, expectedPub);
+            card.VerificationSummary = res.Summary;
+            _logger.Info("Verify", $"Проверка «{card.Name}» ({Path.GetFileName(file)}): {res.Summary} | SHA-256: {res.ActualSha256}");
+
+            var detail = new StringBuilder();
+            detail.AppendLine($"Файл: {file}");
+            detail.AppendLine($"Размер: {ByteSizeFormatter.Format(res.FileSizeBytes)}");
+            detail.AppendLine($"SHA-256: {res.ActualSha256}");
+            if (!string.IsNullOrWhiteSpace(res.ExpectedSha256))
+            {
+                detail.AppendLine($"Эталон:  {res.ExpectedSha256} ({(res.HashMatches == true ? "СОВПАДАЕТ" : "НЕ СОВПАДАЕТ!")})");
+            }
+            if (!string.IsNullOrWhiteSpace(res.SignerSubject))
+            {
+                detail.AppendLine($"Издатель: {res.SignerSubject}");
+            }
+
+            DialogTone tone = res.HashMatches == false || res.SignatureStatus == SignatureStatus.UntrustedOrInvalid
+                ? DialogTone.Error
+                : res.SignatureStatus == SignatureStatus.ValidTrusted && res.HashMatches != false
+                    ? DialogTone.Success
+                    : DialogTone.Info;
+
+            _dialogs.ShowMessage($"Проверка «{card.Name}»", res.Summary, detail.ToString().TrimEnd(), tone);
+        }
+        finally
+        {
+            card.IsVerifying = false;
+        }
+    }
+
+    private void CreateManualBackup()
+    {
+        try
+        {
+            Directory.CreateDirectory(_paths.BackupsDirectory);
+            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            int copied = 0;
+
+            if (File.Exists(_paths.AppsConfigPath))
+            {
+                File.Copy(_paths.AppsConfigPath, Path.Combine(_paths.BackupsDirectory, $"apps.manual-{stamp}.json"), true);
+                copied++;
+            }
+            if (File.Exists(_paths.ProfilesConfigPath))
+            {
+                File.Copy(_paths.ProfilesConfigPath, Path.Combine(_paths.BackupsDirectory, $"profiles.manual-{stamp}.json"), true);
+                copied++;
+            }
+            if (File.Exists(_paths.SourcesConfigPath))
+            {
+                File.Copy(_paths.SourcesConfigPath, Path.Combine(_paths.BackupsDirectory, $"sources.manual-{stamp}.json"), true);
+                copied++;
+            }
+
+            _logger.Info("Backup", $"Создана ручная резервная копия ({copied} файлов) в {_paths.BackupsDirectory}.");
+            ShowToast($"Резервная копия создана ({copied} файла) в Data/Backups.", "#10B981");
+        }
+        catch (Exception ex)
+        {
+            _dialogs.ShowMessage("Ошибка резервного копирования", ex.Message, _paths.BackupsDirectory, DialogTone.Error);
+        }
+    }
+
+    // --- Browsers & Search Engines ---
+
+    private void OnCardBrowserSelectionChanged(AppCardViewModel card)
+    {
+        if (_suppressSelectionPersist) return;
+        SelectedBrowsersCount = SelectableBrowsers.Count(b => b.IsBrowserSelected);
+        _settings.GetOrCreateProfileState(ActiveProfileKey).SelectedBrowserIds =
+            SelectableBrowsers.Where(b => b.IsBrowserSelected).Select(b => b.Id).ToList();
+        PersistSettingsSafely();
+        RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    private void OnCardInstallSelectionChanged(AppCardViewModel card)
+    {
+        if (_suppressSelectionPersist) return;
+        SelectedInstallCount = InstallableApps.Count(a => a.IsInstallSelected);
+        _settings.GetOrCreateProfileState(ActiveProfileKey).SelectedInstallAppIds =
+            InstallableApps.Where(a => a.IsInstallSelected).Select(a => a.Id).ToList();
+        PersistSettingsSafely();
+    }
+
+    private void SetAllBrowsersSelected(bool selected)
+    {
+        _suppressSelectionPersist = true;
+        foreach (var b in SelectableBrowsers)
+        {
+            b.SetBrowserSelectedSilent(selected);
+        }
+        _suppressSelectionPersist = false;
+        SelectedBrowsersCount = SelectableBrowsers.Count(b => b.IsBrowserSelected);
+        _settings.GetOrCreateProfileState(ActiveProfileKey).SelectedBrowserIds =
+            SelectableBrowsers.Where(b => b.IsBrowserSelected).Select(b => b.Id).ToList();
+        PersistSettingsSafely();
+        RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    private void AddSelectedBrowsersToQueue()
+    {
+        var chosen = SelectableBrowsers.Where(b => b.IsBrowserSelected).ToList();
+        if (chosen.Count == 0)
+        {
+            ShowToast("Отметьте хотя бы один браузер для добавления в очередь.", "#F59E0B");
+            return;
+        }
+
+        int added = 0;
+        foreach (var b in chosen)
+        {
+            if (EnqueueCardIfNotQueued(b)) added++;
+        }
+
+        NotifyQueueChanged();
+        ActiveSection = AppSection.InstallQueue;
+        ShowToast(added > 0
+            ? $"Добавлено браузеров в очередь: {added}. Проверьте список и подтвердите запуск."
+            : "Выбранные браузеры уже находятся в очереди.", "#06B6D4");
+    }
+
+    private void OpenSearchEngine(SearchEngineEntry? engine)
+    {
+        if (engine is null) return;
+        string? exe = SelectedSearchBrowser is { IsSystemDefault: false } ? SelectedSearchBrowser.ExecutablePath : null;
+        if (_launcher.OpenUrl(engine.Url, exe, out string? error))
+        {
+            string browserName = SelectedSearchBrowser?.DisplayName ?? "браузере по умолчанию";
+            ShowToast($"Открыт {engine.Name} ({browserName})", engine.AccentHex);
+        }
+        else
+        {
+            _dialogs.ShowMessage("Не удалось открыть поисковую систему", error ?? "Неизвестная ошибка", engine.Url, DialogTone.Warning);
+        }
+    }
+
+    // --- Install Center & Queue ---
+
+    private void SelectRecommendedAppsForInstall()
+    {
+        var recIds = new HashSet<string>(ActiveProfileDefinition.RecommendedAppIds, StringComparer.OrdinalIgnoreCase);
+        _suppressSelectionPersist = true;
+        foreach (var card in InstallableApps)
+        {
+            card.SetInstallSelectedSilent(card.IsRecommended || recIds.Contains(card.Id));
+        }
+        _suppressSelectionPersist = false;
+        OnCardInstallSelectionChanged(InstallableApps.FirstOrDefault()!);
+        ShowToast($"Отмечены рекомендуемые программы профиля {ActiveProfileShortLabel} ({SelectedInstallCount}).", ActiveProfileAccentHex);
+    }
+
+    private void SelectAvailableAppsForInstall()
+    {
+        _suppressSelectionPersist = true;
+        foreach (var card in InstallableApps)
+        {
+            card.SetInstallSelectedSilent(card.HasInstaller || (card.IsAvailable && card.ProgramType != ProgramType.Portable));
+        }
+        _suppressSelectionPersist = false;
+        SelectedInstallCount = InstallableApps.Count(a => a.IsInstallSelected);
+        _settings.GetOrCreateProfileState(ActiveProfileKey).SelectedInstallAppIds =
+            InstallableApps.Where(a => a.IsInstallSelected).Select(a => a.Id).ToList();
+        PersistSettingsSafely();
+        ShowToast($"Отмечены программы с найденными файлами ({SelectedInstallCount}).", "#10B981");
+    }
+
+    private void SetAllInstallSelection(bool selected)
+    {
+        _suppressSelectionPersist = true;
+        foreach (var card in InstallableApps)
+        {
+            card.SetInstallSelectedSilent(selected);
+        }
+        _suppressSelectionPersist = false;
+        SelectedInstallCount = InstallableApps.Count(a => a.IsInstallSelected);
+        _settings.GetOrCreateProfileState(ActiveProfileKey).SelectedInstallAppIds =
+            InstallableApps.Where(a => a.IsInstallSelected).Select(a => a.Id).ToList();
+        PersistSettingsSafely();
+    }
+
+    private void AddSingleCardToQueue(AppCardViewModel? card)
+    {
+        if (card is null) return;
+        if (card.IsSystemApp)
+        {
+            ShowToast($"«{card.Name}» — системное приложение Windows, установка не требуется.", "#64748B");
+            return;
+        }
+
+        bool added = EnqueueCardIfNotQueued(card);
+        NotifyQueueChanged();
+        ShowToast(added
+            ? $"Добавлено в очередь: {card.Name}"
+            : $"«{card.Name}» уже находится в очереди.", "#8B5CF6");
+    }
+
+    private void BuildQueueFromSelection()
+    {
+        int added = 0;
+
+        foreach (var card in InstallableApps.Where(a => a.IsInstallSelected))
+        {
+            if (EnqueueCardIfNotQueued(card)) added++;
+        }
+
+        if (IncludeSelectedBrowsersInInstall)
+        {
+            foreach (var browser in SelectableBrowsers.Where(b => b.IsBrowserSelected))
+            {
+                if (EnqueueCardIfNotQueued(browser)) added++;
+            }
+        }
+
+        if (IncludeVcRuntimesInInstall)
+        {
+            AppCardViewModel? vcCard = _allCards.FirstOrDefault(c => c.IsRuntime);
+            if (vcCard is not null && EnqueueCardIfNotQueued(vcCard))
+            {
+                added++;
+            }
+        }
+
+        NotifyQueueChanged();
+        if (QueueItems.Count == 0)
+        {
+            ShowToast("Выберите хотя бы одну программу или браузер для создания очереди.", "#F59E0B");
+            return;
+        }
+
+        ActiveSection = AppSection.InstallQueue;
+        ShowToast(added > 0
+            ? $"Очередь сформирована: добавлено {added} (всего {QueueItems.Count}). Для запуска нажмите «Запустить очередь»."
+            : $"Все выбранные элементы уже в очереди ({QueueItems.Count}).", "#10B981");
+    }
+
+    private bool EnqueueCardIfNotQueued(AppCardViewModel card)
+    {
+        if (QueueItems.Any(q => string.Equals(q.Model.Entry.Id, card.Id, StringComparison.OrdinalIgnoreCase) &&
+                                q.Status is InstallItemStatus.Queued or InstallItemStatus.Running))
+        {
+            return false;
+        }
+
+        var item = new InstallQueueItem
+        {
+            Entry = card.Entry.Clone(),
+            ProfileKey = ActiveProfileKey,
+            OverrideExecutableRelativePath = card.IsPackageApp ? card.SelectedPackageExecutable : card.InstallerRelativePath,
+            UseSilentMode = PreferSilentInstall && card.SupportsSilentInstall,
+            RunAsAdmin = card.RunAsAdmin
+        };
+
+        QueueItems.Add(new InstallQueueItemViewModel(item));
+        return true;
+    }
+
+    private async Task StartQueueWithConfirmationAsync()
+    {
+        if (IsQueueRunning || QueueItems.Count == 0) return;
+
+        int pending = QueueItems.Count(i => i.Status is not InstallItemStatus.Succeeded and not InstallItemStatus.SucceededRebootRequired);
+        if (pending == 0)
+        {
+            ShowToast("Все элементы очереди уже успешно выполнены.", "#10B981");
+            return;
+        }
+
+        var preview = new StringBuilder();
+        preview.AppendLine($"Профиль: {ActiveProfileDisplayName} ({ActiveProfileShortLabel})");
+        preview.AppendLine($"Тихий режим (только с проверенными ключами): {(PreferSilentInstall ? "Да" : "Нет (интерактивно)")}");
+        preview.AppendLine("Элементы для выполнения:");
+        foreach (var q in QueueItems.Where(i => i.Status is not InstallItemStatus.Succeeded and not InstallItemStatus.SucceededRebootRequired).Take(12))
+        {
+            string mode = (PreferSilentInstall || q.UseSilentMode) && q.SupportsSilent
+                ? $"Silent: {q.Model.Entry.SilentArguments}"
+                : "Interactive";
+            preview.AppendLine($"• {q.Name} [{mode}]");
+        }
+        if (pending > 12) preview.AppendLine($"... и ещё {pending - 12}");
+        preview.AppendLine();
+        preview.Append("Отсутствующие файлы будут безопасно пропущены. Остановка очереди не прерывает уже запущенный установщик.");
+
+        bool confirmed = _dialogs.ShowConfirm(
+            "Подтвердите запуск очереди установки",
+            $"Запустить последовательное выполнение {pending} элемент(ов)?",
+            preview.ToString(),
+            "Запустить очередь",
+            "Отмена");
+
+        if (!confirmed) return;
+
+        // Reset previously stopped/failed items if user presses Start after retry
+        IsQueueRunning = true;
+        IsQueueStopRequested = false;
+        QueueProgressPercent = 0;
+        QueueSucceededCount = 0;
+        QueueFailedCount = 0;
+        QueueSkippedCount = 0;
+        QueueStatusHeadline = $"Выполняется очередь ({QueueItems.Count})...";
+
+        var map = QueueItems.ToDictionary(vm => vm.QueueItemId, vm => vm);
+        var models = QueueItems.Select(vm => vm.Model).ToArray();
+        var options = new InstallExecutionOptions(PreferSilentWhenSupported: PreferSilentInstall, SkipMissingInstallers: true);
+
+        var dispatcher = Application.Current?.Dispatcher;
+        var progress = new Progress<InstallQueueProgress>(p =>
+        {
+            QueueProgressPercent = p.Percent;
+            QueueSucceededCount = p.SucceededCount;
+            QueueFailedCount = p.FailedCount;
+            QueueSkippedCount = p.SkippedCount;
+            IsQueueStopRequested = p.StopRequested;
+
+            if (p.IsRunning && p.ActiveItem is not null)
+            {
+                QueueStatusHeadline = p.StopRequested
+                    ? $"Остановка после «{p.ActiveItem.Entry.Name}»..."
+                    : $"Выполнение: {p.CurrentIndex} / {p.TotalCount} — {p.ActiveItem.Entry.Name}";
+                QueueCurrentOperation = p.ActiveItem.StatusMessage;
+            }
+            else if (!p.IsRunning)
+            {
+                QueueStatusHeadline = p.StopRequested
+                    ? "Очередь остановлена после текущего установщика"
+                    : "Выполнение очереди завершено";
+                QueueCurrentOperation = $"Успешно: {p.SucceededCount} · Ошибок: {p.FailedCount} · Пропущено/остановлено: {p.SkippedCount}";
+            }
+        });
+
+        try
+        {
+            var final = await _installQueue.ExecuteQueueAsync(
+                models,
+                options,
+                progress,
+                updatedModel =>
+                {
+                    if (map.TryGetValue(updatedModel.QueueItemId, out var vm))
+                    {
+                        dispatcher?.InvokeAsync(vm.NotifyAll);
+                    }
+                });
+
+            ReinspectAllCards(reloadIcons: false);
+            RefreshHistory();
+            ShowToast(
+                $"Очередь завершена: успешно {final.SucceededCount}, ошибок {final.FailedCount}, пропущено {final.SkippedCount}.",
+                final.FailedCount > 0 ? "#F59E0B" : "#10B981");
+        }
+        finally
+        {
+            IsQueueRunning = false;
+            IsQueueStopRequested = false;
+            NotifyQueueChanged();
+        }
+    }
+
+    private void RequestStopQueue()
+    {
+        if (!IsQueueRunning) return;
+        _installQueue.RequestStopAfterCurrent();
+        IsQueueStopRequested = true;
+        QueueStatusHeadline = "Остановка после завершения текущего установщика...";
+        ShowToast("Очередь остановится после текущего установщика (активный процесс не прерывается).", "#F59E0B");
+    }
+
+    private void RemoveQueueItem(InstallQueueItemViewModel? item)
+    {
+        if (item is null || IsQueueRunning) return;
+        QueueItems.Remove(item);
+        NotifyQueueChanged();
+    }
+
+    private void MoveQueueItemUp(InstallQueueItemViewModel? item)
+    {
+        if (item is null || IsQueueRunning) return;
+        int idx = QueueItems.IndexOf(item);
+        if (idx > 0)
+        {
+            QueueItems.Move(idx, idx - 1);
+        }
+    }
+
+    private void MoveQueueItemDown(InstallQueueItemViewModel? item)
+    {
+        if (item is null || IsQueueRunning) return;
+        int idx = QueueItems.IndexOf(item);
+        if (idx >= 0 && idx < QueueItems.Count - 1)
+        {
+            QueueItems.Move(idx, idx + 1);
+        }
+    }
+
+    private void RetryQueueItem(InstallQueueItemViewModel? item)
+    {
+        if (item is null || IsQueueRunning) return;
+        item.ResetToQueued();
+        ShowToast($"«{item.Name}» возвращена в очередь для повтора.", "#06B6D4");
+        RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    private void RetryAllFailedItems()
+    {
+        if (IsQueueRunning) return;
+        int count = 0;
+        foreach (var item in QueueItems.Where(i => i.CanRetry))
+        {
+            item.ResetToQueued();
+            count++;
+        }
+        if (count > 0) ShowToast($"Сброшено для повтора: {count}. Нажмите «Запустить очередь».", "#06B6D4");
+        RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    private void ClearCompletedQueueItems()
+    {
+        if (IsQueueRunning) return;
+        for (int i = QueueItems.Count - 1; i >= 0; i--)
+        {
+            if (QueueItems[i].Status != InstallItemStatus.Queued)
+            {
+                QueueItems.RemoveAt(i);
+            }
+        }
+        NotifyQueueChanged();
+    }
+
+    private void ClearAllQueueItems()
+    {
+        if (IsQueueRunning) return;
+        QueueItems.Clear();
+        QueueProgressPercent = 0;
+        QueueSucceededCount = 0;
+        QueueFailedCount = 0;
+        QueueSkippedCount = 0;
+        QueueStatusHeadline = "Очередь очищена";
+        QueueCurrentOperation = "Добавьте программы из Центра установки или раздела Браузеры.";
+        NotifyQueueChanged();
+    }
+
+    private void NotifyQueueChanged()
+    {
+        OnPropertyChanged(nameof(QueueCount));
+        OnPropertyChanged(nameof(HasQueueItems));
+        OnPropertyChanged(nameof(IsQueueEmpty));
+        RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    // --- History ---
+
+    private void RefreshHistory()
+    {
+        HistoryRecords.Clear();
+        foreach (var rec in _installQueue.LoadHistory())
+        {
+            HistoryRecords.Add(rec);
+        }
+        ApplyHistoryFilter();
+    }
+
+    private void ApplyHistoryFilter()
+    {
+        IEnumerable<InstallHistoryRecord> query = HistoryRecords;
+        if (!string.IsNullOrWhiteSpace(HistoryFilterText))
+        {
+            string term = HistoryFilterText.Trim();
+            query = query.Where(r =>
+                r.AppName.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+                r.Status.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                r.Profile.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                r.Message.Contains(term, StringComparison.CurrentCultureIgnoreCase));
+        }
+
+        FilteredHistoryRecords.Clear();
+        foreach (var r in query) FilteredHistoryRecords.Add(r);
+        OnPropertyChanged(nameof(IsHistoryEmpty));
+    }
+
+    private void ClearHistory()
+    {
+        if (!_dialogs.ShowConfirm(
+            "Очистить историю установок?",
+            "Удалить все записи из install-history.json?",
+            "Ежедневные текстовые логи в Data/Logs останутся нетронутыми.",
+            "Очистить",
+            "Отмена",
+            isDanger: true))
+        {
+            return;
+        }
+
+        if (_installQueue.ClearHistory(out string? err))
+        {
+            RefreshHistory();
+            ShowToast("История установок очищена.", "#F59E0B");
+        }
+        else
+        {
+            _dialogs.ShowMessage("Ошибка", $"Не удалось очистить историю: {err}", null, DialogTone.Error);
+        }
+    }
+
+    // --- Sources & Manual Download ---
+
+    private void AddSource()
+    {
+        SourceEntry? created = _dialogs.ShowSourceEditor(null);
+        if (created is null) return;
+
+        var usedIds = new HashSet<string>(Sources.Select(s => s.Id), StringComparer.OrdinalIgnoreCase);
+        created.Id = IdGenerator.EnsureUnique(created.Id, created.Name, usedIds);
+        var vm = new SourceItemViewModel(created, _settings.AllowAlternativeSources);
+        Sources.Add(vm);
+
+        if (SaveSourcesConfig(out string? err))
+        {
+            SyncSourcesLinkedCards();
+            ApplySourcesFilter();
+            ShowToast($"Источник «{created.Name}» добавлен.", "#10B981");
+        }
+        else
+        {
+            Sources.Remove(vm);
+            _dialogs.ShowMessage("Ошибка сохранения", $"Не удалось сохранить sources.json: {err}", null, DialogTone.Error);
+        }
+    }
+
+    private void EditSource(SourceItemViewModel? item)
+    {
+        if (item is null) return;
+        SourceEntry snapshot = item.Entry.Clone();
+        SourceEntry? updated = _dialogs.ShowSourceEditor(snapshot);
+        if (updated is null) return;
+
+        item.ApplyUpdatedEntry(updated);
+        if (SaveSourcesConfig(out string? err))
+        {
+            SyncSourcesLinkedCards();
+            ApplySourcesFilter();
+            ShowToast($"Источник «{updated.Name}» обновлён.", "#10B981");
+        }
+        else
+        {
+            item.ApplyUpdatedEntry(snapshot);
+            _dialogs.ShowMessage("Ошибка сохранения", $"Не удалось сохранить sources.json: {err}", null, DialogTone.Error);
+        }
+    }
+
+    private void DeleteSource(SourceItemViewModel? item)
+    {
+        if (item is null) return;
+        if (!_dialogs.ShowConfirm(
+            "Удалить источник?",
+            $"Удалить запись «{item.Name}» из sources.json?",
+            "Локальные файлы на USB и карточка в apps.json не будут удалены.",
+            "Удалить",
+            "Отмена",
+            isDanger: true))
+        {
+            return;
+        }
+
+        int idx = Sources.IndexOf(item);
+        Sources.Remove(item);
+        if (SaveSourcesConfig(out string? err))
+        {
+            ApplySourcesFilter();
+            ShowToast($"Источник «{item.Name}» удалён.", "#F59E0B");
+        }
+        else
+        {
+            Sources.Insert(idx, item);
+            _dialogs.ShowMessage("Ошибка сохранения", $"Не удалось сохранить sources.json: {err}", null, DialogTone.Error);
+        }
+    }
+
+    private void OpenSourceWebsite(SourceItemViewModel? item)
+    {
+        if (item is null || !item.HasOfficialWebsite) return;
+        if (_launcher.OpenUrl(item.OfficialWebsite, null, out string? err))
+        {
+            ShowToast($"Открыт официальный сайт: {item.Name}", "#3B82F6");
+        }
+        else
+        {
+            _dialogs.ShowMessage("Ошибка", err ?? "Не удалось открыть ссылку.", item.OfficialWebsite, DialogTone.Warning);
+        }
+    }
+
+    private void OpenAlternativeSource(SourceItemViewModel? item)
+    {
+        if (item is null || !item.HasAlternativeSource) return;
+        if (!_settings.AllowAlternativeSources)
+        {
+            _dialogs.ShowMessage(
+                "Альтернативные источники отключены",
+                "Для открытия SoftPortal включите переключатель «Разрешить альтернативные источники (SoftPortal)» вверху раздела или в Настройках.",
+                item.AlternativeSource,
+                DialogTone.Info);
+            return;
+        }
+
+        if (_dialogs.ShowConfirm(
+            $"Открыть альтернативный источник ({item.AlternativeSourceName})?",
+            $"Вы переходите на стороннюю страницу для «{item.Name}».",
+            $"URL: {item.AlternativeSource}\nРекомендуется всегда проверять цифровую подпись и SHA-256 после ручной загрузки.",
+            "Открыть в браузере",
+            "Отмена"))
+        {
+            _launcher.OpenUrl(item.AlternativeSource, null, out _);
+        }
+    }
+
+    private async Task DownloadFromSourceAsync(SourceItemViewModel? item)
+    {
+        if (item is null) return;
+        if (!item.HasDirectDownloadUrl)
+        {
+            _dialogs.ShowMessage(
+                "Прямая ссылка не указана",
+                $"Для «{item.Name}» в sources.json не указана прямая ссылка загрузки (фиктивные URL запрещены).",
+                "Откройте официальный сайт разработчика кнопкой «Сайт», скачайте установщик вручную в папку Installer/ на USB, или укажите проверенную прямую ссылку через «Редактировать».",
+                DialogTone.Info);
+            return;
+        }
+
+        item.IsBusy = true;
+        item.StatusMessage = "Проверка источника и размера файла (HTTP HEAD)...";
+        using var probeCts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+
+        RemoteFileProbeResult probe = await _downloader.ProbeAsync(item.DirectDownloadUrl, probeCts.Token);
+        if (!probe.Success)
+        {
+            item.IsBusy = false;
+            item.StatusMessage = probe.ErrorMessage ?? "Не удалось проверить ссылку.";
+            _dialogs.ShowMessage("Проверка источника не удалась", item.StatusMessage, item.DirectDownloadUrl, DialogTone.Warning);
+            return;
+        }
+
+        AppCardViewModel? linked = _allCards.FirstOrDefault(c =>
+            string.Equals(c.Entry.EffectiveSourceId, item.Id, StringComparison.OrdinalIgnoreCase));
+
+        string targetFolder = linked?.ResolvedProgramFolder is not null
+            ? Path.Combine(linked.ResolvedProgramFolder, linked.ProgramType == ProgramType.Portable ? "Portable" : "Installer")
+            : Path.Combine(_paths.ProgramsDirectory, "Shared", "Other", IdGenerator.Slugify(item.Name), "Installer");
+
+        string destPath = Path.Combine(targetFolder, probe.SuggestedFileName);
+        string sizeDisplay = probe.ContentLengthBytes.HasValue
+            ? ByteSizeFormatter.Format(probe.ContentLengthBytes.Value)
+            : "неизвестен (сервер не передал Content-Length)";
+
+        bool confirmed = _dialogs.ShowConfirm(
+            "Подтверждение загрузки на USB",
+            $"Скачать файл для «{item.Name}»?",
+            $"Хост: {probe.Host}\nURL: {probe.Url}\nФайл: {probe.SuggestedFileName}\nРазмер: {sizeDisplay}\nИздатель: {item.Publisher}\nСохранить в: {destPath}\n\nПосле загрузки файл НЕ запускается автоматически и проверяется по SHA-256 / подписи Windows.",
+            "Скачать",
+            "Отмена");
+
+        if (!confirmed)
+        {
+            item.IsBusy = false;
+            item.StatusMessage = "Загрузка отменена до начала.";
+            return;
+        }
+
+        _downloadCts = new CancellationTokenSource();
+        RelayCommand.RaiseCanExecuteChanged();
+
+        var prog = new Progress<DownloadProgressInfo>(p =>
+        {
+            item.DownloadPercent = p.Percent ?? 0;
+            item.StatusMessage = p.TotalBytes.HasValue
+                ? $"Загрузка: {ByteSizeFormatter.Format(p.BytesReceived)} / {ByteSizeFormatter.Format(p.TotalBytes.Value)} ({p.Percent:0.#}%)"
+                : $"Загрузка: {ByteSizeFormatter.Format(p.BytesReceived)}...";
+        });
+
+        try
+        {
+            DownloadResult dl = await _downloader.DownloadFileAsync(probe.Url, destPath, prog, _downloadCts.Token);
+            if (!dl.Success || string.IsNullOrEmpty(dl.SavedFilePath))
+            {
+                item.StatusMessage = dl.ErrorMessage ?? "Ошибка загрузки.";
+                ShowToast(item.StatusMessage, dl.Cancelled ? "#F59E0B" : "#EF4444");
+                return;
+            }
+
+            item.StatusMessage = "Проверка SHA-256 и цифровой подписи Windows...";
+            FileVerificationResult verify = await _verification.VerifyFileAsync(
+                dl.SavedFilePath,
+                item.HasExpectedSha256 ? item.Sha256 : linked?.Entry.Sha256,
+                item.Publisher);
+
+            item.StatusMessage = $"Загружено · {verify.Summary}";
+            ReinspectAllCards(reloadIcons: false);
+            SyncSourcesLinkedCards();
+
+            _dialogs.ShowMessage(
+                $"Файл для «{item.Name}» загружен",
+                verify.Summary,
+                $"Путь: {dl.SavedFilePath}\nSHA-256: {verify.ActualSha256}\nФайл НЕ запускался автоматически.",
+                verify.HashMatches == false || verify.SignatureStatus == SignatureStatus.UntrustedOrInvalid
+                    ? DialogTone.Warning
+                    : DialogTone.Success);
+        }
+        finally
+        {
+            _downloadCts.Dispose();
+            _downloadCts = null;
+            item.IsBusy = false;
+            RelayCommand.RaiseCanExecuteChanged();
+        }
+    }
+
+    private async Task VerifySourceLocalFileAsync(SourceItemViewModel? item)
+    {
+        if (item is null) return;
+        AppCardViewModel? linked = _allCards.FirstOrDefault(c =>
+            string.Equals(c.Entry.EffectiveSourceId, item.Id, StringComparison.OrdinalIgnoreCase));
+
+        if (linked is null)
+        {
+            _dialogs.ShowMessage("Нет связанной карточки", $"Источник «{item.Name}» не привязан к записи в apps.json.", null, DialogTone.Info);
+            return;
+        }
+
+        await VerifyAppCardAsync(linked);
+        if (!string.IsNullOrWhiteSpace(linked.VerificationSummary))
+        {
+            item.StatusMessage = linked.VerificationSummary;
+        }
+    }
+
+    // --- Visual C++ Runtimes ---
+
+    private void RefreshVcRuntimes()
+    {
+        VcRuntimeStatus = _vcRuntimes.InspectPackage();
+    }
+
+    private async Task RunVcRuntimesWithConfirmationAsync()
+    {
+        var status = _vcRuntimes.InspectPackage();
+        VcRuntimeStatus = status;
+
+        if (!status.InstallBatExists)
+        {
+            _dialogs.ShowMessage(
+                "install_all.bat не найден",
+                status.Summary,
+                $"Ожидаемая папка: {status.FolderPath}",
+                DialogTone.Warning);
+            return;
+        }
+
+        string warningNote = status.HasCompanionFiles
+            ? $"Найдено сопутствующих установщиков: {status.ExecutableCount} ({status.FormattedTotalSize})."
+            : "ВНИМАНИЕ: рядом с install_all.bat не обнаружены файлы vcredist*.exe! Запуск может завершиться ошибкой.";
+
+        bool confirmed = _dialogs.ShowConfirm(
+            "Подтвердите запуск install_all.bat",
+            "Вы просмотрели содержимое install_all.bat и готовы запустить установку Visual C++ Runtimes?",
+            $"Папка запуска (WorkingDirectory):\n{status.FolderPath}\n\nРежим прав: {(VcRunAsAdmin ? "От имени администратора (UAC)" : "Текущий пользователь (с захватом вывода)")}\n{warningNote}\n\nЛаунчер НЕ отправляет слепых нажатий Enter и НЕ модифицирует файлы пакета.",
+            "Запустить install_all.bat",
+            "Отмена");
+
+        if (!confirmed) return;
+
+        VcIsRunning = true;
+        VcLastResultSummary = string.Empty;
+        VcOutputLog = $"[{DateTime.Now:HH:mm:ss}] Запуск {VcRuntimesService.ScriptFileName} из {status.FolderPath}...\n";
+
+        var dispatcher = Application.Current?.Dispatcher;
+        try
+        {
+            RuntimeRunResult result = await _vcRuntimes.RunInstallAllAsync(
+                runAsAdmin: VcRunAsAdmin,
+                activeProfileKey: ActiveProfileKey,
+                onOutputLine: line =>
+                {
+                    dispatcher?.InvokeAsync(() => VcOutputLog += line + Environment.NewLine);
+                });
+
+            VcLastResultSummary = result.Summary;
+            VcLastSavedLogPath = result.SavedOutputLogPath;
+            VcOutputLog += $"\n[{DateTime.Now:HH:mm:ss}] {result.Summary}\n";
+            RefreshHistory();
+
+            ShowToast(
+                result.Summary,
+                result.Succeeded ? "#10B981" : (result.CancelledByUser ? "#F59E0B" : "#EF4444"));
+        }
+        finally
+        {
+            VcIsRunning = false;
+        }
+    }
+
+    private void OpenVcLastLog()
+    {
+        if (!string.IsNullOrEmpty(VcLastSavedLogPath))
+        {
+            _launcher.OpenTextFile(VcLastSavedLogPath, out _);
+        }
+    }
+
+    // --- Drivers & Scripts ---
+
+    private void RefreshDriversAndScripts()
+    {
+        DriverFiles.Clear();
+        foreach (var d in _driverCatalog.ListDrivers(SelectedDriverCategory))
+        {
+            DriverFiles.Add(d);
+        }
+
+        ScriptFiles.Clear();
+        foreach (var s in _driverCatalog.ListScripts())
+        {
+            ScriptFiles.Add(s);
+        }
+
+        DriverFilesCount = _driverCatalog.ListDrivers().Count;
+        ScriptFilesCount = ScriptFiles.Count;
+
+        OnPropertyChanged(nameof(IsDriversEmpty));
+        OnPropertyChanged(nameof(IsScriptsEmpty));
+        OnPropertyChanged(nameof(ActiveSectionSubtitle));
+    }
+
+    private void LaunchDriverFile(DriverFileInfo? item)
+    {
+        if (item is null) return;
+        if (!item.IsExecutable)
+        {
+            _launcher.OpenFolderInExplorer(Path.GetDirectoryName(item.FullPath) ?? _paths.DriversDirectory, item.FullPath, out _);
+            return;
+        }
+
+        if (!_dialogs.ShowConfirm(
+            "Запустить установщик драйвера?",
+            $"Запустить «{item.FileName}» ({item.Category})?",
+            $"Путь: {item.RelativePath}\nРазмер: {item.FormattedSize}\nЗапуск выполняется без автоматического повышения прав, если Windows сама не запросит UAC.",
+            "Запустить",
+            "Отмена"))
+        {
+            return;
+        }
+
+        var tempEntry = new AppEntry
+        {
+            Id = "driver-temp",
+            Name = item.FileName,
+            ProgramType = nameof(ProgramType.Installer),
+            Path = item.RelativePath,
+            MainExecutable = item.RelativePath,
+            RunAsAdmin = false
+        };
+
+        var res = _launcher.Launch(tempEntry);
+        ShowToast(res.Message, res.IsSuccess ? "#10B981" : "#F59E0B");
+    }
+
+    private void OpenDriverItemFolder(DriverFileInfo? item)
+    {
+        if (item is null) return;
+        _launcher.OpenFolderInExplorer(Path.GetDirectoryName(item.FullPath) ?? _paths.DriversDirectory, item.FullPath, out _);
+    }
+
+    // --- System dialogs ---
+
+    private void OpenSettings()
+    {
+        SaveCurrentProfileStateToSettings();
+        LauncherSettings? updated = _dialogs.ShowSettings(_settings);
+        if (updated is null) return;
+
+        int prevInterval = _settings.UsbRefreshIntervalSeconds;
+        bool folderOverridesChanged =
+            !string.Equals(_settings.FolderPaths.Programs, updated.FolderPaths.Programs, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(_settings.FolderPaths.Runtimes, updated.FolderPaths.Runtimes, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(_settings.FolderPaths.VcRuntimesSubfolder, updated.FolderPaths.VcRuntimesSubfolder, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(_settings.FolderPaths.Drivers, updated.FolderPaths.Drivers, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(_settings.FolderPaths.Scripts, updated.FolderPaths.Scripts, StringComparison.OrdinalIgnoreCase);
+
+        _settings = updated;
+        _settings.Normalize();
+        _paths.ApplyFolderOverrides(_settings.FolderPaths);
+
+        _suppressSelectionPersist = true;
+        ActiveProfileKey = _settings.ActiveProfile;
+        PreferSilentInstall = _settings.PreferSilentInstall;
+        _suppressSelectionPersist = false;
+        OnPropertyChanged(nameof(AllowAlternativeSources));
+
+        if (PersistSettingsSafely())
+        {
+            ShowToast("Настройки сохранены в Data/Settings.json.", "#10B981");
+        }
+        else
+        {
+            ShowToast("Не удалось записать Data/Settings.json (возможно, диск только для чтения).", "#F59E0B");
+        }
+
+        if (prevInterval != _settings.UsbRefreshIntervalSeconds)
         {
             RefreshIntervalChanged?.Invoke(this, _settings.UsbRefreshIntervalSeconds);
         }
 
-        ApplyFilterAndSort();
+        if (folderOverridesChanged)
+        {
+            OnPropertyChanged(nameof(ProgramsDirectory));
+            OnPropertyChanged(nameof(DriversDirectory));
+            OnPropertyChanged(nameof(ScriptsDirectory));
+            RefreshAll(showToast: false, reloadIcons: true);
+        }
+        else
+        {
+            ApplyActiveProfileState();
+            SyncSourcesLinkedCards();
+        }
     }
 
     private void OpenLogs()
@@ -956,207 +2764,132 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _dialogs.ShowUsbInfo(onFoldersCreated: () =>
         {
             RefreshDriveStatus(checkAvailabilityOnReconnect: false);
-            ShowToast("Структура каталогов USB обновлена", "#10B981");
+            RefreshVcRuntimes();
+            RefreshDriversAndScripts();
+            ShowToast("Структура папок USB v2.0 обновлена.", "#10B981");
         });
-        RefreshDriveStatus(checkAvailabilityOnReconnect: false);
     }
 
-    private void OpenQuickFolder(string folderPath, string label)
+    private void EnsureUsbFolders()
     {
-        if (!Directory.Exists(folderPath))
+        int created = _driveMonitor.EnsureUsbFolderStructure(out string? err);
+        if (err is not null)
         {
-            bool create = _dialogs.ShowConfirm(
-                $"Папка {label} не найдена",
-                $"Каталог «{label}» отсутствует рядом с PortableLauncher.",
-                $"Путь: {folderPath}\n\nСоздать стандартную структуру папок USB (Programs/ и Drivers/)?",
-                confirmText: "Создать папки",
-                cancelText: "Отмена");
-
-            if (!create)
-            {
-                return;
-            }
-
-            _driveMonitor.EnsureUsbFolderStructure(out string? createError);
-            if (createError is not null)
-            {
-                _dialogs.ShowMessage("Ошибка", $"Не удалось создать папки: {createError}", null, DialogTone.Error);
-                return;
-            }
-        }
-
-        if (!_launcherService.OpenFolderInExplorer(folderPath, null, out string? error))
-        {
-            ShowToast(error ?? $"Не удалось открыть папку {label}", "#F59E0B");
-        }
-    }
-
-    private void RevalidateAppFiles()
-    {
-        foreach (var card in _allApps)
-        {
-            card.RefreshAvailability(_paths);
-        }
-
-        RecalculateCategoryCounts();
-        ApplyFilterAndSort();
-        StartLoadingIcons(_allApps);
-    }
-
-    private void RecalculateCategoryCounts()
-    {
-        TotalCount = _allApps.Count;
-        MissingCount = _allApps.Count(a => a.IsMissing);
-
-        if (MissingCount == 0 && OnlyMissingFilter)
-        {
-            _onlyMissingFilter = false;
-            OnPropertyChanged(nameof(OnlyMissingFilter));
-            OnPropertyChanged(nameof(ActiveCategoryTitle));
-        }
-
-        int activeCats = 0;
-        foreach (var cat in Categories)
-        {
-            if (cat.IsAll)
-            {
-                cat.Count = TotalCount;
-                cat.MissingCount = MissingCount;
-            }
-            else
-            {
-                int count = _allApps.Count(a => string.Equals(a.CategoryKey, cat.Key, StringComparison.OrdinalIgnoreCase));
-                int missing = _allApps.Count(a => string.Equals(a.CategoryKey, cat.Key, StringComparison.OrdinalIgnoreCase) && a.IsMissing);
-                cat.Count = count;
-                cat.MissingCount = missing;
-                if (count > 0)
-                {
-                    activeCats++;
-                }
-            }
-        }
-
-        ActiveCategoriesCount = activeCats;
-    }
-
-    private void ApplyFilterAndSort()
-    {
-        string query = SearchQuery.Trim();
-        IEnumerable<AppCardViewModel> filtered = _allApps;
-
-        if (!SelectedCategory.IsAll)
-        {
-            string key = SelectedCategory.Key;
-            filtered = filtered.Where(a => string.Equals(a.CategoryKey, key, StringComparison.OrdinalIgnoreCase));
-        }
-
-        if (OnlyMissingFilter)
-        {
-            filtered = filtered.Where(a => a.IsMissing);
-        }
-        else if (!_settings.ShowMissingApplications)
-        {
-            filtered = filtered.Where(a => a.IsAvailable);
-        }
-
-        if (query.Length > 0)
-        {
-            filtered = filtered.Where(a =>
-                a.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
-                a.Description.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
-                a.CategoryDisplayName.Contains(query, StringComparison.CurrentCultureIgnoreCase));
-        }
-
-        filtered = SortAscending
-            ? filtered.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
-            : filtered.OrderByDescending(a => a.Name, StringComparer.CurrentCultureIgnoreCase);
-
-        VisibleApps.Clear();
-        foreach (var item in filtered)
-        {
-            VisibleApps.Add(item);
-        }
-
-        FoundCount = VisibleApps.Count;
-        UpdateEmptyState();
-    }
-
-    private void UpdateEmptyState()
-    {
-        IsEmptyState = VisibleApps.Count == 0;
-        if (!IsEmptyState)
-        {
+            _dialogs.ShowMessage("Ошибка", $"Не удалось создать папки USB: {err}", null, DialogTone.Error);
             return;
         }
 
-        if (TotalCount == 0)
-        {
-            EmptyStateTitle = "Каталог программ пока пуст";
-            EmptyStateSubtitle = "Нажмите «Добавить программу», чтобы выбрать EXE-файл с флешки, или выполните сканирование папки Programs.";
-            CanResetFilters = false;
-        }
-        else if (HasSearchQuery || OnlyMissingFilter)
-        {
-            EmptyStateTitle = "Ничего не найдено";
-            EmptyStateSubtitle = HasSearchQuery
-                ? $"По запросу «{SearchQuery.Trim()}» в выбранной категории программ нет."
-                : "Отсутствующих файлов в выбранной категории нет.";
-            CanResetFilters = true;
-        }
-        else if (!_settings.ShowMissingApplications && SelectedCategory.MissingCount > 0)
-        {
-            EmptyStateTitle = "Все программы категории отсутствуют на диске";
-            EmptyStateSubtitle = $"Скрыто отсутствующих записей: {SelectedCategory.MissingCount}. Включите отображение отсутствующих файлов в настройках.";
-            CanResetFilters = !SelectedCategory.IsAll;
-        }
-        else
-        {
-            EmptyStateTitle = $"В категории «{SelectedCategory.DisplayName}» пока нет программ";
-            EmptyStateSubtitle = "Добавьте новую программу или переключитесь на «Все программы».";
-            CanResetFilters = !SelectedCategory.IsAll;
-        }
+        RefreshDriveStatus(checkAvailabilityOnReconnect: false);
+        RefreshVcRuntimes();
+        RefreshDriversAndScripts();
+        ShowToast(created > 0
+            ? $"Создано недостающих папок USB: {created}."
+            : "Все стандартные папки USB v2.0 уже существуют.", "#10B981");
     }
 
-    private bool SaveCatalog(out string? errorMessage)
+    private void OpenFolderOrCreate(string folderPath, string label)
     {
-        var config = new AppsConfig
+        if (Directory.Exists(folderPath))
         {
-            Applications = _allApps.Select(a => a.Entry).ToList()
-        };
+            if (!_launcher.OpenFolderInExplorer(folderPath, null, out string? error))
+            {
+                ShowToast(error ?? $"Не удалось открыть папку {label}.", "#EF4444");
+            }
+            return;
+        }
 
-        return _configService.Save(config, out errorMessage);
+        if (_dialogs.ShowConfirm(
+            $"Папка {label} не найдена",
+            $"Создать каталог {label} на накопителе?",
+            folderPath,
+            "Создать и открыть",
+            "Отмена"))
+        {
+            try
+            {
+                Directory.CreateDirectory(folderPath);
+                _launcher.OpenFolderInExplorer(folderPath, null, out _);
+                RefreshDriveStatus(checkAvailabilityOnReconnect: false);
+                RefreshVcRuntimes();
+                RefreshDriversAndScripts();
+            }
+            catch (Exception ex)
+            {
+                _dialogs.ShowMessage("Ошибка", ex.Message, folderPath, DialogTone.Error);
+            }
+        }
     }
 
-    private void PersistSettingsQuietly() => _settingsService.Save(_settings, out _);
+    // --- Helpers ---
 
-    private void StartLoadingIcons(IReadOnlyList<AppCardViewModel> cards)
+    private AppCardViewModel CreateCard(AppEntry entry) =>
+        new(entry, _paths, _availability, OnCardBrowserSelectionChanged, OnCardInstallSelectionChanged);
+
+    private void ReinspectAllCards(bool reloadIcons)
+    {
+        foreach (var card in _allCards)
+        {
+            card.RefreshAvailability(_availability);
+        }
+
+        RebuildProfileViews();
+        ApplyManageFilter();
+        SyncSourcesLinkedCards();
+        if (reloadIcons)
+        {
+            StartAsyncIconLoading();
+        }
+    }
+
+    private bool SaveAppsConfig(out string? errorMessage)
+    {
+        var cfg = new AppsConfig
+        {
+            SchemaVersion = AppsConfig.CurrentSchemaVersion,
+            Applications = _allCards.Select(c => c.Entry).ToList()
+        };
+        return _configService.Save(cfg, out errorMessage);
+    }
+
+    private bool SaveSourcesConfig(out string? errorMessage)
+    {
+        var cfg = new SourcesConfig
+        {
+            SchemaVersion = SourcesConfig.CurrentSchemaVersion,
+            Sources = Sources.Select(s => s.Entry).ToList()
+        };
+        _sourcesConfig = cfg;
+        return _sourcesService.Save(cfg, out errorMessage);
+    }
+
+    private bool PersistSettingsSafely() => _settingsService.Save(_settings, out _);
+
+    private void StartAsyncIconLoading()
     {
         _iconLoadCts?.Cancel();
         _iconLoadCts?.Dispose();
-        _iconLoadCts = new CancellationTokenSource();
-        CancellationToken token = _iconLoadCts.Token;
+        var cts = new CancellationTokenSource();
+        _iconLoadCts = cts;
 
-        foreach (var card in cards)
+        var snapshot = _allCards.ToArray();
+        _ = Task.Run(async () =>
         {
-            if (card.IsAvailable)
+            foreach (var card in snapshot)
             {
-                _ = card.LoadIconAsync(_iconExtractor, token);
+                if (cts.IsCancellationRequested) break;
+                try
+                {
+                    await card.LoadIconAsync(_iconExtractor, cts.Token).ConfigureAwait(false);
+                }
+                catch
+                {
+                    // Ignore transient extraction failures.
+                }
             }
-        }
+        }, cts.Token);
     }
 
-    private void StartLoadingSingleIcon(AppCardViewModel card)
-    {
-        if (!card.IsAvailable)
-        {
-            return;
-        }
-
-        CancellationToken token = _iconLoadCts?.Token ?? CancellationToken.None;
-        _ = card.LoadIconAsync(_iconExtractor, token);
-    }
-
-    private void ShowToast(string message, string accentHex)
+    private void ShowToast(string message, string accentHex = "#8B5CF6")
     {
         ToastMessage = message;
         ToastAccentHex = accentHex;
@@ -1165,19 +2898,26 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _toastTimer.Start();
     }
 
-    private void OnLogEntryLogged(object? sender, LogEntry entry)
+    private void OnLoggerEntryLogged(object? sender, LogEntry entry)
     {
-        if (entry.Level != LogLevel.Error || _disposed)
-        {
-            return;
-        }
-
         var dispatcher = Application.Current?.Dispatcher;
-        if (dispatcher is null || dispatcher.HasShutdownStarted)
-        {
-            return;
-        }
+        if (dispatcher is null || dispatcher.HasShutdownStarted) return;
 
-        dispatcher.BeginInvoke(() => SessionErrorCount = _logger.SessionErrorCount);
+        if (entry.Level == LogLevel.Error)
+        {
+            dispatcher.InvokeAsync(() => SessionErrorCount = _logger.SessionErrorCount);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _toastTimer.Stop();
+        _logger.EntryLogged -= OnLoggerEntryLogged;
+        _iconLoadCts?.Cancel();
+        _iconLoadCts?.Dispose();
+        _downloadCts?.Cancel();
+        _downloadCts?.Dispose();
     }
 }

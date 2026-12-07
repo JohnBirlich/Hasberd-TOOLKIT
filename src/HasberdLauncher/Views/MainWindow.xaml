@@ -1,1620 +1,459 @@
 <Window x:Class="HasberdLauncher.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="HASBERD TOOLKIT — Portable Launcher"
+        xmlns:pages="clr-namespace:HasberdLauncher.Views.Pages"
+        Title="HASBERD TOOLKIT"
         Icon="pack://application:,,,/Assets/hasberd.ico"
-        Width="1240"
-        Height="780"
+        Width="1320"
+        Height="820"
         MinWidth="960"
         MinHeight="620"
-        WindowStyle="None"
-        ResizeMode="CanResize"
         Background="{StaticResource BrushBgDeep}"
         Foreground="{StaticResource BrushTextPrimary}"
         FontFamily="{StaticResource AppFontFamily}"
+        WindowStyle="None"
+        ResizeMode="CanResize"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
-        TextOptions.TextFormattingMode="Display"
-        TextOptions.TextRenderingMode="ClearType"
         PreviewKeyDown="OnWindowPreviewKeyDown">
 
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="64"
+        <WindowChrome CaptionHeight="42"
                       CornerRadius="0"
                       GlassFrameThickness="0"
-                      ResizeBorderThickness="6" />
+                      ResizeBorderThickness="6"
+                      UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
 
-    <Window.Resources>
-        <!-- Reusable per-item right-click ContextMenu (x:Shared=False prevents logical tree reuse) -->
-        <ContextMenu x:Key="AppCardContextMenu" x:Shared="False" Style="{StaticResource ModernContextMenuStyle}">
-            <MenuItem Header="Запустить"
-                      Style="{StaticResource ModernMenuItemStyle}"
-                      Command="{Binding PlacementTarget.Tag.LaunchAppCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
-                <MenuItem.Icon>
-                    <Path Data="{StaticResource IconPlay}" Fill="{StaticResource BrushPurpleSoft}" Stretch="Uniform" Width="11" Height="11" />
-                </MenuItem.Icon>
-            </MenuItem>
-            <MenuItem Header="Запустить от имени администратора"
-                      Style="{StaticResource ModernMenuItemStyle}"
-                      Command="{Binding PlacementTarget.Tag.LaunchAppAsAdminCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
-                <MenuItem.Icon>
-                    <Path Data="{StaticResource IconShield}" Fill="{StaticResource BrushWarningSoft}" Stretch="Uniform" Width="12" Height="12" />
-                </MenuItem.Icon>
-            </MenuItem>
-            <Separator Style="{StaticResource ModernMenuSeparatorStyle}" />
-            <MenuItem Header="Редактировать..."
-                      Style="{StaticResource ModernMenuItemStyle}"
-                      Command="{Binding PlacementTarget.Tag.EditAppCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
-                <MenuItem.Icon>
-                    <Path Data="{StaticResource IconEdit}" Fill="{StaticResource BrushCyanSoft}" Stretch="Uniform" Width="12" Height="12" />
-                </MenuItem.Icon>
-            </MenuItem>
-            <MenuItem Header="Открыть папку программы"
-                      Style="{StaticResource ModernMenuItemStyle}"
-                      Command="{Binding PlacementTarget.Tag.OpenAppFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
-                <MenuItem.Icon>
-                    <Path Data="{StaticResource IconFolder}" Fill="{StaticResource BrushBlueSoft}" Stretch="Uniform" Width="12" Height="12" />
-                </MenuItem.Icon>
-            </MenuItem>
-            <MenuItem Header="Копировать относительный путь"
-                      Style="{StaticResource ModernMenuItemStyle}"
-                      Command="{Binding PlacementTarget.Tag.CopyRelativePathCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
-                <MenuItem.Icon>
-                    <Path Data="{StaticResource IconCopy}" Fill="{StaticResource BrushTextMuted}" Stretch="Uniform" Width="12" Height="12" />
-                </MenuItem.Icon>
-            </MenuItem>
-            <Separator Style="{StaticResource ModernMenuSeparatorStyle}" />
-            <MenuItem Header="Удалить из каталога (файл сохранится)"
-                      Foreground="{StaticResource BrushDangerSoft}"
-                      Style="{StaticResource ModernMenuItemStyle}"
-                      Command="{Binding PlacementTarget.Tag.DeleteAppCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
-                <MenuItem.Icon>
-                    <Path Data="{StaticResource IconTrash}" Fill="{StaticResource BrushDangerSoft}" Stretch="Uniform" Width="12" Height="12" />
-                </MenuItem.Icon>
-            </MenuItem>
-        </ContextMenu>
-
-        <!-- Compact Card Launch Button -->
-        <Style x:Key="CardLaunchButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
-            <Setter Property="Height" Value="32" />
-            <Setter Property="Padding" Value="12,0" />
-            <Setter Property="FontSize" Value="12" />
+    <Window.Style>
+        <Style TargetType="Window">
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{StaticResource BrushBorderSubtle}" />
+            <Style.Triggers>
+                <Trigger Property="WindowState" Value="Maximized">
+                    <Setter Property="BorderThickness" Value="7" />
+                    <Setter Property="BorderBrush" Value="{StaticResource BrushBgDeep}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
+    </Window.Style>
 
-        <!-- Sidebar Category Navigation Button -->
-        <Style x:Key="CategoryNavButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="Margin" Value="0,1.5" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="FocusVisualStyle" Value="{StaticResource EmptyFocusVisual}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="NavBg"
-                                Background="Transparent"
-                                BorderBrush="Transparent"
-                                BorderThickness="1"
-                                CornerRadius="9"
-                                Height="39"
-                                Padding="10,0,10,0">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="26" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+    <Grid Background="{StaticResource BrushBgDeep}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="42" />
+            <RowDefinition Height="1" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-                                <!-- Active vertical accent indicator -->
-                                <Border x:Name="ActiveBar"
-                                        Width="3"
-                                        Height="20"
-                                        CornerRadius="1.5"
-                                        Background="{StaticResource BrushAccentVerticalGradient}"
-                                        Margin="-10,0,7,0"
-                                        VerticalAlignment="Center"
-                                        Visibility="Collapsed" />
+        <!-- Custom Modern Title Bar -->
+        <Grid Grid.Row="0" Background="#0C0F17">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
 
-                                <!-- Category Icon -->
-                                <Path x:Name="CatIcon"
-                                      Grid.Column="1"
-                                      Data="{Binding IconKey, Converter={StaticResource ResourceKeyToGeometryConverter}}"
-                                      Fill="{StaticResource BrushTextMuted}"
-                                      Stretch="Uniform"
-                                      Width="15"
-                                      Height="15"
-                                      HorizontalAlignment="Left"
-                                      VerticalAlignment="Center" />
+            <!-- Brand Identity -->
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                <Image Source="pack://application:,,,/Assets/hasberd-256.png" Width="21" Height="21" Margin="0,0,9,0" RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock Text="HASBERD TOOLKIT" FontFamily="{StaticResource AppDisplayFontFamily}" FontSize="13" FontWeight="Bold" Foreground="{StaticResource BrushTextPrimary}" VerticalAlignment="Center" />
+                <Border CornerRadius="4" Padding="5,1" Margin="8,0,0,0" Background="#247C3AED" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding AppVersion}" FontSize="9.5" FontWeight="Bold" Foreground="#C4B5FD" />
+                </Border>
+                <TextBlock Text="Portable Launcher &amp; Install Manager" FontSize="11" Foreground="{StaticResource BrushTextSubtle}" VerticalAlignment="Center" Margin="10,0,0,0" />
+            </StackPanel>
 
-                                <!-- Category Name -->
-                                <TextBlock x:Name="CatLabel"
-                                           Grid.Column="2"
-                                           Text="{Binding DisplayName}"
-                                           FontSize="12.8"
-                                           FontWeight="Medium"
-                                           Foreground="{StaticResource BrushTextSecondary}"
-                                           TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center" />
-
-                                <!-- Item Count Pill -->
-                                <Border x:Name="CountBadge"
-                                        Grid.Column="3"
-                                        Background="#171C2A"
-                                        CornerRadius="6"
-                                        Padding="7,2"
-                                        MinWidth="24"
-                                        VerticalAlignment="Center">
-                                    <TextBlock x:Name="CountText"
-                                               Text="{Binding Count}"
-                                               FontSize="11"
-                                               FontWeight="SemiBold"
-                                               Foreground="{StaticResource BrushTextMuted}"
-                                               HorizontalAlignment="Center" />
-                                </Border>
-                            </Grid>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="NavBg" Property="Background" Value="#171C2B" />
-                                <Setter TargetName="CatLabel" Property="Foreground" Value="{StaticResource BrushTextPrimary}" />
-                            </Trigger>
-                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter TargetName="NavBg" Property="Background" Value="#207C3AED" />
-                                <Setter TargetName="NavBg" Property="BorderBrush" Value="#558B5CF6" />
-                                <Setter TargetName="ActiveBar" Property="Visibility" Value="Visible" />
-                                <Setter TargetName="CatIcon" Property="Fill" Value="{Binding AccentHex, Converter={StaticResource HexToBrushConverter}}" />
-                                <Setter TargetName="CatLabel" Property="Foreground" Value="#FFFFFF" />
-                                <Setter TargetName="CatLabel" Property="FontWeight" Value="SemiBold" />
-                                <Setter TargetName="CountBadge" Property="Background" Value="#3A7C3AED" />
-                                <Setter TargetName="CountText" Property="Foreground" Value="#E9D5FF" />
-                            </DataTrigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Clickable USB Status Pill in Header -->
-        <Style x:Key="UsbHeaderPillStyle" TargetType="Button">
-            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="FocusVisualStyle" Value="{StaticResource EmptyFocusVisual}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="PillBorder"
-                                Background="#151A28"
-                                BorderBrush="#262F46"
-                                BorderThickness="1"
-                                CornerRadius="10"
-                                Padding="12,6">
-                            <ContentPresenter VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="PillBorder" Property="Background" Value="#1C2336" />
-                                <Setter TargetName="PillBorder" Property="BorderBrush" Value="#46557A" />
-                            </Trigger>
-                            <DataTrigger Binding="{Binding IsDriveAvailable}" Value="False">
-                                <Setter TargetName="PillBorder" Property="Background" Value="#26EF4444" />
-                                <Setter TargetName="PillBorder" Property="BorderBrush" Value="#88EF4444" />
-                            </DataTrigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </Window.Resources>
-
-    <!-- Outer Shell Frame (compensates maximize overflow cleanly) -->
-    <Border x:Name="OuterShellBorder" Background="{StaticResource BrushBgDeep}" BorderBrush="{StaticResource BrushBorderDefault}">
-        <Border.Style>
-            <Style TargetType="Border">
-                <Setter Property="Margin" Value="0" />
-                <Setter Property="BorderThickness" Value="1" />
-                <Style.Triggers>
-                    <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
-                        <Setter Property="Margin" Value="7" />
-                        <Setter Property="BorderThickness" Value="0" />
-                    </DataTrigger>
-                </Style.Triggers>
-            </Style>
-        </Border.Style>
-
-        <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="2" />     <!-- Signature purple-blue-cyan top line -->
-                <RowDefinition Height="64" />    <!-- Header bar -->
-                <RowDefinition Height="1" />     <!-- Subtle glow hairline -->
-                <RowDefinition Height="*" />     <!-- Sidebar + Main workspace -->
-                <RowDefinition Height="34" />    <!-- Footer status bar -->
-            </Grid.RowDefinitions>
-
-            <!-- Top Gradient Line -->
-            <Rectangle Grid.Row="0" Fill="{StaticResource BrushAccentGradient}" />
-
-            <!-- ==================== HEADER BAR ==================== -->
-            <Grid Grid.Row="1" Background="{StaticResource BrushBgShell}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <!-- Brand Identity + Version -->
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
-                    <Image Source="pack://application:,,,/Assets/hasberd-256.png"
-                           Width="34"
-                           Height="34"
-                           RenderOptions.BitmapScalingMode="HighQuality"
-                           VerticalAlignment="Center"
-                           Margin="0,0,12,0" />
-                    <StackPanel VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding AppTitle}"
-                                       FontFamily="{StaticResource AppDisplayFontFamily}"
-                                       FontSize="15.5"
-                                       FontWeight="Bold"
-                                       Foreground="{StaticResource BrushTextPrimary}"
-                                       VerticalAlignment="Center" />
-                            <Border Background="{StaticResource BrushPurpleDim}"
-                                    BorderBrush="#558B5CF6"
-                                    BorderThickness="1"
-                                    CornerRadius="5"
-                                    Padding="6,1.5"
-                                    Margin="9,0,0,0"
-                                    VerticalAlignment="Center">
-                                <TextBlock Text="{Binding AppVersion}"
-                                           FontFamily="{StaticResource AppMonoFontFamily}"
-                                           FontSize="10.5"
-                                           FontWeight="SemiBold"
-                                           Foreground="{StaticResource BrushPurpleSoft}" />
-                            </Border>
-                        </StackPanel>
-                        <TextBlock Text="{Binding AppSubtitle}"
-                                   FontSize="9.8"
-                                   FontWeight="SemiBold"
-                                   Foreground="{StaticResource BrushCyanSoft}"
-                                   Opacity="0.88"
-                                   Margin="0,1,0,0" />
+            <!-- Live Profile Switcher + USB Pill (interactive in chrome) -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+                <!-- Live Basic / Advanced Segmented Switcher -->
+                <Border Background="#151A28" BorderBrush="{StaticResource BrushBorderDefault}" BorderThickness="1" CornerRadius="7" Padding="2" Margin="0,0,10,0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton GroupName="HeaderProfile" Content="Basic" Style="{StaticResource ProfileSegmentRadioStyle}" Padding="10,3" FontSize="11"
+                                     ToolTip="Обычный пользователь (Shared + Basic)"
+                                     IsChecked="{Binding IsBasicProfile, Mode=OneWay}"
+                                     Command="{Binding SwitchProfileCommand}" CommandParameter="Basic" />
+                        <RadioButton GroupName="HeaderProfile" Content="Advanced" Style="{StaticResource ProfileSegmentRadioStyle}" Padding="10,3" FontSize="11"
+                                     ToolTip="Продвинутый пользователь (Shared + Advanced)"
+                                     IsChecked="{Binding IsAdvancedProfile, Mode=OneWay}"
+                                     Command="{Binding SwitchProfileCommand}" CommandParameter="Advanced" />
                     </StackPanel>
-                </StackPanel>
+                </Border>
 
-                <!-- USB Status & Free Space Indicator Pill -->
-                <Button Grid.Column="2"
-                        Style="{StaticResource UsbHeaderPillStyle}"
-                        Command="{Binding OpenUsbInfoCommand}"
-                        ToolTip="{Binding DriveVolumeTooltip}"
-                        VerticalAlignment="Center"
-                        Margin="0,0,12,0">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <!-- Status Dot -->
-                        <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center">
+                <!-- USB Status Pill -->
+                <Button Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" FontSize="10.5" Margin="0,0,10,0" VerticalAlignment="Center"
+                        Command="{Binding OpenUsbInfoCommand}" ToolTip="{Binding DriveSpaceText}">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center">
                             <Ellipse.Style>
                                 <Style TargetType="Ellipse">
-                                    <Setter Property="Fill" Value="{StaticResource BrushSuccess}" />
+                                    <Setter Property="Fill" Value="#10B981" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsLowSpace}" Value="True">
-                                            <Setter Property="Fill" Value="{StaticResource BrushWarning}" />
+                                            <Setter Property="Fill" Value="#F59E0B" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding IsCriticalSpace}" Value="True">
-                                            <Setter Property="Fill" Value="{StaticResource BrushDanger}" />
+                                            <Setter Property="Fill" Value="#EF4444" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding IsDriveAvailable}" Value="False">
-                                            <Setter Property="Fill" Value="{StaticResource BrushDanger}" />
+                                            <Setter Property="Fill" Value="#EF4444" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </Ellipse.Style>
                         </Ellipse>
-
-                        <!-- USB Icon & Drive Label -->
-                        <Path Data="{StaticResource IconUsb}"
-                              Fill="{StaticResource BrushCyanSoft}"
-                              Stretch="Uniform"
-                              Width="14"
-                              Height="14"
-                              Margin="0,0,7,0"
-                              VerticalAlignment="Center" />
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding DriveStatusText}"
-                                       FontSize="11.8"
-                                       FontWeight="SemiBold"
-                                       Foreground="{StaticResource BrushTextPrimary}" />
-                            <TextBlock Text="Ventoy USB"
-                                       FontSize="9.8"
-                                       Foreground="{StaticResource BrushTextSubtle}" />
-                        </StackPanel>
-
-                        <Border Width="1" Height="24" Background="{StaticResource BrushBorderDefault}" Margin="13,0" />
-
-                        <!-- Free Space Progress Bar -->
-                        <StackPanel Width="148" VerticalAlignment="Center">
-                            <Grid Margin="0,0,0,4">
-                                <TextBlock Text="Свободно" FontSize="9.8" Foreground="{StaticResource BrushTextSubtle}" />
-                                <TextBlock Text="{Binding FreeSpaceText}"
-                                           FontSize="10.5"
-                                           FontWeight="SemiBold"
-                                           Foreground="{StaticResource BrushTextSecondary}"
-                                           HorizontalAlignment="Right" />
-                            </Grid>
-                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding UsedSpacePercent, Mode=OneWay}" Height="6">
-                                <ProgressBar.Template>
-                                    <ControlTemplate TargetType="ProgressBar">
-                                        <Border x:Name="PART_Track"
-                                                Background="#0B0D14"
-                                                CornerRadius="3"
-                                                ClipToBounds="True">
-                                            <Border x:Name="PART_Indicator"
-                                                    HorizontalAlignment="Left"
-                                                    CornerRadius="3"
-                                                    Background="{StaticResource BrushStorageBarNormal}" />
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding IsLowSpace}" Value="True">
-                                                <Setter TargetName="PART_Indicator" Property="Background" Value="{StaticResource BrushStorageBarWarning}" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding IsCriticalSpace}" Value="True">
-                                                <Setter TargetName="PART_Indicator" Property="Background" Value="{StaticResource BrushStorageBarCritical}" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding IsDriveAvailable}" Value="False">
-                                                <Setter TargetName="PART_Indicator" Property="Background" Value="{StaticResource BrushStorageBarCritical}" />
-                                            </DataTrigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </ProgressBar.Template>
-                            </ProgressBar>
-                        </StackPanel>
+                        <TextBlock Text="{Binding DriveBadgeText}" Foreground="{StaticResource BrushTextSecondary}" />
                     </StackPanel>
                 </Button>
 
-                <!-- Utility Icons & Window Caption Buttons -->
-                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
-                    <!-- Event / Error Logs -->
-                    <Grid WindowChrome.IsHitTestVisibleInChrome="True" Margin="0,0,2,0">
-                        <Button Style="{StaticResource GhostIconButtonStyle}"
-                                Command="{Binding OpenLogsCommand}"
-                                ToolTip="Журнал событий и ошибок (Ctrl+L)">
-                            <Path Data="{StaticResource IconLog}"
-                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  Stretch="Uniform"
-                                  Width="15"
-                                  Height="15" />
+                <!-- Tray & Caption Buttons -->
+                <Button Style="{StaticResource WindowCaptionButtonStyle}" Width="38" Height="42" ToolTip="Свернуть в системный трей"
+                        Command="{Binding MinimizeToTrayCommand}">
+                    <Path Data="{StaticResource IconTray}" Fill="{StaticResource BrushTextMuted}" Width="12" Height="12" Stretch="Uniform" />
+                </Button>
+                <Button Style="{StaticResource WindowCaptionButtonStyle}" Width="40" Height="42" ToolTip="Свернуть" Click="OnMinimizeClick">
+                    <Path Data="{StaticResource IconMinimize}" Fill="{StaticResource BrushTextMuted}" Width="11" Height="11" Stretch="Uniform" />
+                </Button>
+                <Button Style="{StaticResource WindowCaptionButtonStyle}" Width="40" Height="42" ToolTip="Развернуть / Восстановить" Click="OnMaximizeRestoreClick">
+                    <Path Data="{StaticResource IconMaximize}" Fill="{StaticResource BrushTextMuted}" Width="10" Height="10" Stretch="Uniform" />
+                </Button>
+                <Button Style="{StaticResource WindowCloseButtonStyle}" Width="42" Height="42" ToolTip="Закрыть" Click="OnCloseClick">
+                    <Path Data="{StaticResource IconClose}" Fill="{StaticResource BrushTextMuted}" Width="10" Height="10" Stretch="Uniform" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Glowing Gradient Line -->
+        <Rectangle Grid.Row="1" Fill="{StaticResource BrushHeaderGlowLine}" />
+
+        <!-- Main Shell: Sidebar + Content Workspace -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="244" />
+                <ColumnDefinition Width="1" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT SIDEBAR -->
+            <Grid Grid.Column="0" Background="{StaticResource BrushBgShell}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="4,6,4,10">
+                    <StackPanel>
+                        <!-- OVERVIEW -->
+                        <TextBlock Text="OVERVIEW" Style="{StaticResource SidebarSectionLabelStyle}" Margin="12,6,12,4" />
+                        <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavRadioStyle}"
+                                     IsChecked="{Binding ActiveSection, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=Overview, Mode=OneWay}"
+                                     Command="{Binding NavigateCommand}" CommandParameter="Overview">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconHome}" Fill="#A78BFA" Width="14" Height="14" Stretch="Uniform" Margin="0,0,9,0" />
+                                <TextBlock Text="Обзор и USB" />
+                            </StackPanel>
+                        </RadioButton>
+
+                        <!-- PROFILES -->
+                        <TextBlock Text="PROFILES" Style="{StaticResource SidebarSectionLabelStyle}" />
+                        <RadioButton GroupName="SidebarProfile" Style="{StaticResource SidebarNavRadioStyle}"
+                                     IsChecked="{Binding IsBasicProfile, Mode=OneWay}"
+                                     Command="{Binding SwitchProfileCommand}" CommandParameter="Basic">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconUser}" Fill="#8B5CF6" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0" />
+                                    <TextBlock Text="Обычный (Basic)" />
+                                </StackPanel>
+                            </Grid>
+                        </RadioButton>
+                        <RadioButton GroupName="SidebarProfile" Style="{StaticResource SidebarNavRadioStyle}"
+                                     IsChecked="{Binding IsAdvancedProfile, Mode=OneWay}"
+                                     Command="{Binding SwitchProfileCommand}" CommandParameter="Advanced">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconUserStar}" Fill="#22D3EE" Width="14" Height="14" Stretch="Uniform" Margin="0,0,9,0" />
+                                    <TextBlock Text="Продвинутый (Adv)" />
+                                </StackPanel>
+                            </Grid>
+                        </RadioButton>
+
+                        <!-- APPLICATIONS -->
+                        <TextBlock Text="APPLICATIONS" Style="{StaticResource SidebarSectionLabelStyle}" />
+                        <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavRadioStyle}"
+                                     IsChecked="{Binding ActiveSection, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=Catalog, Mode=OneWay}"
+                                     Command="{Binding NavigateCommand}" CommandParameter="Catalog">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconCategoryAll}" Fill="#8B5CF6" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0" />
+                                    <TextBlock Text="Каталог программ" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding ProfileTotalCount}" HorizontalAlignment="Right" FontSize="10.5" Foreground="{StaticResource BrushTextSubtle}" />
+                            </Grid>
+                        </RadioButton>
+                        <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavRadioStyle}"
+                                     IsChecked="{Binding ActiveSection, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=Browsers, Mode=OneWay}"
+                                     Command="{Binding NavigateCommand}" CommandParameter="Browsers">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconCategoryBrowsers}" Fill="#38BDF8" Width="14" Height="14" Stretch="Uniform" Margin="0,0,9,0" />
+                                    <TextBlock Text="Браузеры и поиск" />
+                                </StackPanel>
+                                <Border HorizontalAlignment="Right" CornerRadius="8" Padding="5,0" Background="#2438BDF8"
+                                        Visibility="{Binding SelectedBrowsersCount, Converter={StaticResource PositiveIntToVisibilityConverter}}">
+                                    <TextBlock Text="{Binding SelectedBrowsersCount}" FontSize="9.5" FontWeight="Bold" Foreground="#38BDF8" />
+                                </Border>
+                            </Grid>
+                        </RadioButton>
+                        <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavRadioStyle}"
+                                     IsChecked="{Binding ActiveSection, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=VcRuntimes, Mode=OneWay}"
+                                     Command="{Binding NavigateCommand}" CommandParameter="VcRuntimes">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconRuntime}" Fill="#22D3EE" Width="14" Height="14" Stretch="Uniform" Margin="0,0,9,0" />
+                                <TextBlock Text="Visual C++ Runtimes" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavRadioStyle}"
+                                     IsChecked="{Binding ActiveSection, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=Drivers, Mode=OneWay}"
+                                     Command="{Binding NavigateCommand}" CommandParameter="Drivers">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconChip}" Fill="#60A5FA" Width="14" Height="14" Stretch="Uniform" Margin="0,0,9,0" />
+                                    <TextBlock Text="Драйверы и скрипты" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding DriverFilesCount}" HorizontalAlignment="Right" FontSize="10.5" Foreground="{StaticResource BrushTextSubtle}" />
+                            </Grid>
+                        </RadioButton>
+
+                        <!-- Dynamic Category Quick Filters (for active profile) -->
+                        <Expander Header="Категории профиля" IsExpanded="False" Margin="8,4,8,2" Foreground="{StaticResource BrushTextMuted}" FontSize="11">
+                            <ItemsControl ItemsSource="{Binding Categories}" Margin="0,2,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource SidebarUtilityButtonStyle}" Padding="8,5" Margin="0,1"
+                                                Command="{Binding DataContext.SelectCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}">
+                                            <Grid>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Data="{Binding IconKey, Converter={StaticResource ResourceKeyToGeometryConverter}}"
+                                                          Fill="{Binding AccentHex, Converter={StaticResource HexToBrushConverter}}"
+                                                          Width="12" Height="12" Stretch="Uniform" Margin="0,0,8,0" />
+                                                    <TextBlock Text="{Binding DisplayName}" FontSize="11.5" />
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding Count}" HorizontalAlignment="Right" FontSize="10" Foreground="{StaticResource BrushTextSubtle}" />
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Expander>
+
+                        <!-- INSTALLATION -->
+                        <TextBlock Text="INSTALLATION" Style="{StaticResource SidebarSectionLabelStyle}" />
+                        <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavRadioStyle}"
+                                     IsChecked="{Binding ActiveSection, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=InstallCenter, Mode=OneWay}"
+                                     Command="{Binding NavigateCommand}" CommandParameter="InstallCenter">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconDownload}" Fill="#A78BFA" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0" />
+                                <TextBlock Text="Центр установки" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavRadioStyle}"
+                                     IsChecked="{Binding ActiveSection, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=InstallQueue, Mode=OneWay}"
+                                     Command="{Binding NavigateCommand}" CommandParameter="InstallQueue">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconQueue}" Fill="#22D3EE" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0" />
+                                    <TextBlock Text="Очередь установки" />
+                                </StackPanel>
+                                <Border HorizontalAlignment="Right" CornerRadius="8" Padding="5,0" Background="#267C3AED"
+                                        Visibility="{Binding QueueCount, Converter={StaticResource PositiveIntToVisibilityConverter}}">
+                                    <TextBlock Text="{Binding QueueCount}" FontSize="9.5" FontWeight="Bold" Foreground="#C4B5FD" />
+                                </Border>
+                            </Grid>
+                        </RadioButton>
+                        <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavRadioStyle}"
+                                     IsChecked="{Binding ActiveSection, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=InstallHistory, Mode=OneWay}"
+                                     Command="{Binding NavigateCommand}" CommandParameter="InstallHistory">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconHistory}" Fill="#60A5FA" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0" />
+                                <TextBlock Text="История установок" />
+                            </StackPanel>
+                        </RadioButton>
+
+                        <!-- MANAGEMENT -->
+                        <TextBlock Text="MANAGEMENT" Style="{StaticResource SidebarSectionLabelStyle}" />
+                        <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavRadioStyle}"
+                                     IsChecked="{Binding ActiveSection, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=Sources, Mode=OneWay}"
+                                     Command="{Binding NavigateCommand}" CommandParameter="Sources">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconLink}" Fill="#34D399" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0" />
+                                <TextBlock Text="Источники (sources)" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavRadioStyle}"
+                                     IsChecked="{Binding ActiveSection, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=ManageApps, Mode=OneWay}"
+                                     Command="{Binding NavigateCommand}" CommandParameter="ManageApps">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconManage}" Fill="#C084FC" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0" />
+                                <TextBlock Text="Управление каталогом" />
+                            </StackPanel>
+                        </RadioButton>
+                        <Button Style="{StaticResource SidebarUtilityButtonStyle}" Margin="6,1" Padding="10,7"
+                                Command="{Binding ScanProgramsCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconScan}" Fill="#22D3EE" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0" />
+                                <TextBlock Text="Сканировать USB" FontSize="12.5" />
+                            </StackPanel>
                         </Button>
-                        <Border Background="{StaticResource BrushDanger}"
-                                CornerRadius="7"
-                                MinWidth="14"
-                                Height="14"
-                                Padding="3,0"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Top"
-                                Margin="0,1,1,0"
-                                IsHitTestVisible="False"
-                                Visibility="{Binding HasSessionErrors, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <TextBlock Text="{Binding SessionErrorCount}"
-                                       FontSize="9"
-                                       FontWeight="Bold"
-                                       Foreground="#FFFFFF"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
-                        </Border>
-                    </Grid>
 
-                    <!-- Settings -->
-                    <Button Style="{StaticResource GhostIconButtonStyle}"
-                            WindowChrome.IsHitTestVisibleInChrome="True"
-                            Command="{Binding OpenSettingsCommand}"
-                            ToolTip="Настройки интерфейса и трея (Ctrl+,)"
-                            Margin="0,0,4,0">
-                        <Path Data="{StaticResource IconSettings}"
-                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                              Stretch="Uniform"
-                              Width="15"
-                              Height="15" />
-                    </Button>
+                        <!-- SYSTEM -->
+                        <TextBlock Text="SYSTEM" Style="{StaticResource SidebarSectionLabelStyle}" />
+                        <Button Style="{StaticResource SidebarUtilityButtonStyle}" Margin="6,1" Padding="10,7"
+                                Command="{Binding OpenUsbInfoCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconUsb}" Fill="#60A5FA" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0" />
+                                <TextBlock Text="USB / Ventoy / ISO" FontSize="12.5" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarUtilityButtonStyle}" Margin="6,1" Padding="10,7"
+                                Command="{Binding OpenLogsCommand}">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconLog}" Fill="#94A3B8" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0" />
+                                    <TextBlock Text="Логи (Data/Logs)" FontSize="12.5" />
+                                </StackPanel>
+                                <Border HorizontalAlignment="Right" CornerRadius="8" Padding="5,0" Background="#36EF4444"
+                                        Visibility="{Binding SessionErrorCount, Converter={StaticResource PositiveIntToVisibilityConverter}}">
+                                    <TextBlock Text="{Binding SessionErrorCount}" FontSize="9.5" FontWeight="Bold" Foreground="#F87171" />
+                                </Border>
+                            </Grid>
+                        </Button>
+                        <Button Style="{StaticResource SidebarUtilityButtonStyle}" Margin="6,1" Padding="10,7"
+                                Command="{Binding OpenSettingsCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconSettings}" Fill="#94A3B8" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0" />
+                                <TextBlock Text="Настройки" FontSize="12.5" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </ScrollViewer>
 
-                    <Border Width="1" Height="20" Background="{StaticResource BrushBorderDefault}" Margin="4,0,6,0" />
-
-                    <!-- Minimize to System Tray -->
-                    <Button Style="{StaticResource WindowCaptionButtonStyle}"
-                            Command="{Binding MinimizeToTrayCommand}"
-                            ToolTip="Свернуть в системный трей">
-                        <Path Data="{StaticResource IconTray}"
-                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                              Stretch="Uniform"
-                              Width="13"
-                              Height="13" />
-                    </Button>
-
-                    <!-- Minimize -->
-                    <Button Style="{StaticResource WindowCaptionButtonStyle}"
-                            Click="OnMinimizeClick"
-                            ToolTip="Свернуть">
-                        <Path Data="{StaticResource IconMinimize}"
-                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                              Stretch="Uniform"
-                              Width="11"
-                              Height="11" />
-                    </Button>
-
-                    <!-- Maximize / Restore -->
-                    <Button Style="{StaticResource WindowCaptionButtonStyle}"
-                            Click="OnMaximizeRestoreClick"
-                            ToolTip="Развернуть / Восстановить">
-                        <Path Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                              Stretch="Uniform"
-                              Width="11"
-                              Height="11">
-                            <Path.Style>
-                                <Style TargetType="Path">
-                                    <Setter Property="Data" Value="{StaticResource IconMaximize}" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
-                                            <Setter Property="Data" Value="{StaticResource IconRestore}" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Path.Style>
-                        </Path>
-                    </Button>
-
-                    <!-- Close -->
-                    <Button Style="{StaticResource WindowCloseButtonStyle}"
-                            Click="OnCloseClick"
-                            ToolTip="Закрыть">
-                        <Path Data="{StaticResource IconClose}"
-                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                              Stretch="Uniform"
-                              Width="10"
-                              Height="10" />
-                    </Button>
-                </StackPanel>
+                <!-- Sidebar Compact USB Footer -->
+                <Border Grid.Row="1" Margin="10,4,10,10" Padding="11,9" CornerRadius="10"
+                        Background="#151A28" BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="1">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,5">
+                            <TextBlock Text="{Binding DriveBadgeText}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource BrushTextPrimary}" />
+                            <TextBlock Text="{Binding DriveFreeText, StringFormat='{}{0} своб.'}" HorizontalAlignment="Right" FontSize="10" Foreground="{StaticResource BrushTextMuted}" />
+                        </Grid>
+                        <ProgressBar Value="{Binding DriveUsedPercent, Mode=OneWay}" Style="{StaticResource ModernProgressBarStyle}" Height="5" />
+                    </StackPanel>
+                </Border>
             </Grid>
 
-            <!-- Glow Hairline below Header -->
-            <Rectangle Grid.Row="2" Fill="{StaticResource BrushHeaderGlowLine}" />
+            <!-- Divider -->
+            <Rectangle Grid.Column="1" Fill="{StaticResource BrushBorderSubtle}" />
 
-            <!-- ==================== BODY: SIDEBAR + WORKSPACE ==================== -->
-            <Grid Grid.Row="3">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="244" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+            <!-- RIGHT CONTENT AREA -->
+            <Grid Grid.Column="2" Background="{StaticResource BrushBgBase}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
 
-                <!-- LEFT SIDEBAR -->
-                <Border Grid.Column="0"
-                        Background="#0F131D"
-                        BorderBrush="{StaticResource BrushBorderSubtle}"
-                        BorderThickness="0,0,1,0">
+                <!-- Page Header & Global Quick Actions -->
+                <Border Grid.Row="0" Padding="24,14" Background="#0F131D" BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="0,0,0,1">
                     <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
 
-                        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="12,16,12,10">
-                            <StackPanel>
-                                <TextBlock Text="КАТЕГОРИИ"
-                                           FontSize="10.2"
-                                           FontWeight="Bold"
-                                           Foreground="{StaticResource BrushTextSubtle}"
-                                           Margin="10,0,0,8" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="{Binding ActiveSectionTitle}" FontFamily="{StaticResource AppDisplayFontFamily}"
+                                       FontSize="19" FontWeight="Bold" Foreground="{StaticResource BrushTextPrimary}" />
+                            <TextBlock Text="{Binding ActiveSectionSubtitle}" FontSize="11.5" Foreground="{StaticResource BrushTextMuted}"
+                                       TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                        </StackPanel>
 
-                                <ItemsControl ItemsSource="{Binding Categories}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Button Style="{StaticResource CategoryNavButtonStyle}"
-                                                    Command="{Binding DataContext.SelectCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                    CommandParameter="{Binding}" />
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-
-                                <!-- Missing Files Quick Filter Chip -->
-                                <Button Command="{Binding ToggleOnlyMissingCommand}"
-                                        Margin="0,14,0,0"
-                                        Cursor="Hand"
-                                        FocusVisualStyle="{StaticResource EmptyFocusVisual}"
-                                        ToolTip="Показать только программы с отсутствующими EXE-файлами"
-                                        Visibility="{Binding HasAnyMissing, Converter={StaticResource BoolToVisibilityConverter}}">
-                                    <Button.Template>
-                                        <ControlTemplate TargetType="Button">
-                                            <Border x:Name="ChipBorder"
-                                                    Background="#1EF59E0B"
-                                                    BorderBrush="#44F59E0B"
-                                                    BorderThickness="1"
-                                                    CornerRadius="8"
-                                                    Padding="10,8">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="Auto" />
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <Path Data="{StaticResource IconWarning}"
-                                                          Fill="{StaticResource BrushWarningSoft}"
-                                                          Stretch="Uniform"
-                                                          Width="13"
-                                                          Height="13"
-                                                          Margin="0,0,8,0"
-                                                          VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="1"
-                                                               Text="Отсутствуют файлы"
-                                                               FontSize="11.8"
-                                                               FontWeight="Medium"
-                                                               Foreground="{StaticResource BrushWarningSoft}"
-                                                               VerticalAlignment="Center" />
-                                                    <Border Grid.Column="2"
-                                                            Background="#3AF59E0B"
-                                                            CornerRadius="5"
-                                                            Padding="6,1">
-                                                        <TextBlock Text="{Binding MissingCount}"
-                                                                   FontSize="10.5"
-                                                                   FontWeight="Bold"
-                                                                   Foreground="#FDE68A" />
-                                                    </Border>
-                                                </Grid>
-                                            </Border>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="ChipBorder" Property="Background" Value="#30F59E0B" />
-                                                </Trigger>
-                                                <DataTrigger Binding="{Binding OnlyMissingFilter}" Value="True">
-                                                    <Setter TargetName="ChipBorder" Property="Background" Value="#3AEF4444" />
-                                                    <Setter TargetName="ChipBorder" Property="BorderBrush" Value="{StaticResource BrushDangerSoft}" />
-                                                </DataTrigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </Button.Template>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Grid Width="230" Margin="0,0,8,0">
+                                <TextBox x:Name="SearchTextBox"
+                                         Style="{StaticResource ModernTextBoxStyle}"
+                                         Tag="Поиск программ (Ctrl+F)..."
+                                         Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                         Padding="10,6,26,6" />
+                                <Button HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0"
+                                        Width="20" Height="20" Style="{StaticResource GhostIconButtonStyle}"
+                                        Visibility="{Binding HasSearchQuery, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        Command="{Binding ClearSearchCommand}" ToolTip="Очистить поиск (Esc)">
+                                    <Path Data="{StaticResource IconClose}" Fill="{StaticResource BrushTextMuted}" Width="8" Height="8" Stretch="Uniform" />
                                 </Button>
-                            </StackPanel>
-                        </ScrollViewer>
+                            </Grid>
 
-                        <!-- Sidebar Bottom Quick Actions -->
-                        <Border Grid.Row="1"
-                                BorderBrush="{StaticResource BrushBorderSubtle}"
-                                BorderThickness="0,1,0,0"
-                                Padding="12,12,12,12"
-                                Background="#0D1018">
-                            <StackPanel>
-                                <Button Style="{StaticResource PrimaryButtonStyle}"
-                                        Command="{Binding AddAppCommand}"
-                                        Height="37"
-                                        Margin="0,0,0,8"
-                                        ToolTip="Добавить портативную программу через выбор EXE (Ctrl+N)">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Path Data="{StaticResource IconPlus}"
-                                              Fill="#FFFFFF"
-                                              Stretch="Uniform"
-                                              Width="12"
-                                              Height="12"
-                                              Margin="0,0,8,0"
-                                              VerticalAlignment="Center" />
-                                        <TextBlock Text="Добавить программу" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,0"
+                                    Command="{Binding RefreshCommand}" ToolTip="Обновить статусы и USB (F5)">
+                                <Path Data="{StaticResource IconRefresh}" Fill="{StaticResource BrushTextSecondary}" Width="13" Height="13" Stretch="Uniform" />
+                            </Button>
 
-                                <Button Style="{StaticResource SidebarUtilityButtonStyle}"
-                                        Command="{Binding ScanProgramsCommand}"
-                                        ToolTip="Найти незарегистрированные EXE-файлы в папке Programs (без запуска)">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Path Data="{StaticResource IconScan}"
-                                              Fill="{StaticResource BrushCyanSoft}"
-                                              Stretch="Uniform"
-                                              Width="13"
-                                              Height="13"
-                                              Margin="0,0,9,0"
-                                              VerticalAlignment="Center" />
-                                        <TextBlock Text="Сканировать Programs" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-
-                                <Grid Margin="0,2,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="4" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Button Grid.Column="0"
-                                            Style="{StaticResource SidebarUtilityButtonStyle}"
-                                            Command="{Binding OpenProgramsFolderCommand}"
-                                            Padding="8,6"
-                                            ToolTip="Открыть каталог ../Programs в Проводнике">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Path Data="{StaticResource IconFolder}"
-                                                  Fill="{StaticResource BrushPurpleSoft}"
-                                                  Stretch="Uniform"
-                                                  Width="12"
-                                                  Height="12"
-                                                  Margin="0,0,6,0"
-                                                  VerticalAlignment="Center" />
-                                            <TextBlock Text="Programs" FontSize="11.5" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                    </Button>
-                                    <Button Grid.Column="2"
-                                            Style="{StaticResource SidebarUtilityButtonStyle}"
-                                            Command="{Binding OpenDriversFolderCommand}"
-                                            Padding="8,6"
-                                            ToolTip="Открыть каталог ../Drivers (WiFi, Bluetooth, Chipset, Other)">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Path Data="{StaticResource IconChip}"
-                                                  Fill="{StaticResource BrushBlueSoft}"
-                                                  Stretch="Uniform"
-                                                  Width="12"
-                                                  Height="12"
-                                                  Margin="0,0,6,0"
-                                                  VerticalAlignment="Center" />
-                                            <TextBlock Text="Drivers" FontSize="11.5" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                    </Button>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
+                            <Button Style="{StaticResource PrimaryButtonStyle}" Padding="12,6" FontSize="11.5"
+                                    Command="{Binding AddAppCommand}" ToolTip="Добавить новую программу (Ctrl+N)">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconPlus}" Fill="White" Width="11" Height="11" Stretch="Uniform" Margin="0,0,5,0" />
+                                    <TextBlock Text="Добавить" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
                     </Grid>
                 </Border>
 
-                <!-- CENTRAL WORKSPACE -->
-                <Grid Grid.Column="1" Background="{StaticResource BrushBgBase}">
-                    <!-- Subtle ambient glow in upper-left background -->
-                    <Border IsHitTestVisible="False">
-                        <Border.Background>
-                            <RadialGradientBrush Center="0.12,0.02" RadiusX="0.65" RadiusY="0.45">
-                                <GradientStop Color="#167C3AED" Offset="0.0" />
-                                <GradientStop Color="#0806B6D4" Offset="0.55" />
-                                <GradientStop Color="#000D1017" Offset="1.0" />
-                            </RadialGradientBrush>
-                        </Border.Background>
-                    </Border>
-
+                <!-- Non-blocking Migration / Warning Banner -->
+                <Border Grid.Row="1" Padding="18,9" Background="#24F59E0B" BorderBrush="#66F59E0B" BorderThickness="0,0,0,1"
+                        Visibility="{Binding HasWarningBanner, Converter={StaticResource BoolToVisibilityConverter}}">
                     <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" /> <!-- Banners -->
-                            <RowDefinition Height="Auto" /> <!-- Category Header + Search + Actions -->
-                            <RowDefinition Height="*" />    <!-- Program Cards / List / Empty -->
-                        </Grid.RowDefinitions>
-
-                        <!-- Alert Banners -->
-                        <StackPanel Grid.Row="0" Margin="24,14,24,0">
-                            <!-- USB Disconnected Banner -->
-                            <Border Margin="0,0,0,8"
-                                    Padding="14,10"
-                                    CornerRadius="9"
-                                    Background="#28EF4444"
-                                    BorderBrush="#77EF4444"
-                                    BorderThickness="1"
-                                    Visibility="{Binding HasDriveWarning, Converter={StaticResource BoolToVisibilityConverter}}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Path Data="{StaticResource IconWarning}"
-                                          Fill="{StaticResource BrushDangerSoft}"
-                                          Stretch="Uniform"
-                                          Width="16"
-                                          Height="16"
-                                          Margin="0,0,10,0"
-                                          VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1"
-                                               Text="{Binding DriveWarningBannerText}"
-                                               FontSize="12.5"
-                                               Foreground="#FECACA"
-                                               TextWrapping="Wrap"
-                                               VerticalAlignment="Center" />
-                                    <Button Grid.Column="2"
-                                            Content="Повторить"
-                                            Style="{StaticResource SecondaryButtonStyle}"
-                                            Command="{Binding RefreshCommand}"
-                                            Padding="10,5"
-                                            FontSize="11.5"
-                                            Margin="12,0,0,0" />
-                                </Grid>
-                            </Border>
-
-                            <!-- Config Warning Banner -->
-                            <Border Margin="0,0,0,4"
-                                    Padding="14,9"
-                                    CornerRadius="9"
-                                    Background="{StaticResource BrushWarningDim}"
-                                    BorderBrush="#66F59E0B"
-                                    BorderThickness="1"
-                                    Visibility="{Binding HasConfigWarning, Converter={StaticResource BoolToVisibilityConverter}}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Path Data="{StaticResource IconInfo}"
-                                          Fill="{StaticResource BrushWarningSoft}"
-                                          Stretch="Uniform"
-                                          Width="15"
-                                          Height="15"
-                                          Margin="0,0,10,0"
-                                          VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1"
-                                               Text="{Binding ConfigWarningText}"
-                                               FontSize="12"
-                                               Foreground="#FDE68A"
-                                               TextWrapping="Wrap"
-                                               VerticalAlignment="Center" />
-                                    <Button Grid.Column="2"
-                                            Style="{StaticResource GhostIconButtonStyle}"
-                                            Width="24"
-                                            Height="24"
-                                            Command="{Binding DismissConfigWarningCommand}"
-                                            ToolTip="Скрыть уведомление"
-                                            Margin="8,0,0,0">
-                                        <Path Data="{StaticResource IconClose}"
-                                              Fill="#FDE68A"
-                                              Stretch="Uniform"
-                                              Width="9"
-                                              Height="9" />
-                                    </Button>
-                                </Grid>
-                            </Border>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconWarning}" Fill="#FBBF24" Width="14" Height="14" Stretch="Uniform" Margin="0,0,8,0" />
+                            <TextBlock Text="{Binding WarningBanner}" Foreground="#FEF3C7" FontSize="11.5" TextWrapping="Wrap" />
                         </StackPanel>
-
-                        <!-- Toolbar Header & Search Bar -->
-                        <StackPanel Grid.Row="1" Margin="24,10,24,14">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
-                                <!-- Category Title & Subtitle -->
-                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Border Width="8"
-                                                Height="8"
-                                                CornerRadius="4"
-                                                Background="{Binding ActiveCategoryAccentHex, Converter={StaticResource HexToBrushConverter}}"
-                                                Margin="0,2,10,0"
-                                                VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding ActiveCategoryTitle}"
-                                                   FontFamily="{StaticResource AppDisplayFontFamily}"
-                                                   FontSize="21"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{StaticResource BrushTextPrimary}"
-                                                   TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                    <TextBlock Text="{Binding ActiveCategorySubtitle}"
-                                               FontSize="12.2"
-                                               Foreground="{StaticResource BrushTextMuted}"
-                                               Margin="18,2,0,0" />
-                                </StackPanel>
-
-                                <!-- Right Controls: Sort, View Mode, Refresh -->
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <!-- Sort A-Z / Z-A -->
-                                    <Button Style="{StaticResource SecondaryButtonStyle}"
-                                            Command="{Binding ToggleSortCommand}"
-                                            ToolTip="{Binding SortTooltip}"
-                                            Height="34"
-                                            Padding="11,0"
-                                            Margin="0,0,8,0">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Path Data="{StaticResource IconSort}"
-                                                  Fill="{StaticResource BrushPurpleSoft}"
-                                                  Stretch="Uniform"
-                                                  Width="13"
-                                                  Height="13"
-                                                  Margin="0,0,7,0"
-                                                  VerticalAlignment="Center" />
-                                            <TextBlock Text="{Binding SortLabel}"
-                                                       FontSize="12"
-                                                       FontWeight="SemiBold"
-                                                       VerticalAlignment="Center" />
-                                        </StackPanel>
-                                    </Button>
-
-                                    <!-- View Mode Segmented Switch -->
-                                    <Border Background="#121622"
-                                            BorderBrush="{StaticResource BrushBorderDefault}"
-                                            BorderThickness="1"
-                                            CornerRadius="8"
-                                            Padding="2"
-                                            Height="34"
-                                            Margin="0,0,8,0">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Button Command="{Binding SetCardsViewCommand}"
-                                                    Width="30"
-                                                    Height="28"
-                                                    Cursor="Hand"
-                                                    ToolTip="Вид: карточки"
-                                                    FocusVisualStyle="{StaticResource EmptyFocusVisual}">
-                                                <Button.Template>
-                                                    <ControlTemplate TargetType="Button">
-                                                        <Border x:Name="BtnBg" CornerRadius="6" Background="Transparent">
-                                                            <Path x:Name="BtnIcon"
-                                                                  Data="{StaticResource IconViewGrid}"
-                                                                  Fill="{StaticResource BrushTextMuted}"
-                                                                  Stretch="Uniform"
-                                                                  Width="13"
-                                                                  Height="13"
-                                                                  HorizontalAlignment="Center"
-                                                                  VerticalAlignment="Center" />
-                                                        </Border>
-                                                        <ControlTemplate.Triggers>
-                                                            <DataTrigger Binding="{Binding IsCardsView}" Value="True">
-                                                                <Setter TargetName="BtnBg" Property="Background" Value="#337C3AED" />
-                                                                <Setter TargetName="BtnIcon" Property="Fill" Value="{StaticResource BrushPurpleSoft}" />
-                                                            </DataTrigger>
-                                                            <Trigger Property="IsMouseOver" Value="True">
-                                                                <Setter TargetName="BtnIcon" Property="Fill" Value="#FFFFFF" />
-                                                            </Trigger>
-                                                        </ControlTemplate.Triggers>
-                                                    </ControlTemplate>
-                                                </Button.Template>
-                                            </Button>
-
-                                            <Button Command="{Binding SetListViewCommand}"
-                                                    Width="30"
-                                                    Height="28"
-                                                    Cursor="Hand"
-                                                    ToolTip="Вид: компактный список"
-                                                    FocusVisualStyle="{StaticResource EmptyFocusVisual}">
-                                                <Button.Template>
-                                                    <ControlTemplate TargetType="Button">
-                                                        <Border x:Name="BtnBg" CornerRadius="6" Background="Transparent">
-                                                            <Path x:Name="BtnIcon"
-                                                                  Data="{StaticResource IconViewList}"
-                                                                  Fill="{StaticResource BrushTextMuted}"
-                                                                  Stretch="Uniform"
-                                                                  Width="13"
-                                                                  Height="13"
-                                                                  HorizontalAlignment="Center"
-                                                                  VerticalAlignment="Center" />
-                                                        </Border>
-                                                        <ControlTemplate.Triggers>
-                                                            <DataTrigger Binding="{Binding IsListView}" Value="True">
-                                                                <Setter TargetName="BtnBg" Property="Background" Value="#337C3AED" />
-                                                                <Setter TargetName="BtnIcon" Property="Fill" Value="{StaticResource BrushPurpleSoft}" />
-                                                            </DataTrigger>
-                                                            <Trigger Property="IsMouseOver" Value="True">
-                                                                <Setter TargetName="BtnIcon" Property="Fill" Value="#FFFFFF" />
-                                                            </Trigger>
-                                                        </ControlTemplate.Triggers>
-                                                    </ControlTemplate>
-                                                </Button.Template>
-                                            </Button>
-                                        </StackPanel>
-                                    </Border>
-
-                                    <!-- Refresh -->
-                                    <Button Style="{StaticResource SecondaryButtonStyle}"
-                                            Command="{Binding RefreshCommand}"
-                                            ToolTip="Обновить список программ, иконки и статус USB (F5)"
-                                            Height="34"
-                                            Padding="12,0">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Path Data="{StaticResource IconRefresh}"
-                                                  Fill="{StaticResource BrushCyanSoft}"
-                                                  Stretch="Uniform"
-                                                  Width="13"
-                                                  Height="13"
-                                                  Margin="0,0,7,0"
-                                                  VerticalAlignment="Center" />
-                                            <TextBlock Text="Обновить" FontSize="12" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                    </Button>
-                                </StackPanel>
-                            </Grid>
-
-                            <!-- Search Input Bar -->
-                            <Grid Margin="0,14,0,0">
-                                <TextBox x:Name="SearchTextBox"
-                                         Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
-                                         Style="{StaticResource ModernTextBoxStyle}"
-                                         Height="41"
-                                         Padding="38,8,72,8"
-                                         FontSize="13.2"
-                                         Background="#121622"
-                                         Tag="Поиск программ по названию или описанию..." />
-
-                                <!-- Leading Search Icon -->
-                                <Path Data="{StaticResource IconSearch}"
-                                      Fill="{StaticResource BrushTextSubtle}"
-                                      Stretch="Uniform"
-                                      Width="15"
-                                      Height="15"
-                                      HorizontalAlignment="Left"
-                                      VerticalAlignment="Center"
-                                      Margin="14,0,0,0"
-                                      IsHitTestVisible="False" />
-
-                                <!-- Ctrl+F shortcut hint when empty -->
-                                <Border HorizontalAlignment="Right"
-                                        VerticalAlignment="Center"
-                                        Margin="0,0,12,0"
-                                        Padding="7,2.5"
-                                        CornerRadius="5"
-                                        Background="#1A2031"
-                                        BorderBrush="#29324A"
-                                        BorderThickness="1"
-                                        IsHitTestVisible="False"
-                                        Visibility="{Binding HasSearchQuery, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}">
-                                    <TextBlock Text="Ctrl+F"
-                                               FontFamily="{StaticResource AppMonoFontFamily}"
-                                               FontSize="10"
-                                               Foreground="{StaticResource BrushTextSubtle}" />
-                                </Border>
-
-                                <!-- Clear Search Button -->
-                                <Button Style="{StaticResource GhostIconButtonStyle}"
-                                        Command="{Binding ClearSearchCommand}"
-                                        Width="26"
-                                        Height="26"
-                                        HorizontalAlignment="Right"
-                                        VerticalAlignment="Center"
-                                        Margin="0,0,9,0"
-                                        ToolTip="Очистить поиск (Esc)"
-                                        Visibility="{Binding HasSearchQuery, Converter={StaticResource BoolToVisibilityConverter}}">
-                                    <Path Data="{StaticResource IconClose}"
-                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                          Stretch="Uniform"
-                                          Width="9"
-                                          Height="9" />
-                                </Button>
-                            </Grid>
-                        </StackPanel>
-
-                        <!-- PROGRAM CATALOG -->
-                        <Grid Grid.Row="2">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                          HorizontalScrollBarVisibility="Disabled"
-                                          Padding="24,2,18,24"
-                                          Visibility="{Binding IsEmptyState, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}">
-                                <Grid>
-                                    <!-- ========== CARDS VIEW ========== -->
-                                    <ItemsControl ItemsSource="{Binding VisibleApps}"
-                                                  Visibility="{Binding IsCardsView, Converter={StaticResource BoolToVisibilityConverter}}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <WrapPanel Orientation="Horizontal" />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border x:Name="CardRoot"
-                                                        Width="288"
-                                                        Height="192"
-                                                        Margin="0,0,14,14"
-                                                        CornerRadius="13"
-                                                        BorderThickness="1"
-                                                        ClipToBounds="True"
-                                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                        ContextMenu="{StaticResource AppCardContextMenu}"
-                                                        MouseLeftButtonDown="OnCardMouseLeftButtonDown">
-                                                    <Border.Style>
-                                                        <Style TargetType="Border">
-                                                            <Setter Property="Background" Value="{StaticResource BrushCardBackground}" />
-                                                            <Setter Property="BorderBrush" Value="#232A3E" />
-                                                            <Style.Triggers>
-                                                                <Trigger Property="IsMouseOver" Value="True">
-                                                                    <Setter Property="Background" Value="{StaticResource BrushCardBackgroundHover}" />
-                                                                    <Setter Property="BorderBrush" Value="#887C3AED" />
-                                                                </Trigger>
-                                                                <DataTrigger Binding="{Binding IsMissing}" Value="True">
-                                                                    <Setter Property="Background" Value="{StaticResource BrushCardMissingBackground}" />
-                                                                    <Setter Property="BorderBrush" Value="#55EF4444" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </Border.Style>
-
-                                                    <Grid>
-                                                        <Grid.RowDefinitions>
-                                                            <RowDefinition Height="2.5" />
-                                                            <RowDefinition Height="*" />
-                                                        </Grid.RowDefinitions>
-
-                                                        <!-- Subtle top accent strip colored by category or missing status -->
-                                                        <Border Grid.Row="0" x:Name="CardTopStrip">
-                                                            <Border.Style>
-                                                                <Style TargetType="Border">
-                                                                    <Setter Property="Background" Value="{Binding CategoryAccentHex, Converter={StaticResource HexToBrushConverter}}" />
-                                                                    <Setter Property="Opacity" Value="0.35" />
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding IsMouseOver, ElementName=CardRoot}" Value="True">
-                                                                            <Setter Property="Opacity" Value="0.95" />
-                                                                        </DataTrigger>
-                                                                        <DataTrigger Binding="{Binding IsMissing}" Value="True">
-                                                                            <Setter Property="Background" Value="{StaticResource BrushDanger}" />
-                                                                            <Setter Property="Opacity" Value="0.7" />
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </Border.Style>
-                                                        </Border>
-
-                                                        <Grid Grid.Row="1" Margin="15,13,15,13">
-                                                            <Grid.RowDefinitions>
-                                                                <RowDefinition Height="Auto" />
-                                                                <RowDefinition Height="*" />
-                                                                <RowDefinition Height="Auto" />
-                                                                <RowDefinition Height="Auto" />
-                                                            </Grid.RowDefinitions>
-
-                                                            <!-- Row 0: Icon + Title + Badges -->
-                                                            <Grid Grid.Row="0">
-                                                                <Grid.ColumnDefinitions>
-                                                                    <ColumnDefinition Width="Auto" />
-                                                                    <ColumnDefinition Width="*" />
-                                                                </Grid.ColumnDefinitions>
-
-                                                                <!-- Icon Socket -->
-                                                                <Border Width="46"
-                                                                        Height="46"
-                                                                        CornerRadius="11"
-                                                                        Background="#0E121B"
-                                                                        BorderBrush="#262E44"
-                                                                        BorderThickness="1"
-                                                                        Margin="0,0,12,0"
-                                                                        ToolTip="{Binding PathTooltip}">
-                                                                    <Grid>
-                                                                        <Image Source="{Binding Icon}"
-                                                                               Width="32"
-                                                                               Height="32"
-                                                                               RenderOptions.BitmapScalingMode="HighQuality"
-                                                                               Visibility="{Binding HasIcon, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                                                        <Path Data="{Binding CategoryIconKey, Converter={StaticResource ResourceKeyToGeometryConverter}}"
-                                                                              Fill="{Binding CategoryAccentHex, Converter={StaticResource HexToBrushConverter}}"
-                                                                              Opacity="0.82"
-                                                                              Stretch="Uniform"
-                                                                              Width="21"
-                                                                              Height="21"
-                                                                              HorizontalAlignment="Center"
-                                                                              VerticalAlignment="Center"
-                                                                              Visibility="{Binding HasIcon, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}" />
-                                                                    </Grid>
-                                                                </Border>
-
-                                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                                    <TextBlock Text="{Binding Name}"
-                                                                               FontSize="14"
-                                                                               FontWeight="SemiBold"
-                                                                               Foreground="{StaticResource BrushTextPrimary}"
-                                                                               TextTrimming="CharacterEllipsis"
-                                                                               ToolTip="{Binding Name}" />
-
-                                                                    <WrapPanel Margin="0,5,0,0">
-                                                                        <!-- Category Pill -->
-                                                                        <Border Background="{Binding CategoryBadgeBackgroundHex, Converter={StaticResource HexToBrushConverter}}"
-                                                                                CornerRadius="4.5"
-                                                                                Padding="6,1.5"
-                                                                                Margin="0,0,5,0">
-                                                                            <TextBlock Text="{Binding CategoryDisplayName}"
-                                                                                       FontSize="10"
-                                                                                       FontWeight="SemiBold"
-                                                                                       Foreground="{Binding CategoryAccentHex, Converter={StaticResource HexToBrushConverter}}" />
-                                                                        </Border>
-
-                                                                        <!-- Admin Elevation Indicator -->
-                                                                        <Border Background="#28F59E0B"
-                                                                                CornerRadius="4.5"
-                                                                                Padding="5,1.5"
-                                                                                Margin="0,0,5,0"
-                                                                                ToolTip="Запуск от имени администратора (UAC)"
-                                                                                Visibility="{Binding RunAsAdmin, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                                            <StackPanel Orientation="Horizontal">
-                                                                                <Path Data="{StaticResource IconShieldFilled}"
-                                                                                      Fill="{StaticResource BrushWarningSoft}"
-                                                                                      Stretch="Uniform"
-                                                                                      Width="8.5"
-                                                                                      Height="8.5"
-                                                                                      Margin="0,0,3,0"
-                                                                                      VerticalAlignment="Center" />
-                                                                                <TextBlock Text="ADMIN"
-                                                                                           FontSize="9"
-                                                                                           FontWeight="Bold"
-                                                                                           Foreground="{StaticResource BrushWarningSoft}" />
-                                                                            </StackPanel>
-                                                                        </Border>
-
-                                                                        <!-- CLI Args Indicator -->
-                                                                        <Border Background="#2406B6D4"
-                                                                                CornerRadius="4.5"
-                                                                                Padding="5,1.5"
-                                                                                ToolTip="{Binding ArgumentsTooltip}"
-                                                                                Visibility="{Binding HasArguments, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                                            <TextBlock Text="ARGS"
-                                                                                       FontFamily="{StaticResource AppMonoFontFamily}"
-                                                                                       FontSize="9"
-                                                                                       FontWeight="Bold"
-                                                                                       Foreground="{StaticResource BrushCyanSoft}" />
-                                                                        </Border>
-                                                                    </WrapPanel>
-                                                                </StackPanel>
-                                                            </Grid>
-
-                                                            <!-- Row 1: Short Description -->
-                                                            <TextBlock Grid.Row="1"
-                                                                       Text="{Binding DisplayDescription}"
-                                                                       FontSize="12"
-                                                                       Foreground="{StaticResource BrushTextMuted}"
-                                                                       TextWrapping="Wrap"
-                                                                       TextTrimming="CharacterEllipsis"
-                                                                       MaxHeight="38"
-                                                                       LineHeight="18"
-                                                                       Margin="0,11,0,6"
-                                                                       VerticalAlignment="Top"
-                                                                       ToolTip="{Binding DisplayDescription}" />
-
-                                                            <!-- Row 2: Relative Path / Missing Status -->
-                                                            <Grid Grid.Row="2" Margin="0,0,0,10">
-                                                                <TextBlock Text="{Binding RelativePath}"
-                                                                           FontFamily="{StaticResource AppMonoFontFamily}"
-                                                                           FontSize="10.2"
-                                                                           Foreground="{StaticResource BrushTextSubtle}"
-                                                                           TextTrimming="CharacterEllipsis"
-                                                                           ToolTip="{Binding PathTooltip}"
-                                                                           Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVisibilityConverter}}" />
-
-                                                                <Border Background="#2AEF4444"
-                                                                        BorderBrush="#55EF4444"
-                                                                        BorderThickness="1"
-                                                                        CornerRadius="5"
-                                                                        Padding="7,2.5"
-                                                                        ToolTip="{Binding PathTooltip}"
-                                                                        Visibility="{Binding IsMissing, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                                    <StackPanel Orientation="Horizontal">
-                                                                        <Path Data="{StaticResource IconWarning}"
-                                                                              Fill="{StaticResource BrushDangerSoft}"
-                                                                              Stretch="Uniform"
-                                                                              Width="10.5"
-                                                                              Height="10.5"
-                                                                              Margin="0,0,5,0"
-                                                                              VerticalAlignment="Center" />
-                                                                        <TextBlock Text="Файл не найден"
-                                                                                   FontSize="10.5"
-                                                                                   FontWeight="SemiBold"
-                                                                                   Foreground="{StaticResource BrushDangerSoft}"
-                                                                                   VerticalAlignment="Center" />
-                                                                    </StackPanel>
-                                                                </Border>
-                                                            </Grid>
-
-                                                            <!-- Row 3: Action Buttons -->
-                                                            <Grid Grid.Row="3">
-                                                                <Grid.ColumnDefinitions>
-                                                                    <ColumnDefinition Width="*" />
-                                                                    <ColumnDefinition Width="Auto" />
-                                                                    <ColumnDefinition Width="Auto" />
-                                                                    <ColumnDefinition Width="Auto" />
-                                                                </Grid.ColumnDefinitions>
-
-                                                                <Button Grid.Column="0"
-                                                                        Style="{StaticResource CardLaunchButtonStyle}"
-                                                                        IsEnabled="{Binding IsAvailable}"
-                                                                        ToolTip="{Binding LaunchButtonTooltip}"
-                                                                        Command="{Binding DataContext.LaunchAppCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                        CommandParameter="{Binding}"
-                                                                        Margin="0,0,6,0">
-                                                                    <StackPanel Orientation="Horizontal">
-                                                                        <Path Data="{StaticResource IconPlay}"
-                                                                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                                              Stretch="Uniform"
-                                                                              Width="10"
-                                                                              Height="10"
-                                                                              Margin="0,0,6,0"
-                                                                              VerticalAlignment="Center"
-                                                                              Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                                                        <TextBlock VerticalAlignment="Center">
-                                                                            <TextBlock.Style>
-                                                                                <Style TargetType="TextBlock">
-                                                                                    <Setter Property="Text" Value="Запустить" />
-                                                                                    <Style.Triggers>
-                                                                                        <DataTrigger Binding="{Binding IsMissing}" Value="True">
-                                                                                            <Setter Property="Text" Value="Недоступно" />
-                                                                                        </DataTrigger>
-                                                                                    </Style.Triggers>
-                                                                                </Style>
-                                                                            </TextBlock.Style>
-                                                                        </TextBlock>
-                                                                    </StackPanel>
-                                                                </Button>
-
-                                                                <Button Grid.Column="1"
-                                                                        Style="{StaticResource GhostIconButtonStyle}"
-                                                                        Command="{Binding DataContext.EditAppCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                        CommandParameter="{Binding}"
-                                                                        ToolTip="Редактировать название, описание, категорию и путь"
-                                                                        Margin="0,0,2,0">
-                                                                    <Path Data="{StaticResource IconEdit}"
-                                                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                                          Stretch="Uniform"
-                                                                          Width="13"
-                                                                          Height="13" />
-                                                                </Button>
-
-                                                                <Button Grid.Column="2"
-                                                                        Style="{StaticResource GhostIconButtonStyle}"
-                                                                        Command="{Binding DataContext.OpenAppFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                        CommandParameter="{Binding}"
-                                                                        ToolTip="Открыть папку программы в Проводнике"
-                                                                        Margin="0,0,2,0">
-                                                                    <Path Data="{StaticResource IconFolder}"
-                                                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                                          Stretch="Uniform"
-                                                                          Width="13.5"
-                                                                          Height="13.5" />
-                                                                </Button>
-
-                                                                <Button Grid.Column="3"
-                                                                        Style="{StaticResource DangerIconButtonStyle}"
-                                                                        Command="{Binding DataContext.DeleteAppCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                        CommandParameter="{Binding}"
-                                                                        ToolTip="Удалить из каталога (EXE-файл НЕ удаляется)">
-                                                                    <Path Data="{StaticResource IconTrash}"
-                                                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                                          Stretch="Uniform"
-                                                                          Width="13"
-                                                                          Height="13" />
-                                                                </Button>
-                                                            </Grid>
-                                                        </Grid>
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-
-                                    <!-- ========== COMPACT LIST VIEW ========== -->
-                                    <ItemsControl ItemsSource="{Binding VisibleApps}"
-                                                  Visibility="{Binding IsListView, Converter={StaticResource BoolToVisibilityConverter}}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Margin="0,0,0,8"
-                                                        Padding="14,10"
-                                                        CornerRadius="10"
-                                                        BorderThickness="1"
-                                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                        ContextMenu="{StaticResource AppCardContextMenu}"
-                                                        MouseLeftButtonDown="OnCardMouseLeftButtonDown">
-                                                    <Border.Style>
-                                                        <Style TargetType="Border">
-                                                            <Setter Property="Background" Value="{StaticResource BrushCardBackground}" />
-                                                            <Setter Property="BorderBrush" Value="#232A3E" />
-                                                            <Style.Triggers>
-                                                                <Trigger Property="IsMouseOver" Value="True">
-                                                                    <Setter Property="Background" Value="{StaticResource BrushCardBackgroundHover}" />
-                                                                    <Setter Property="BorderBrush" Value="#887C3AED" />
-                                                                </Trigger>
-                                                                <DataTrigger Binding="{Binding IsMissing}" Value="True">
-                                                                    <Setter Property="Background" Value="{StaticResource BrushCardMissingBackground}" />
-                                                                    <Setter Property="BorderBrush" Value="#55EF4444" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </Border.Style>
-
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="Auto" />
-                                                            <ColumnDefinition Width="1.2*" />
-                                                            <ColumnDefinition Width="150" />
-                                                            <ColumnDefinition Width="1.1*" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                        </Grid.ColumnDefinitions>
-
-                                                        <!-- Icon -->
-                                                        <Border Grid.Column="0"
-                                                                Width="38"
-                                                                Height="38"
-                                                                CornerRadius="9"
-                                                                Background="#0E121B"
-                                                                BorderBrush="#262E44"
-                                                                BorderThickness="1"
-                                                                Margin="0,0,12,0">
-                                                            <Grid>
-                                                                <Image Source="{Binding Icon}"
-                                                                       Width="26"
-                                                                       Height="26"
-                                                                       RenderOptions.BitmapScalingMode="HighQuality"
-                                                                       Visibility="{Binding HasIcon, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                                                <Path Data="{Binding CategoryIconKey, Converter={StaticResource ResourceKeyToGeometryConverter}}"
-                                                                      Fill="{Binding CategoryAccentHex, Converter={StaticResource HexToBrushConverter}}"
-                                                                      Stretch="Uniform"
-                                                                      Width="17"
-                                                                      Height="17"
-                                                                      HorizontalAlignment="Center"
-                                                                      VerticalAlignment="Center"
-                                                                      Visibility="{Binding HasIcon, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}" />
-                                                            </Grid>
-                                                        </Border>
-
-                                                        <!-- Name + Description -->
-                                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                                            <StackPanel Orientation="Horizontal">
-                                                                <TextBlock Text="{Binding Name}"
-                                                                           FontSize="13.5"
-                                                                           FontWeight="SemiBold"
-                                                                           Foreground="{StaticResource BrushTextPrimary}"
-                                                                           TextTrimming="CharacterEllipsis" />
-                                                                <Border Background="#28F59E0B"
-                                                                        CornerRadius="4"
-                                                                        Padding="4,1"
-                                                                        Margin="7,0,0,0"
-                                                                        VerticalAlignment="Center"
-                                                                        Visibility="{Binding RunAsAdmin, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                                    <TextBlock Text="ADMIN" FontSize="8.8" FontWeight="Bold" Foreground="{StaticResource BrushWarningSoft}" />
-                                                                </Border>
-                                                                <Border Background="#2406B6D4"
-                                                                        CornerRadius="4"
-                                                                        Padding="4,1"
-                                                                        Margin="5,0,0,0"
-                                                                        VerticalAlignment="Center"
-                                                                        ToolTip="{Binding ArgumentsTooltip}"
-                                                                        Visibility="{Binding HasArguments, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                                    <TextBlock Text="ARGS" FontFamily="{StaticResource AppMonoFontFamily}" FontSize="8.8" FontWeight="Bold" Foreground="{StaticResource BrushCyanSoft}" />
-                                                                </Border>
-                                                            </StackPanel>
-                                                            <TextBlock Text="{Binding DisplayDescription}"
-                                                                       FontSize="11.6"
-                                                                       Foreground="{StaticResource BrushTextMuted}"
-                                                                       TextTrimming="CharacterEllipsis"
-                                                                       Margin="0,2,0,0" />
-                                                        </StackPanel>
-
-                                                        <!-- Category Pill -->
-                                                        <Border Grid.Column="2"
-                                                                Background="{Binding CategoryBadgeBackgroundHex, Converter={StaticResource HexToBrushConverter}}"
-                                                                CornerRadius="5"
-                                                                Padding="8,3"
-                                                                HorizontalAlignment="Left"
-                                                                VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding CategoryDisplayName}"
-                                                                       FontSize="10.8"
-                                                                       FontWeight="SemiBold"
-                                                                       Foreground="{Binding CategoryAccentHex, Converter={StaticResource HexToBrushConverter}}" />
-                                                        </Border>
-
-                                                        <!-- Path or Missing Badge -->
-                                                        <Grid Grid.Column="3" VerticalAlignment="Center" Margin="0,0,14,0">
-                                                            <TextBlock Text="{Binding RelativePath}"
-                                                                       FontFamily="{StaticResource AppMonoFontFamily}"
-                                                                       FontSize="10.8"
-                                                                       Foreground="{StaticResource BrushTextSubtle}"
-                                                                       TextTrimming="CharacterEllipsis"
-                                                                       ToolTip="{Binding PathTooltip}"
-                                                                       Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                                            <StackPanel Orientation="Horizontal"
-                                                                        Visibility="{Binding IsMissing, Converter={StaticResource BoolToVisibilityConverter}}"
-                                                                        ToolTip="{Binding PathTooltip}">
-                                                                <Path Data="{StaticResource IconWarning}"
-                                                                      Fill="{StaticResource BrushDangerSoft}"
-                                                                      Stretch="Uniform"
-                                                                      Width="12"
-                                                                      Height="12"
-                                                                      Margin="0,0,6,0"
-                                                                      VerticalAlignment="Center" />
-                                                                <TextBlock Text="Файл не найден"
-                                                                           FontSize="11.2"
-                                                                           FontWeight="SemiBold"
-                                                                           Foreground="{StaticResource BrushDangerSoft}" />
-                                                            </StackPanel>
-                                                        </Grid>
-
-                                                        <!-- Actions -->
-                                                        <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
-                                                            <Button Style="{StaticResource CardLaunchButtonStyle}"
-                                                                    IsEnabled="{Binding IsAvailable}"
-                                                                    MinWidth="104"
-                                                                    Margin="0,0,6,0"
-                                                                    ToolTip="{Binding LaunchButtonTooltip}"
-                                                                    Command="{Binding DataContext.LaunchAppCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                    CommandParameter="{Binding}">
-                                                                <StackPanel Orientation="Horizontal">
-                                                                    <Path Data="{StaticResource IconPlay}"
-                                                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                                          Stretch="Uniform"
-                                                                          Width="9.5"
-                                                                          Height="9.5"
-                                                                          Margin="0,0,6,0"
-                                                                          VerticalAlignment="Center"
-                                                                          Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                                                    <TextBlock Text="Запустить" VerticalAlignment="Center" />
-                                                                </StackPanel>
-                                                            </Button>
-                                                            <Button Style="{StaticResource GhostIconButtonStyle}"
-                                                                    Command="{Binding DataContext.EditAppCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                    CommandParameter="{Binding}"
-                                                                    ToolTip="Редактировать"
-                                                                    Margin="0,0,2,0">
-                                                                <Path Data="{StaticResource IconEdit}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Width="13" Height="13" />
-                                                            </Button>
-                                                            <Button Style="{StaticResource GhostIconButtonStyle}"
-                                                                    Command="{Binding DataContext.OpenAppFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                    CommandParameter="{Binding}"
-                                                                    ToolTip="Открыть папку"
-                                                                    Margin="0,0,2,0">
-                                                                <Path Data="{StaticResource IconFolder}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Width="13" Height="13" />
-                                                            </Button>
-                                                            <Button Style="{StaticResource DangerIconButtonStyle}"
-                                                                    Command="{Binding DataContext.DeleteAppCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                    CommandParameter="{Binding}"
-                                                                    ToolTip="Удалить из каталога">
-                                                                <Path Data="{StaticResource IconTrash}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Width="13" Height="13" />
-                                                            </Button>
-                                                        </StackPanel>
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </Grid>
-                            </ScrollViewer>
-
-                            <!-- ========== EMPTY STATE ========== -->
-                            <StackPanel HorizontalAlignment="Center"
-                                        VerticalAlignment="Center"
-                                        MaxWidth="440"
-                                        Visibility="{Binding IsEmptyState, Converter={StaticResource BoolToVisibilityConverter}}">
-                                <Border Width="64"
-                                        Height="64"
-                                        CornerRadius="18"
-                                        Background="#161B2A"
-                                        BorderBrush="#2A334D"
-                                        BorderThickness="1"
-                                        HorizontalAlignment="Center"
-                                        Margin="0,0,0,16">
-                                    <Path Data="{StaticResource IconCategoryAll}"
-                                          Fill="{StaticResource BrushPurpleSoft}"
-                                          Opacity="0.7"
-                                          Stretch="Uniform"
-                                          Width="26"
-                                          Height="26"
-                                          HorizontalAlignment="Center"
-                                          VerticalAlignment="Center" />
-                                </Border>
-                                <TextBlock Text="{Binding EmptyStateTitle}"
-                                           FontFamily="{StaticResource AppDisplayFontFamily}"
-                                           FontSize="17"
-                                           FontWeight="SemiBold"
-                                           Foreground="{StaticResource BrushTextPrimary}"
-                                           TextAlignment="Center"
-                                           TextWrapping="Wrap" />
-                                <TextBlock Text="{Binding EmptyStateSubtitle}"
-                                           FontSize="12.5"
-                                           Foreground="{StaticResource BrushTextMuted}"
-                                           TextAlignment="Center"
-                                           TextWrapping="Wrap"
-                                           LineHeight="19"
-                                           Margin="0,7,0,18" />
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <Button Content="Сбросить фильтры"
-                                            Style="{StaticResource SecondaryButtonStyle}"
-                                            Command="{Binding ResetFiltersCommand}"
-                                            Margin="0,0,10,0"
-                                            Visibility="{Binding CanResetFilters, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                    <Button Content="+ Добавить программу"
-                                            Style="{StaticResource PrimaryButtonStyle}"
-                                            Command="{Binding AddAppCommand}"
-                                            Margin="0,0,10,0" />
-                                    <Button Content="Сканировать Programs"
-                                            Style="{StaticResource SecondaryButtonStyle}"
-                                            Command="{Binding ScanProgramsCommand}" />
-                                </StackPanel>
-                            </StackPanel>
-
-                            <!-- Floating Toast Notification -->
-                            <Border HorizontalAlignment="Right"
-                                    VerticalAlignment="Bottom"
-                                    Margin="0,0,22,18"
-                                    MaxWidth="460"
-                                    Background="#1B2235"
-                                    BorderBrush="#374363"
-                                    BorderThickness="1"
-                                    CornerRadius="10"
-                                    IsHitTestVisible="False"
-                                    Visibility="{Binding IsToastVisible, Converter={StaticResource BoolToVisibilityConverter}}">
-                                <Border.Effect>
-                                    <DropShadowEffect Color="#000000" BlurRadius="18" ShadowDepth="4" Opacity="0.45" />
-                                </Border.Effect>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="4" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Grid.Column="0"
-                                            CornerRadius="10,0,0,10"
-                                            Background="{Binding ToastAccentHex, Converter={StaticResource HexToBrushConverter}}" />
-                                    <TextBlock Grid.Column="1"
-                                               Text="{Binding ToastMessage}"
-                                               FontSize="12.3"
-                                               FontWeight="Medium"
-                                               Foreground="{StaticResource BrushTextPrimary}"
-                                               TextWrapping="Wrap"
-                                               Padding="13,10,16,10" />
-                                </Grid>
-                            </Border>
-                        </Grid>
+                        <Button HorizontalAlignment="Right" Style="{StaticResource GhostIconButtonStyle}" Width="24" Height="24"
+                                Command="{Binding DismissWarningCommand}" ToolTip="Скрыть">
+                            <Path Data="{StaticResource IconClose}" Fill="#FDE68A" Width="9" Height="9" Stretch="Uniform" />
+                        </Button>
                     </Grid>
+                </Border>
+
+                <!-- Active Modular Page Host -->
+                <Grid Grid.Row="2">
+                    <pages:OverviewPage Visibility="{Binding ActiveSection, Converter={StaticResource EqualsToVisibilityConverter}, ConverterParameter=Overview}" />
+                    <pages:CatalogPage Visibility="{Binding ActiveSection, Converter={StaticResource EqualsToVisibilityConverter}, ConverterParameter=Catalog}" />
+                    <pages:BrowsersPage Visibility="{Binding ActiveSection, Converter={StaticResource EqualsToVisibilityConverter}, ConverterParameter=Browsers}" />
+                    <pages:InstallCenterPage Visibility="{Binding ActiveSection, Converter={StaticResource EqualsToVisibilityConverter}, ConverterParameter=InstallCenter}" />
+                    <pages:InstallQueuePage Visibility="{Binding ActiveSection, Converter={StaticResource EqualsToVisibilityConverter}, ConverterParameter=InstallQueue}" />
+                    <pages:InstallHistoryPage Visibility="{Binding ActiveSection, Converter={StaticResource EqualsToVisibilityConverter}, ConverterParameter=InstallHistory}" />
+                    <pages:SourcesPage Visibility="{Binding ActiveSection, Converter={StaticResource EqualsToVisibilityConverter}, ConverterParameter=Sources}" />
+                    <pages:ManageAppsPage Visibility="{Binding ActiveSection, Converter={StaticResource EqualsToVisibilityConverter}, ConverterParameter=ManageApps}" />
+                    <pages:DriversPage Visibility="{Binding ActiveSection, Converter={StaticResource EqualsToVisibilityConverter}, ConverterParameter=Drivers}" />
+                    <pages:VcRuntimesPage Visibility="{Binding ActiveSection, Converter={StaticResource EqualsToVisibilityConverter}, ConverterParameter=VcRuntimes}" />
+
+                    <!-- Floating Toast Notification -->
+                    <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,18" MaxWidth="480"
+                            CornerRadius="10" Padding="14,10" Background="#1E2538"
+                            BorderBrush="{Binding ToastAccentHex, Converter={StaticResource HexToBrushConverter}}" BorderThickness="1.5"
+                            Visibility="{Binding IsToastVisible, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding ToastMessage}" Foreground="{StaticResource BrushTextPrimary}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <Button Grid.Column="1" Style="{StaticResource GhostIconButtonStyle}" Width="22" Height="22"
+                                    Command="{Binding DismissToastCommand}">
+                                <Path Data="{StaticResource IconClose}" Fill="{StaticResource BrushTextMuted}" Width="8" Height="8" Stretch="Uniform" />
+                            </Button>
+                        </Grid>
+                    </Border>
                 </Grid>
             </Grid>
-
-            <!-- ==================== FOOTER STATUS BAR ==================== -->
-            <Border Grid.Row="4"
-                    Background="#0B0E16"
-                    BorderBrush="{StaticResource BrushBorderSubtle}"
-                    BorderThickness="0,1,0,0"
-                    Padding="16,0">
-                <Grid VerticalAlignment="Center">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <!-- Left: Programs & Categories counts -->
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse Width="6" Height="6" Fill="{StaticResource BrushPurpleSoft}" Margin="0,0,8,0" VerticalAlignment="Center" />
-                        <TextBlock FontSize="11.2" Foreground="{StaticResource BrushTextMuted}" VerticalAlignment="Center">
-                            <Run Text="Найдено программ: " />
-                            <Run Text="{Binding FoundCount, Mode=OneWay}" FontWeight="SemiBold" Foreground="{StaticResource BrushTextPrimary}" />
-                            <Run Text=" (всего: " />
-                            <Run Text="{Binding TotalCount, Mode=OneWay}" />
-                            <Run Text=")" />
-                        </TextBlock>
-
-                        <StackPanel Orientation="Horizontal"
-                                    VerticalAlignment="Center"
-                                    Visibility="{Binding HasAnyMissing, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <TextBlock Text="•" Foreground="{StaticResource BrushBorderStrong}" Margin="10,0" />
-                            <TextBlock FontSize="11.2" Foreground="{StaticResource BrushWarningSoft}">
-                                <Run Text="Отсутствуют: " />
-                                <Run Text="{Binding MissingCount, Mode=OneWay}" FontWeight="SemiBold" />
-                            </TextBlock>
-                        </StackPanel>
-
-                        <TextBlock Text="•" Foreground="{StaticResource BrushBorderStrong}" Margin="10,0" />
-
-                        <TextBlock FontSize="11.2"
-                                   Foreground="{StaticResource BrushTextMuted}"
-                                   VerticalAlignment="Center"
-                                   ToolTip="Количество функциональных категорий каталога">
-                            <Run Text="Категорий: " />
-                            <Run Text="{Binding TotalCategoriesCount, Mode=OneWay}" FontWeight="SemiBold" Foreground="{StaticResource BrushTextPrimary}" />
-                            <Run Text=" (заполнено: " />
-                            <Run Text="{Binding ActiveCategoriesCount, Mode=OneWay}" />
-                            <Run Text=")" />
-                        </TextBlock>
-                    </StackPanel>
-
-                    <!-- Right: Portable Base Path + Launcher Version -->
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding LauncherDirectory}"
-                                   FontFamily="{StaticResource AppMonoFontFamily}"
-                                   FontSize="10.5"
-                                   Foreground="{StaticResource BrushTextSubtle}"
-                                   MaxWidth="320"
-                                   TextTrimming="CharacterEllipsis"
-                                   ToolTip="{Binding LauncherDirectory}"
-                                   VerticalAlignment="Center" />
-                        <TextBlock Text="•" Foreground="{StaticResource BrushBorderStrong}" Margin="10,0" />
-                        <TextBlock FontSize="11" Foreground="{StaticResource BrushTextMuted}" VerticalAlignment="Center">
-                            <Run Text="HASBERD TOOLKIT " FontWeight="SemiBold" Foreground="{StaticResource BrushTextSecondary}" />
-                            <Run Text="{Binding AppVersion, Mode=OneWay}" Foreground="{StaticResource BrushPurpleSoft}" />
-                            <Run Text=" • " Foreground="{StaticResource BrushBorderStrong}" />
-                            <Run Text="{Binding RuntimeTag, Mode=OneWay}" Foreground="{StaticResource BrushTextSubtle}" />
-                        </TextBlock>
-                    </StackPanel>
-                </Grid>
-            </Border>
         </Grid>
-    </Border>
+    </Grid>
 </Window>

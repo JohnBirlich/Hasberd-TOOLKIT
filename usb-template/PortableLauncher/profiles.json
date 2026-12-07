@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 2,
+  "defaultProfile": "Basic",
+  "profiles": [
+    {
+      "key": "Basic",
+      "displayName": "Обычный пользователь",
+      "shortLabel": "Basic",
+      "description": "Базовый повседневный набор: общие программы, выбранные браузеры, WinRAR, Happ и Visual C++ Runtimes.",
+      "accentHex": "#8B5CF6",
+      "recommendedAppIds": [
+        "office-pro-plus",
+        "telegram",
+        "qbittorrent",
+        "mem-reduct",
+        "winrar",
+        "happ",
+        "vc-runtimes"
+      ],
+      "enabledCategories": [
+        "Browsers",
+        "Utilities",
+        "Network",
+        "Archives",
+        "Other"
+      ],
+      "includeVisualCppRuntimes": true
+    },
+    {
+      "key": "Advanced",
+      "displayName": "Продвинутый пользователь",
+      "shortLabel": "Advanced",
+      "description": "Расширенный набор специалиста: диагностика ПК, бенчмарки, утилиты диска и GPU, разработка, сети и администрирование.",
+      "accentHex": "#06B6D4",
+      "recommendedAppIds": [
+        "vscode",
+        "rufus",
+        "crystaldiskinfo",
+        "hwinfo",
+        "process-hacker",
+        "total-commander",
+        "revo-uninstaller-pro",
+        "ddu",
+        "winscp",
+        "filezilla",
+        "obsidian"
+      ],
+      "enabledCategories": [
+        "Browsers",
+        "Utilities",
+        "Diagnostics",
+        "Development",
+        "Network",
+        "Other"
+      ],
+      "includeVisualCppRuntimes": false
+    }
+  ]
+}
