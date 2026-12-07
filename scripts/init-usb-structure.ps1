@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-    Создаёт и проверяет полную структуру папок HASBERD TOOLKIT v2.1.0 на USB-накопителе
+    Создаёт и проверяет полную структуру папок HASBERD TOOLKIT v2.2.0 на USB-накопителе
     или на указанном диске (например C:\ или G:\), не удаляя и не перезаписывая существующие файлы.
 
 .DESCRIPTION
-    По умолчанию создаёт все 39 канонических папок программ (Shared / Basic / Advanced с подпапками
+    По умолчанию создаёт все 52 канонических папки программ (Shared / Basic / Advanced с подпапками
     Installer, Portable, Package), Runtimes\Visual-C-Runtimes-All-in-One-Jul-2025, Drivers\{WiFi,
     Bluetooth,Chipset,Audio,GPU,Other}, Scripts, PortableLauncher\Data\{Logs,Backups,Cache}
     и копирует HOW_TO_ADD_APPS.txt (если файла ещё нет).
@@ -91,8 +91,29 @@ $CanonicalFolders = @(
     "Programs\Advanced\Diagnostics\HWiNFO\Portable",
     "Programs\Advanced\Diagnostics\3DMark11\Installer",
 
-    # Advanced -> Other (1)
+    # Advanced -> Other (2)
     "Programs\Advanced\Other\Obsidian\Installer",
+    "Programs\Advanced\Other\MuMuPlayer\Installer",
+
+    # Advanced -> Additional Utilities (v2.2.0) (5)
+    "Programs\Advanced\Utilities\Windhawk\Installer",
+    "Programs\Advanced\Utilities\OracleVirtualBox\Installer",
+    "Programs\Advanced\Utilities\AccentPDFPasswordRecovery\Installer",
+    "Programs\Advanced\Utilities\AccentZPR\Installer",
+    "Programs\Advanced\Utilities\PasscoverySuite\Installer",
+
+    # Advanced -> Additional Network (v2.2.0) (1)
+    "Programs\Advanced\Network\TgWsProxy\Portable",
+
+    # Advanced -> Additional Diagnostics (v2.2.0) (4)
+    "Programs\Advanced\Diagnostics\Victoria\Portable",
+    "Programs\Advanced\Diagnostics\AIDA64Extreme\Installer",
+    "Programs\Advanced\Diagnostics\OCCT\Portable",
+    "Programs\Advanced\Diagnostics\Cinebench\Package",
+
+    # Advanced -> Multimedia (v2.2.0) (2)
+    "Programs\Advanced\Multimedia\OBSStudio\Installer",
+    "Programs\Advanced\Multimedia\HandBrake\Installer",
 
     # Runtimes / Drivers / Scripts
     "Runtimes\Visual-C-Runtimes-All-in-One-Jul-2025",
@@ -155,7 +176,7 @@ if ($ScanAllDrives) {
         $programsPath = Join-Path $d.RootDirectory.FullName "Programs"
         if (Test-Path -LiteralPath $programsPath -PathType Container) {
             $found++
-            Write-Host "Обнаружена папка: $programsPath — проверка подпапок v2.1.0..." -ForegroundColor Yellow
+            Write-Host "Обнаружена папка: $programsPath — проверка подпапок v2.2.0..." -ForegroundColor Yellow
             Ensure-RootStructure -RootPath $d.RootDirectory.FullName -SkipLauncherData $true
         }
     }
@@ -176,5 +197,5 @@ if (-not (Test-Path -LiteralPath $TargetRoot)) {
     New-Item -ItemType Directory -Path $TargetRoot -Force | Out-Null
 }
 
-Write-Host "Инициализация структуры HASBERD TOOLKIT v2.1.0 в: $TargetRoot" -ForegroundColor Cyan
+Write-Host "Инициализация структуры HASBERD TOOLKIT v2.2.0 в: $TargetRoot" -ForegroundColor Cyan
 Ensure-RootStructure -RootPath $TargetRoot -SkipLauncherData $false

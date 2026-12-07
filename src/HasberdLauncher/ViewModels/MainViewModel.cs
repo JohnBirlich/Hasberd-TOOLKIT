@@ -141,6 +141,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IDriveMonitorService driveMonitor,
         IProgramsStructureService programsStructure,
         IOnlineAppSearchService onlineSearch,
+        IMissingAppsDownloadService missingDownloader,
         IProgramLauncherService launcher,
         IInstallationQueueService installQueue,
         IVcRuntimesService vcRuntimes,
@@ -161,6 +162,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _driveMonitor = driveMonitor;
         _programsStructure = programsStructure;
         _onlineSearch = onlineSearch;
+        _missingDownloader = missingDownloader;
         _launcher = launcher;
         _installQueue = installQueue;
         _vcRuntimes = vcRuntimes;
@@ -177,7 +179,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _profilesConfig = _profilesService.CreateDefaultConfig();
 
         Version? asmVer = Assembly.GetExecutingAssembly().GetName().Version;
-        AppVersion = asmVer is not null ? $"v{asmVer.Major}.{asmVer.Minor}.{Math.Max(0, asmVer.Build)}" : "v2.1.0";
+        AppVersion = asmVer is not null ? $"v{asmVer.Major}.{asmVer.Minor}.{Math.Max(0, asmVer.Build)}" : "v2.2.0";
 
         _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4.5) };
         _toastTimer.Tick += (_, _) =>
@@ -302,6 +304,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         });
 
         InitDrivesAndOnlineCommands();
+        InitBatchDownloadCommands();
     }
 
     public event EventHandler? RequestMinimizeToTray;
@@ -2118,6 +2121,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var preview = new StringBuilder();
         preview.AppendLine($"Профиль: {ActiveProfileDisplayName} ({ActiveProfileShortLabel})");
         preview.AppendLine($"Тихий режим (только с проверенными ключами): {(PreferSilentInstall ? "Да" : "Нет (интерактивно)")}");
+        preview.AppendLine($"Докачка отсутствующих с оф. сайтов: {(DownloadMissingBeforeInstall ? "Да (при ошибке сервера — пропуск к следующему)" : "Нет (пропустить отсутствующие)")}");
         preview.AppendLine("Элементы для выполнения:");
         foreach (var q in QueueItems.Where(i => i.Status is not InstallItemStatus.Succeeded and not InstallItemStatus.SucceededRebootRequired).Take(12))
         {
@@ -2128,7 +2132,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
         if (pending > 12) preview.AppendLine($"... и ещё {pending - 12}");
         preview.AppendLine();
-        preview.Append("Отсутствующие файлы будут безопасно пропущены. Остановка очереди не прерывает уже запущенный установщик.");
+        preview.Append(DownloadMissingBeforeInstall
+            ? "Если файла нет на флешке, он будет скачан с проверенного официального сайта (GitHub / winget-pkgs / оф. URL). При недоступности сервера или для пользовательских файлов элемент пропускается и очередь идёт дальше."
+            : "Отсутствующие файлы будут безопасно пропущены. Остановка очереди не прерывает уже запущенный установщик.");
 
         bool confirmed = _dialogs.ShowConfirm(
             "Подтвердите запуск очереди установки",
@@ -2150,7 +2156,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         var map = QueueItems.ToDictionary(vm => vm.QueueItemId, vm => vm);
         var models = QueueItems.Select(vm => vm.Model).ToArray();
-        var options = new InstallExecutionOptions(PreferSilentWhenSupported: PreferSilentInstall, SkipMissingInstallers: true);
+        var options = new InstallExecutionOptions(
+            PreferSilentWhenSupported: PreferSilentInstall,
+            SkipMissingInstallers: true,
+            DownloadMissingFromOfficialSources: DownloadMissingBeforeInstall,
+            AutoExtractPortableZips: true);
 
         var dispatcher = Application.Current?.Dispatcher;
         var progress = new Progress<InstallQueueProgress>(p =>
@@ -2808,7 +2818,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RefreshDriversAndScripts();
         ShowToast(result.CreatedCount > 0
             ? $"Создано недостающих папок (39 программ + Runtimes/Drivers/Scripts): {result.CreatedCount}."
-            : $"Все стандартные папки v2.1 ({result.ExpectedFolderCount}) уже существуют.", "#10B981");
+            : $"Все стандартные папки v2.2 ({result.ExpectedFolderCount}) уже существуют.", "#10B981");
     }
 
     private void OpenFolderOrCreate(string folderPath, string label)
@@ -2945,5 +2955,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _downloadCts?.Dispose();
         _onlineSearchCts?.Cancel();
         _onlineSearchCts?.Dispose();
+        _batchDownloadCts?.Cancel();
+        _batchDownloadCts?.Dispose();
     }
 }

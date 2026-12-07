@@ -130,6 +130,22 @@ public sealed class DownloadService : IDownloadService, IDisposable
                 return new DownloadResult(false, false, null, 0, msg);
             }
 
+            string mediaType = response.Content.Headers.ContentType?.MediaType ?? string.Empty;
+            string destExt = Path.GetExtension(destinationFilePath);
+            bool expectsBinary = destExt.Equals(".exe", StringComparison.OrdinalIgnoreCase) ||
+                                 destExt.Equals(".msi", StringComparison.OrdinalIgnoreCase) ||
+                                 destExt.Equals(".zip", StringComparison.OrdinalIgnoreCase) ||
+                                 destExt.Equals(".7z", StringComparison.OrdinalIgnoreCase) ||
+                                 destExt.Equals(".cab", StringComparison.OrdinalIgnoreCase);
+            if (expectsBinary &&
+                (mediaType.Equals("text/html", StringComparison.OrdinalIgnoreCase) ||
+                 mediaType.Equals("application/xhtml+xml", StringComparison.OrdinalIgnoreCase)))
+            {
+                string msg = $"Сервер вернул HTML-страницу ({mediaType}) вместо файла {destExt} — требуется ручная загрузка с официального сайта.";
+                _logger.Warn("Download", $"{uri}: {msg}");
+                return new DownloadResult(false, false, null, 0, msg);
+            }
+
             long? totalBytes = response.Content.Headers.ContentLength;
             long received = 0;
 
@@ -138,8 +154,20 @@ public sealed class DownloadService : IDownloadService, IDisposable
             {
                 byte[] buffer = new byte[1024 * 64];
                 int read;
+                bool inspectedHeader = false;
                 while ((read = await remoteStream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
                 {
+                    if (!inspectedHeader && expectsBinary)
+                    {
+                        inspectedHeader = true;
+                        if (LooksLikeHtmlPayload(buffer.AsSpan(0, read)))
+                        {
+                            string msg = $"Ответ сервера начинается с HTML вместо бинарного файла {destExt} (защита/страница загрузки).";
+                            _logger.Warn("Download", $"{uri}: {msg}");
+                            return new DownloadResult(false, false, null, 0, msg);
+                        }
+                    }
+
                     await localStream.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                     received += read;
 
@@ -346,8 +374,33 @@ public sealed class DownloadService : IDownloadService, IDisposable
         {
             Timeout = TimeSpan.FromMinutes(15)
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("HASBERD-TOOLKIT/2.1 (Windows NT 10.0; Win64; x64)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("HASBERD-TOOLKIT/2.2 (Windows NT 10.0; Win64; x64)");
         return client;
+    }
+
+    private static bool LooksLikeHtmlPayload(ReadOnlySpan<byte> head)
+    {
+        int i = 0;
+        // Skip optional UTF-8 BOM
+        if (head.Length >= 3 && head[0] == 0xEF && head[1] == 0xBB && head[2] == 0xBF)
+        {
+            i = 3;
+        }
+        while (i < head.Length && (head[i] == (byte)' ' || head[i] == (byte)'\t' || head[i] == (byte)'\r' || head[i] == (byte)'\n'))
+        {
+            i++;
+        }
+        if (i >= head.Length || head[i] != (byte)'<')
+        {
+            return false;
+        }
+
+        int len = Math.Min(32, head.Length - i);
+        string prefix = System.Text.Encoding.ASCII.GetString(head.Slice(i, len)).ToLowerInvariant();
+        return prefix.StartsWith("<!doctype html", StringComparison.Ordinal) ||
+               prefix.StartsWith("<html", StringComparison.Ordinal) ||
+               prefix.StartsWith("<head", StringComparison.Ordinal) ||
+               prefix.StartsWith("<!--", StringComparison.Ordinal);
     }
 
     private static bool TryValidateUrl(string? url, out Uri? uri, out string? error)

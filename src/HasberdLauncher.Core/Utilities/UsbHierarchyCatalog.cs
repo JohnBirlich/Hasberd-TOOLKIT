@@ -58,12 +58,13 @@ public static class UsbHierarchyCatalog
         "Network",
         "Development",
         "Diagnostics",
+        "Multimedia",
         "Other"
     ];
 
     /// <summary>
-    /// Exact 39 program directory specifications under Programs/ matching the canonical Ventoy hierarchy.
-    /// (The remaining 2 of the 41 apps.json entries are Visual C++ Runtimes under Runtimes/ and Microsoft Edge as System.)
+    /// Exact 52 program directory specifications under Programs/ matching the canonical Ventoy hierarchy (v2.2.0).
+    /// (The remaining 2 of the 54 apps.json entries are Visual C++ Runtimes under Runtimes/ and Microsoft Edge as System.)
     /// </summary>
     public static readonly IReadOnlyList<ProgramFolderSpec> BuiltInProgramFolders =
     [
@@ -123,8 +124,29 @@ public static class UsbHierarchyCatalog
         new("hwinfo", "HWiNFO", "Advanced", "Diagnostics", "HWiNFO", "Portable", "HWiNFO64.exe"),
         new("3dmark-11", "3DMark 11", "Advanced", "Diagnostics", "3DMark11", "Installer", "3DMark11-setup.exe"),
 
-        // Advanced -> Other (1)
-        new("obsidian", "Obsidian", "Advanced", "Other", "Obsidian", "Installer", "ObsidianSetup.exe")
+        // Advanced -> Other (2)
+        new("obsidian", "Obsidian", "Advanced", "Other", "Obsidian", "Installer", "ObsidianSetup.exe"),
+        new("mumu-player", "MuMu Player", "Advanced", "Other", "MuMuPlayer", "Installer", "MuMuPlayerSetup.exe"),
+
+        // Advanced -> Additional Utilities (v2.2.0) (5)
+        new("windhawk", "Windhawk", "Advanced", "Utilities", "Windhawk", "Installer", "windhawk_setup.exe"),
+        new("virtualbox", "Oracle VirtualBox", "Advanced", "Utilities", "OracleVirtualBox", "Installer", "VirtualBox-win.exe"),
+        new("accent-ppr", "Accent PDF Password Recovery", "Advanced", "Utilities", "AccentPDFPasswordRecovery", "Installer", "AccentPDFPasswordRecovery.exe"),
+        new("accent-zpr", "Accent ZIP Password Recovery", "Advanced", "Utilities", "AccentZPR", "Installer", "AccentZPR.exe"),
+        new("passcovery-suite", "Passcovery Suite", "Advanced", "Utilities", "PasscoverySuite", "Installer", "PasscoverySuite.exe"),
+
+        // Advanced -> Additional Network (v2.2.0) (1)
+        new("tg-ws-proxy", "TgWsProxy", "Advanced", "Network", "TgWsProxy", "Portable", "TgWsProxy_windows.exe"),
+
+        // Advanced -> Additional Diagnostics (v2.2.0) (4)
+        new("victoria", "Victoria", "Advanced", "Diagnostics", "Victoria", "Portable", "Victoria.exe"),
+        new("aida64-extreme", "AIDA64 Extreme", "Advanced", "Diagnostics", "AIDA64Extreme", "Installer", "aida64extreme.exe"),
+        new("occt", "OCCT", "Advanced", "Diagnostics", "OCCT", "Portable", "OCCT.exe"),
+        new("cinebench", "Cinebench", "Advanced", "Diagnostics", "Cinebench", "Package", "Cinebench.exe"),
+
+        // Advanced -> Multimedia (v2.2.0) (2)
+        new("obs-studio", "OBS Studio", "Advanced", "Multimedia", "OBSStudio", "Installer", "OBS-Studio-Windows-x64-Installer.exe"),
+        new("handbrake", "HandBrake", "Advanced", "Multimedia", "HandBrake", "Installer", "HandBrake-x86_64-Win_GUI.exe")
     ];
 
     /// <summary>
@@ -317,9 +339,21 @@ public static class UsbHierarchyCatalog
     {
         var sb = new StringBuilder(6144);
         sb.AppendLine("========================================================================");
-        sb.AppendLine("  HASBERD TOOLKIT v2.1.0 — Инструкция по структуре папок и добавлению");
-        sb.AppendLine("  собственных приложений (USB Ventoy или локальный диск C:\\Programs)");
+        sb.AppendLine("  HASBERD TOOLKIT v2.2.0 — Инструкция по структуре папок, добавлению");
+        sb.AppendLine("  собственных приложений и онлайн-докачке с официальных сайтов");
         sb.AppendLine("========================================================================");
+        sb.AppendLine();
+        sb.AppendLine("0. АВТОМАТИЧЕСКАЯ ДОКАЧКА ОТСУТСТВУЮЩИХ ФАЙЛОВ (НОВОЕ В v2.2.0)");
+        sb.AppendLine("   Если на флешке нет нужного установщика или утилиты, нажмите");
+        sb.AppendLine("   «Докачать недостающие» (Обзор / Источники / Центр установки) или");
+        sb.AppendLine("   включите опцию докачки перед запуском очереди установки.");
+        sb.AppendLine("   • Источники: GitHub Releases API -> Microsoft winget-pkgs -> оф. URL.");
+        sb.AppendLine("   • При недоступности сервера одного приложения оно автоматически");
+        sb.AppendLine("     пропускается, и загрузка/установка переходит к следующему.");
+        sb.AppendLine("   • Пользовательские файлы (StarDesk, Office Pro Plus, install_all.bat)");
+        sb.AppendLine("     всегда пропускаются — поместите их на флешку вручную.");
+        sb.AppendLine("   • Process Hacker официально переименован в System Informer");
+        sb.AppendLine("     (https://systeminformer.com/downloads).");
         sb.AppendLine();
         sb.AppendLine("1. КАК ВЫБИРАТЬ ПОДПАПКУ ДЛЯ ПРОГРАММЫ");
         sb.AppendLine("   <ДИСК>:\\Programs\\<Профиль>\\<Категория>\\<ИмяПрограммы>\\<Тип>\\");

@@ -14,9 +14,17 @@
                              Tag="Поиск по названию, издателю или домену..."
                              Text="{Binding SourcesSearchQuery, UpdateSourceTrigger=PropertyChanged}" />
                     <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                        <Button Style="{StaticResource PrimaryButtonStyle}" Padding="11,6" FontSize="11.5" Margin="0,0,6,0"
+                                Command="{Binding DownloadAllMissingInProfileCommand}"
+                                ToolTip="Найти и скачать отсутствующие на флешке программы активного профиля с официальных сайтов. При недоступности сервера приложение пропускается."
+                                Content="Докачать недостающие (профиль)" />
+                        <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,0"
+                                Command="{Binding DownloadAllMissingCatalogCommand}"
+                                ToolTip="Докачать все отсутствующие программы всего каталога (54 записи). Пользовательские файлы (StarDesk, Office, install_all.bat) пропускаются."
+                                Content="Весь каталог" />
                         <Button Style="{StaticResource DangerButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,0"
-                                Command="{Binding CancelDownloadCommand}" Content="Отменить загрузку" />
-                        <Button Style="{StaticResource PrimaryButtonStyle}" Padding="12,6" FontSize="11.5"
+                                Command="{Binding CancelDownloadCommand}" Content="Отменить" />
+                        <Button Style="{StaticResource SecondaryButtonStyle}" Padding="11,6" FontSize="11.5"
                                 Command="{Binding AddSourceCommand}" Content="+ Добавить источник" />
                     </StackPanel>
                 </Grid>
@@ -33,6 +41,71 @@
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,16,24,24">
             <StackPanel>
+                <!-- Batch Missing-Apps Download Live Progress & Results Panel (v2.2.0) -->
+                <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,16"
+                        BorderBrush="#4422D3EE"
+                        Visibility="{Binding HasBatchPanelVisible, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8">
+                            <StackPanel>
+                                <TextBlock Text="{Binding BatchHeadline}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource BrushTextPrimary}" />
+                                <TextBlock Text="{Binding BatchCurrentDetail}" FontSize="11.5" Foreground="{StaticResource BrushTextMuted}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal">
+                                <Button Style="{StaticResource DangerButtonStyle}" Padding="9,4" FontSize="11" Margin="0,0,6,0"
+                                        Visibility="{Binding IsBatchDownloading, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        Command="{Binding CancelBatchDownloadCommand}" Content="Остановить" />
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Padding="9,4" FontSize="11" Margin="0,0,6,0"
+                                        Visibility="{Binding HasBatchFailedItems, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        Command="{Binding RetryFailedBatchDownloadsCommand}"
+                                        Content="{Binding BatchFailedCount, StringFormat='Повторить ошибки ({0})'}" />
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Padding="9,4" FontSize="11" Margin="0,0,6,0"
+                                        Visibility="{Binding HasBatchManualWebsites, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        Command="{Binding OpenManualBatchWebsitesCommand}"
+                                        Content="{Binding BatchManualWebsitesCount, StringFormat='Открыть оф. сайты ({0})'}" />
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Padding="8,4" FontSize="11"
+                                        Command="{Binding DismissBatchResultsCommand}" Content="Скрыть" />
+                            </StackPanel>
+                        </Grid>
+
+                        <ProgressBar Value="{Binding BatchProgressPercent, Mode=OneWay}"
+                                     Style="{StaticResource ModernProgressBarStyle}" Height="8" Margin="0,0,0,10" />
+
+                        <ItemsControl ItemsSource="{Binding BatchResults}"
+                                      Visibility="{Binding HasBatchResults, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Margin="0,0,0,4" Padding="10,6" CornerRadius="7"
+                                            Background="#0B0F17" BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="1">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="190" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding AppName}" FontSize="11.5" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource BrushTextPrimary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            <Border Grid.Column="1" CornerRadius="5" Padding="7,2" Margin="8,0,10,0" VerticalAlignment="Center"
+                                                    Background="{Binding StatusBgHex, Converter={StaticResource HexToBrushConverter}}">
+                                                <TextBlock Text="{Binding StatusBadgeText}" FontSize="10.5" FontWeight="SemiBold"
+                                                           Foreground="{Binding StatusAccentHex, Converter={StaticResource HexToBrushConverter}}" />
+                                            </Border>
+                                            <TextBlock Grid.Column="2" Text="{Binding Message}" FontSize="11"
+                                                       Foreground="{StaticResource BrushTextSecondary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding Message}" />
+                                            <Button Grid.Column="3" Style="{StaticResource SecondaryButtonStyle}" Padding="7,2" FontSize="10.5" Margin="8,0,0,0"
+                                                    Visibility="{Binding HasOfficialWebsite, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                    Command="{Binding DataContext.OpenBatchItemWebsiteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" Content="Сайт" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
                 <!-- Live Online App Search Panel (GitHub Releases + Microsoft winget-pkgs) -->
                 <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,16" BorderBrush="#448B5CF6">
                     <StackPanel>

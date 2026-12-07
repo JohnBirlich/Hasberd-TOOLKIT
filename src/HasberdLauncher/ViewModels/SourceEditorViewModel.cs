@@ -17,6 +17,8 @@ public sealed class SourceEditorViewModel : ObservableObject
     private string _architecture;
     private string _officialWebsite;
     private string _directDownloadUrl;
+    private readonly List<string> _fallbackDownloadUrls;
+    private bool _isUserFile;
     private string _alternativeSource;
     private string _alternativeSourceName;
     private string _sha256;
@@ -45,6 +47,8 @@ public sealed class SourceEditorViewModel : ObservableObject
         _architecture = existing?.Architecture ?? "x64";
         _officialWebsite = existing?.OfficialWebsite ?? string.Empty;
         _directDownloadUrl = existing?.DirectDownloadUrl ?? string.Empty;
+        _fallbackDownloadUrls = existing?.FallbackDownloadUrls is { Count: > 0 } ? [.. existing.FallbackDownloadUrls] : [];
+        _isUserFile = existing?.IsUserFile ?? false;
         _alternativeSource = existing?.AlternativeSource ?? string.Empty;
         _alternativeSourceName = existing?.AlternativeSourceName ?? "SoftPortal";
         _sha256 = existing?.Sha256 ?? string.Empty;
@@ -216,6 +220,8 @@ public sealed class SourceEditorViewModel : ObservableObject
         Architecture = string.IsNullOrWhiteSpace(Architecture) ? "x64" : Architecture.Trim(),
         OfficialWebsite = SourcesService.SanitizeHttpUrl(OfficialWebsite),
         DirectDownloadUrl = SourcesService.SanitizeHttpUrl(DirectDownloadUrl),
+        FallbackDownloadUrls = SourcesService.SanitizeUrlList(_fallbackDownloadUrls),
+        IsUserFile = _isUserFile,
         AlternativeSource = SourcesService.SanitizeHttpUrl(AlternativeSource),
         AlternativeSourceName = string.IsNullOrWhiteSpace(AlternativeSourceName) ? "SoftPortal" : AlternativeSourceName.Trim(),
         Sha256 = Sha256.Trim().Replace(" ", string.Empty).ToUpperInvariant(),

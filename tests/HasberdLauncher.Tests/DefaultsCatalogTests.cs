@@ -1,15 +1,18 @@
 using System.Text.Json;
 using HasberdLauncher.Core.Models;
+using HasberdLauncher.Core.Utilities;
 using Xunit;
 
 namespace HasberdLauncher.Tests;
 
 /// <summary>
 /// Validates shipped default JSON configs in src/HasberdLauncher/Defaults/ and usb-template/PortableLauncher/:
-/// - Exact 41-entry program list (6 Shared + 6 selectable browsers + Edge System + 3 Basic + 25 Advanced)
-/// - Identical sync between Defaults/ and usb-template/
+/// - Exact 54-entry program list (6 Shared + 6 selectable browsers + Edge System + 3 Basic + 38 Advanced)
+/// - Identical byte sync between Defaults/ and usb-template/
 /// - Zero hardcoded absolute paths (no drive letters)
-/// - Verified silent flags only; no invented directDownloadUrl
+/// - Verified silent flags only; HTTPS official URLs only
+/// - User-supplied files explicitly flagged (stardesk, office-pro-plus, vc-runtimes)
+/// - Process Hacker officially references System Informer (winsiderss/systeminformer)
 /// - Search engines separated from browser entries
 /// </summary>
 public sealed class DefaultsCatalogTests
@@ -24,15 +27,24 @@ public sealed class DefaultsCatalogTests
         "browser-yandex", "browser-firefox", "browser-duckduckgo", "browser-tor", "browser-brave", "browser-chrome", "browser-edge",
         // Basic-only (3)
         "winrar", "happ", "vc-runtimes",
-        // Advanced-only (25)
+        // Advanced-only v2.0/v2.1 (25)
         "rufus", "tinytask", "vscode", "happ-setup", "adb-appcontrol", "ddu", "msi-afterburner",
         "process-hacker", "winscp", "nvidia-profile-inspector", "crystaldiskinfo", "revo-uninstaller-pro",
         "total-commander", "speccy", "validrive", "h2testw", "heaven-benchmark", "gpu-z", "cpu-z",
-        "hwinfo", "recuva", "3dmark-11", "drweb-online", "obsidian", "filezilla"
+        "hwinfo", "recuva", "3dmark-11", "drweb-online", "obsidian", "filezilla",
+        // Advanced-only v2.2 (13 new apps)
+        "windhawk", "virtualbox", "victoria", "aida64-extreme", "occt",
+        "accent-ppr", "accent-zpr", "passcovery-suite", "mumu-player",
+        "tg-ws-proxy", "obs-studio", "handbrake", "cinebench"
+    ];
+
+    private static readonly string[] ExpectedUserFileIds =
+    [
+        "stardesk", "office-pro-plus", "vc-runtimes"
     ];
 
     [Fact]
-    public void DefaultAppsJson_HasExact41EntriesWithRelativePathsAndOnlyVerifiedSilentFlags()
+    public void DefaultAppsJson_HasExact54EntriesWithRelativePathsAndOnlyVerifiedSilentFlags()
     {
         string path = Path.Combine(RepoRoot, "src", "HasberdLauncher", "Defaults", "apps.json");
         string json = File.ReadAllText(path);
@@ -40,7 +52,7 @@ public sealed class DefaultsCatalogTests
 
         Assert.NotNull(config);
         Assert.Equal(2, config!.SchemaVersion);
-        Assert.Equal(41, config.Applications.Count);
+        Assert.Equal(54, config.Applications.Count);
         Assert.Equal(ExpectedAppIds.OrderBy(x => x), config.Applications.Select(a => a.Id).OrderBy(x => x));
 
         // Search engines must never appear as browser entries
@@ -48,13 +60,22 @@ public sealed class DefaultsCatalogTests
         Assert.DoesNotContain(config.Applications, a => a.Name.Equals("Bing", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(2, SearchEngineCatalog.DefaultEngines.Count);
 
-        var verifiedSilentIds = new HashSet<string>(["browser-firefox", "vscode", "winrar", "qbittorrent"]);
+        var verifiedSilentIds = new HashSet<string>(
+        [
+            "browser-firefox", "vscode", "winrar", "qbittorrent",
+            "windhawk", "virtualbox", "aida64-extreme", "obs-studio", "handbrake"
+        ]);
         foreach (AppEntry app in config.Applications)
         {
-            // No hardcoded drive letters
+            // No hardcoded drive letters; canonical ../Programs/ relative paths
             Assert.DoesNotContain(":\\", app.Path);
             Assert.DoesNotContain(":\\", app.MainExecutable);
             Assert.DoesNotContain(":\\", app.WorkingDirectory);
+            if (app.ParsedProgramType != ProgramType.System && !app.IsRuntime)
+            {
+                Assert.StartsWith("../Programs/", app.Path, StringComparison.Ordinal);
+                Assert.StartsWith("../Programs/", app.MainExecutable, StringComparison.Ordinal);
+            }
 
             if (app.SupportsSilentInstall)
             {
@@ -79,34 +100,36 @@ public sealed class DefaultsCatalogTests
         }
     }
 
-    private static readonly Dictionary<string, string> VerifiedDirectDownloadUrls = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["steam"] = "https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe",
-        ["browser-firefox"] = "https://download.mozilla.org/?product=firefox-latest-ssl&os=win64&lang=ru",
-        ["vscode"] = "https://update.code.visualstudio.com/latest/win32-x64-user/stable"
-    };
-
     [Fact]
-    public void DefaultSourcesJson_CoversEveryCatalogEntryWithHttpsAndOnlyVerifiedDirectUrls()
+    public void DefaultSourcesJson_CoversAll54EntriesWithHttpsOfficialUrlsAndUserFileFlags()
     {
         string path = Path.Combine(RepoRoot, "src", "HasberdLauncher", "Defaults", "sources.json");
         var sources = JsonSerializer.Deserialize<SourcesConfig>(File.ReadAllText(path));
 
         Assert.NotNull(sources);
-        Assert.Equal(41, sources!.Sources.Count);
+        Assert.Equal(54, sources!.Sources.Count);
         Assert.Equal(ExpectedAppIds.OrderBy(x => x), sources.Sources.Select(s => s.Id).OrderBy(x => x));
+
+        var actualUserFiles = sources.Sources.Where(s => s.IsUserFile).Select(s => s.Id).OrderBy(x => x).ToArray();
+        Assert.Equal(ExpectedUserFileIds.OrderBy(x => x), actualUserFiles);
 
         foreach (SourceEntry src in sources.Sources)
         {
             Assert.StartsWith("https://", src.OfficialWebsite, StringComparison.OrdinalIgnoreCase);
 
-            if (VerifiedDirectDownloadUrls.TryGetValue(src.Id, out string? expectedUrl))
-            {
-                Assert.Equal(expectedUrl, src.DirectDownloadUrl);
-            }
-            else
+            if (src.IsUserFile)
             {
                 Assert.Equal(string.Empty, src.DirectDownloadUrl);
+                Assert.Empty(src.FallbackDownloadUrls);
+            }
+            else if (!string.IsNullOrWhiteSpace(src.DirectDownloadUrl))
+            {
+                Assert.StartsWith("https://", src.DirectDownloadUrl, StringComparison.OrdinalIgnoreCase);
+            }
+
+            foreach (string fb in src.FallbackDownloadUrls)
+            {
+                Assert.StartsWith("https://", fb, StringComparison.OrdinalIgnoreCase);
             }
 
             if (!string.IsNullOrWhiteSpace(src.GitHubRepo))
@@ -123,21 +146,31 @@ public sealed class DefaultsCatalogTests
             }
         }
 
-        // Steam explicitly has no official Portable edition
+        // Steam explicitly has no official Portable edition and has CDN fallback
         SourceEntry steam = sources.Sources.Single(s => s.Id == "steam");
         Assert.False(steam.HasPortableVersion);
         Assert.Equal("Valve.Steam", steam.WingetId);
+        Assert.NotEmpty(steam.FallbackDownloadUrls);
+
+        // Process Hacker officially renamed to System Informer
+        SourceEntry ph = sources.Sources.Single(s => s.Id == "process-hacker");
+        Assert.Equal("winsiderss/systeminformer", ph.GitHubRepo);
+        Assert.Contains("systeminformer.com", ph.OfficialWebsite, StringComparison.OrdinalIgnoreCase);
+
+        // TgWsProxy uses Flowseal/tg-ws-proxy GitHub repo
+        SourceEntry tg = sources.Sources.Single(s => s.Id == "tg-ws-proxy");
+        Assert.Equal("Flowseal/tg-ws-proxy", tg.GitHubRepo);
     }
 
     [Fact]
-    public void UsbTemplate_ContainsAll39CanonicalProgramFoldersAndCustomAppsGuide()
+    public void UsbTemplate_ContainsAll52CanonicalProgramFoldersAndCustomAppsGuide()
     {
-        Assert.Equal(39, HasberdLauncher.Core.Utilities.UsbHierarchyCatalog.BuiltInProgramFolders.Count);
+        Assert.Equal(52, UsbHierarchyCatalog.BuiltInProgramFolders.Count);
 
         string templateRoot = Path.Combine(RepoRoot, "usb-template");
         Assert.True(File.Exists(Path.Combine(templateRoot, "Programs", "HOW_TO_ADD_APPS.txt")));
 
-        foreach (var spec in HasberdLauncher.Core.Utilities.UsbHierarchyCatalog.BuiltInProgramFolders)
+        foreach (var spec in UsbHierarchyCatalog.BuiltInProgramFolders)
         {
             string dir = Path.Combine(
                 templateRoot,

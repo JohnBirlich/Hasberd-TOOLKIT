@@ -144,10 +144,14 @@
                         </Grid>
 
                         <WrapPanel>
+                            <Button Style="{StaticResource PrimaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,8,4"
+                                    Command="{Binding DownloadAllMissingInProfileCommand}"
+                                    ToolTip="Автоматически скачать недостающие программы профиля с официальных сайтов. При ошибке сервера программа пропускается и загрузка идёт дальше."
+                                    Content="Докачать недостающие" />
                             <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,8,4"
                                     Command="{Binding OpenUsbInfoCommand}" Content="Подробно о USB / ISO" />
                             <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,8,4"
-                                    Command="{Binding EnsureUsbFoldersCommand}" Content="Создать все папки v2.1" />
+                                    Command="{Binding EnsureUsbFoldersCommand}" Content="Создать все папки v2.2" />
                             <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,8,4"
                                     Command="{Binding ScanProgramsCommand}" Content="Сканировать Programs/" />
                             <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,8,4"

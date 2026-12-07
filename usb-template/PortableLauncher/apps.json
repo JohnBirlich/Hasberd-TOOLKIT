@@ -4,9 +4,12 @@
     {
       "id": "office-pro-plus",
       "name": "Office Pro Plus",
-      "description": "Пакет Microsoft Office Professional Plus (сохраняйте всю папку пакета с DLL и конфигурацией).",
+      "description": "Пакет Microsoft Office Professional Plus (сохраняйте всю папку пакета с DLL и конфигурацией). Пользовательский файл (лицензионный пакет пользователя).",
       "category": "Other",
-      "profiles": ["Basic", "Advanced"],
+      "profiles": [
+        "Basic",
+        "Advanced"
+      ],
       "programType": "Package",
       "path": "../Programs/Shared/Other/OfficeProPlus",
       "mainExecutable": "../Programs/Shared/Other/OfficeProPlus/Package/setup.exe",
@@ -31,9 +34,12 @@
     {
       "id": "stardesk",
       "name": "StarDesk",
-      "description": "Удалённый рабочий стол и дистанционный доступ StarDesk Remote.",
+      "description": "Удалённый рабочий стол и дистанционный доступ StarDesk Remote. Пользовательский файл (добавляется на USB вручную).",
       "category": "Network",
-      "profiles": ["Basic", "Advanced"],
+      "profiles": [
+        "Basic",
+        "Advanced"
+      ],
       "programType": "Installer",
       "path": "../Programs/Shared/Network/StarDesk",
       "mainExecutable": "../Programs/Shared/Network/StarDesk/Installer/StarDeskSetup.exe",
@@ -60,7 +66,10 @@
       "name": "Steam",
       "description": "Игровой клиент и библиотека Steam (Valve).",
       "category": "Other",
-      "profiles": ["Basic", "Advanced"],
+      "profiles": [
+        "Basic",
+        "Advanced"
+      ],
       "programType": "Installer",
       "path": "../Programs/Shared/Other/Steam",
       "mainExecutable": "../Programs/Shared/Other/Steam/Installer/SteamSetup.exe",
@@ -87,7 +96,10 @@
       "name": "qBittorrent",
       "description": "Свободный торрент-клиент с открытым исходным кодом без рекламы.",
       "category": "Network",
-      "profiles": ["Basic", "Advanced"],
+      "profiles": [
+        "Basic",
+        "Advanced"
+      ],
       "programType": "Installer",
       "path": "../Programs/Shared/Network/qBittorrent",
       "mainExecutable": "../Programs/Shared/Network/qBittorrent/Installer/qbittorrent_x64_setup.exe",
@@ -113,7 +125,10 @@
       "name": "Mem Reduct",
       "description": "Лёгкая утилита мониторинга и очистки системного кэша ОЗУ.",
       "category": "Utilities",
-      "profiles": ["Basic", "Advanced"],
+      "profiles": [
+        "Basic",
+        "Advanced"
+      ],
       "programType": "Portable",
       "path": "../Programs/Shared/Utilities/MemReduct",
       "mainExecutable": "../Programs/Shared/Utilities/MemReduct/Portable/memreduct.exe",
@@ -139,7 +154,10 @@
       "name": "Telegram",
       "description": "Быстрый мессенджер Telegram Desktop (портативная версия или установщик).",
       "category": "Network",
-      "profiles": ["Basic", "Advanced"],
+      "profiles": [
+        "Basic",
+        "Advanced"
+      ],
       "programType": "Portable",
       "path": "../Programs/Shared/Network/Telegram",
       "mainExecutable": "../Programs/Shared/Network/Telegram/Portable/Telegram.exe",
@@ -165,7 +183,10 @@
       "name": "Yandex Browser",
       "description": "Яндекс Браузер на базе Chromium с защитой Protect.",
       "category": "Browsers",
-      "profiles": ["Basic", "Advanced"],
+      "profiles": [
+        "Basic",
+        "Advanced"
+      ],
       "programType": "Installer",
       "path": "../Programs/Shared/Browsers/YandexBrowser",
       "mainExecutable": "../Programs/Shared/Browsers/YandexBrowser/Installer/Yandex.exe",
@@ -193,7 +214,10 @@
       "name": "Mozilla Firefox",
       "description": "Свободный браузер Mozilla Firefox с усиленной защитой приватности.",
       "category": "Browsers",
-      "profiles": ["Basic", "Advanced"],
+      "profiles": [
+        "Basic",
+        "Advanced"
+      ],
       "programType": "Installer",
       "path": "../Programs/Shared/Browsers/Firefox",
       "mainExecutable": "../Programs/Shared/Browsers/Firefox/Installer/FirefoxSetup.exe",
@@ -220,7 +244,10 @@
       "name": "DuckDuckGo Browser",
       "description": "Приватный браузер DuckDuckGo для Windows с блокировкой трекеров.",
       "category": "Browsers",
-      "profiles": ["Basic", "Advanced"],
+      "profiles": [
+        "Basic",
+        "Advanced"
+      ],
       "programType": "Installer",
       "path": "../Programs/Shared/Browsers/DuckDuckGo",
       "mainExecutable": "../Programs/Shared/Browsers/DuckDuckGo/Installer/DuckDuckGo.exe",
@@ -246,7 +273,10 @@
       "name": "Tor Browser",
       "description": "Браузер для анонимного доступа через сеть Tor.",
       "category": "Browsers",
-      "profiles": ["Basic", "Advanced"],
+      "profiles": [
+        "Basic",
+        "Advanced"
+      ],
       "programType": "Installer",
       "path": "../Programs/Shared/Browsers/TorBrowser",
       "mainExecutable": "../Programs/Shared/Browsers/TorBrowser/Installer/tor-browser-windows-x86_64.exe",
@@ -273,7 +303,10 @@
       "name": "Brave",
       "description": "Быстрый Chromium-браузер со встроенной защитой Brave Shields.",
       "category": "Browsers",
-      "profiles": ["Basic", "Advanced"],
+      "profiles": [
+        "Basic",
+        "Advanced"
+      ],
       "programType": "Installer",
       "path": "../Programs/Shared/Browsers/Brave",
       "mainExecutable": "../Programs/Shared/Browsers/Brave/Installer/BraveBrowserSetup.exe",
@@ -301,7 +334,10 @@
       "name": "Google Chrome",
       "description": "Браузер Google Chrome (автономный или онлайн-установщик).",
       "category": "Browsers",
-      "profiles": ["Basic", "Advanced"],
+      "profiles": [
+        "Basic",
+        "Advanced"
+      ],
       "programType": "Installer",
       "path": "../Programs/Shared/Browsers/Chrome",
       "mainExecutable": "../Programs/Shared/Browsers/Chrome/Installer/ChromeSetup.exe",
@@ -329,7 +365,10 @@
       "name": "Microsoft Edge",
       "description": "Встроенный системный браузер Windows 10/11 (определяется автоматически).",
       "category": "Browsers",
-      "profiles": ["Basic", "Advanced"],
+      "profiles": [
+        "Basic",
+        "Advanced"
+      ],
       "programType": "System",
       "path": "",
       "mainExecutable": "",
@@ -356,7 +395,9 @@
       "name": "WinRAR",
       "description": "Архиватор WinRAR для форматов RAR, ZIP, 7Z и других архивов.",
       "category": "Archives",
-      "profiles": ["Basic"],
+      "profiles": [
+        "Basic"
+      ],
       "programType": "Installer",
       "path": "../Programs/Basic/Archives/WinRAR",
       "mainExecutable": "../Programs/Basic/Archives/WinRAR/Installer/winrar-x64.exe",
@@ -383,7 +424,9 @@
       "name": "Happ",
       "description": "Сетевой прокси-клиент Happ для повседневной работы.",
       "category": "Utilities",
-      "profiles": ["Basic"],
+      "profiles": [
+        "Basic"
+      ],
       "programType": "Installer",
       "path": "../Programs/Basic/Utilities/Happ",
       "mainExecutable": "../Programs/Basic/Utilities/Happ/Installer/setup-Happ.x64.exe",
@@ -408,9 +451,11 @@
     {
       "id": "vc-runtimes",
       "name": "Visual C++ Runtimes",
-      "description": "Комплект Microsoft Visual C++ Redistributable All-in-One (Jul 2025) — запуск install_all.bat из собственной папки после просмотра.",
+      "description": "Комплект Microsoft Visual C++ Redistributable All-in-One (Jul 2025) — запуск install_all.bat из собственной папки после просмотра. Пользовательский скрипт install_all.bat (добавляется на USB вручную).",
       "category": "Utilities",
-      "profiles": ["Basic"],
+      "profiles": [
+        "Basic"
+      ],
       "programType": "Package",
       "path": "../Runtimes/Visual-C-Runtimes-All-in-One-Jul-2025",
       "mainExecutable": "../Runtimes/Visual-C-Runtimes-All-in-One-Jul-2025/install_all.bat",
@@ -434,7 +479,9 @@
       "name": "Rufus",
       "description": "Портативная утилита для форматирования и создания загрузочных USB-накопителей.",
       "category": "Utilities",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Portable",
       "path": "../Programs/Advanced/Utilities/Rufus",
       "mainExecutable": "../Programs/Advanced/Utilities/Rufus/Portable/rufus.exe",
@@ -458,7 +505,9 @@
       "name": "TinyTask",
       "description": "Минималистичная портативная утилита записи и повтора действий мыши и клавиатуры.",
       "category": "Utilities",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Portable",
       "path": "../Programs/Advanced/Utilities/TinyTask",
       "mainExecutable": "../Programs/Advanced/Utilities/TinyTask/Portable/tinytask.exe",
@@ -482,7 +531,9 @@
       "name": "Visual Studio Code",
       "description": "Редактор исходного кода Visual Studio Code (Microsoft).",
       "category": "Development",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Installer",
       "path": "../Programs/Advanced/Development/VSCode",
       "mainExecutable": "../Programs/Advanced/Development/VSCode/Installer/VSCodeUserSetup-x64.exe",
@@ -509,7 +560,9 @@
       "name": "Happ (setup-Happ.x64.exe)",
       "description": "Установщик Happ Desktop x64 для продвинутой сетевой настройки.",
       "category": "Network",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Installer",
       "path": "../Programs/Advanced/Network/Happ",
       "mainExecutable": "../Programs/Advanced/Network/Happ/Installer/setup-Happ.x64.exe",
@@ -536,7 +589,9 @@
       "name": "ADB AppControl",
       "description": "Менеджер приложений Android для Windows через ADB.",
       "category": "Utilities",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Portable",
       "path": "../Programs/Advanced/Utilities/ADBAppControl",
       "mainExecutable": "../Programs/Advanced/Utilities/ADBAppControl/Portable/ADBAppControl.exe",
@@ -562,7 +617,9 @@
       "name": "DDU",
       "description": "Display Driver Uninstaller — чистое удаление драйверов видеокарт NVIDIA/AMD/Intel.",
       "category": "Utilities",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Package",
       "path": "../Programs/Advanced/Utilities/DDU",
       "mainExecutable": "../Programs/Advanced/Utilities/DDU/Package/Display Driver Uninstaller.exe",
@@ -586,7 +643,9 @@
       "name": "MSI Afterburner",
       "description": "Мониторинг, управление вентиляторами и настройка видеокарты.",
       "category": "Utilities",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Installer",
       "path": "../Programs/Advanced/Utilities/MSIAfterburner",
       "mainExecutable": "../Programs/Advanced/Utilities/MSIAfterburner/Installer/MSIAfterburnerSetup.exe",
@@ -610,13 +669,18 @@
     {
       "id": "process-hacker",
       "name": "Process Hacker",
-      "description": "Продвинутый монитор процессов, служб, сетевых соединений и памяти.",
+      "description": "Мощный диспетчер задач, анализ процессов, служб, потоков и сетевой активности. Официально переименован в System Informer (systeminformer.com).",
       "category": "Utilities",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Portable",
       "path": "../Programs/Advanced/Utilities/ProcessHacker",
       "mainExecutable": "../Programs/Advanced/Utilities/ProcessHacker/Portable/ProcessHacker.exe",
-      "additionalExecutables": [],
+      "additionalExecutables": [
+        "../Programs/Advanced/Utilities/ProcessHacker/Portable/SystemInformer.exe",
+        "../Programs/Advanced/Utilities/ProcessHacker/Portable/amd64/SystemInformer.exe"
+      ],
       "arguments": "",
       "silentArguments": "",
       "supportsSilentInstall": false,
@@ -639,7 +703,9 @@
       "name": "WinSCP",
       "description": "Графический клиент SFTP, FTP, WebDAV, S3 и SCP для Windows.",
       "category": "Network",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Portable",
       "path": "../Programs/Advanced/Network/WinSCP",
       "mainExecutable": "../Programs/Advanced/Network/WinSCP/Portable/WinSCP.exe",
@@ -666,7 +732,9 @@
       "name": "NVIDIA Profile Inspector",
       "description": "Просмотр и тонкая настройка профилей драйвера NVIDIA.",
       "category": "Utilities",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Portable",
       "path": "../Programs/Advanced/Utilities/NvidiaProfileInspector",
       "mainExecutable": "../Programs/Advanced/Utilities/NvidiaProfileInspector/Portable/nvidiaProfileInspector.exe",
@@ -690,7 +758,9 @@
       "name": "CrystalDiskInfo",
       "description": "Диагностика состояния SMART, износа и температуры HDD/SSD/NVMe.",
       "category": "Diagnostics",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Portable",
       "path": "../Programs/Advanced/Diagnostics/CrystalDiskInfo",
       "mainExecutable": "../Programs/Advanced/Diagnostics/CrystalDiskInfo/Portable/DiskInfo64.exe",
@@ -716,7 +786,9 @@
       "name": "Revo Uninstaller Pro",
       "description": "Удаление программ с поиском остаточных файлов и ключей (сохраняйте комплект целиком).",
       "category": "Utilities",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Package",
       "path": "../Programs/Advanced/Utilities/RevoUninstallerPro",
       "mainExecutable": "../Programs/Advanced/Utilities/RevoUninstallerPro/Package/RevoUninPro.exe",
@@ -742,7 +814,9 @@
       "name": "Total Commander",
       "description": "Двухпанельный файловый менеджер (сохраняйте плагины, DLL и wincmd.ini).",
       "category": "Utilities",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Package",
       "path": "../Programs/Advanced/Utilities/TotalCommander",
       "mainExecutable": "../Programs/Advanced/Utilities/TotalCommander/Package/TOTALCMD64.EXE",
@@ -768,7 +842,9 @@
       "name": "Speccy",
       "description": "Сводная информация о комплектующих и датчиках ПК.",
       "category": "Diagnostics",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Portable",
       "path": "../Programs/Advanced/Diagnostics/Speccy",
       "mainExecutable": "../Programs/Advanced/Diagnostics/Speccy/Portable/Speccy64.exe",
@@ -794,7 +870,9 @@
       "name": "ValiDrive",
       "description": "Быстрая проверка USB-флешек на поддельный объём (GRC).",
       "category": "Diagnostics",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Portable",
       "path": "../Programs/Advanced/Diagnostics/ValiDrive",
       "mainExecutable": "../Programs/Advanced/Diagnostics/ValiDrive/Portable/ValiDrive.exe",
@@ -818,7 +896,9 @@
       "name": "H2testw",
       "description": "Полная проверка реального объёма и битых блоков USB/SD-накопителей.",
       "category": "Diagnostics",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Portable",
       "path": "../Programs/Advanced/Diagnostics/H2testw",
       "mainExecutable": "../Programs/Advanced/Diagnostics/H2testw/Portable/h2testw.exe",
@@ -842,7 +922,9 @@
       "name": "Heaven Benchmark",
       "description": "Графический стресс-тест и бенчмарк Unigine Heaven.",
       "category": "Diagnostics",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Installer",
       "path": "../Programs/Advanced/Diagnostics/HeavenBenchmark",
       "mainExecutable": "../Programs/Advanced/Diagnostics/HeavenBenchmark/Installer/Unigine_Heaven-4.0.exe",
@@ -868,7 +950,9 @@
       "name": "GPU-Z",
       "description": "Подробная диагностика и сенсоры видеокарты (TechPowerUp).",
       "category": "Diagnostics",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Portable",
       "path": "../Programs/Advanced/Diagnostics/GPU-Z",
       "mainExecutable": "../Programs/Advanced/Diagnostics/GPU-Z/Portable/GPU-Z.exe",
@@ -894,7 +978,9 @@
       "name": "CPU-Z",
       "description": "Диагностика процессора, материнской платы, таймингов ОЗУ и кэша (CPUID).",
       "category": "Diagnostics",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Portable",
       "path": "../Programs/Advanced/Diagnostics/CPU-Z",
       "mainExecutable": "../Programs/Advanced/Diagnostics/CPU-Z/Portable/cpuz_x64.exe",
@@ -920,7 +1006,9 @@
       "name": "HWiNFO",
       "description": "Глубокий аппаратный анализ, логирование датчиков и мониторинг системы.",
       "category": "Diagnostics",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Portable",
       "path": "../Programs/Advanced/Diagnostics/HWiNFO",
       "mainExecutable": "../Programs/Advanced/Diagnostics/HWiNFO/Portable/HWiNFO64.exe",
@@ -946,7 +1034,9 @@
       "name": "Recuva",
       "description": "Восстановление случайно удалённых файлов с дисков и USB-карт.",
       "category": "Utilities",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Portable",
       "path": "../Programs/Advanced/Utilities/Recuva",
       "mainExecutable": "../Programs/Advanced/Utilities/Recuva/Portable/recuva64.exe",
@@ -972,7 +1062,9 @@
       "name": "3DMark 11",
       "description": "Классический графический бенчмарк DirectX 11 (Futuremark / UL).",
       "category": "Diagnostics",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Installer",
       "path": "../Programs/Advanced/Diagnostics/3DMark11",
       "mainExecutable": "../Programs/Advanced/Diagnostics/3DMark11/Installer/3DMark11-setup.exe",
@@ -999,7 +1091,9 @@
       "name": "Dr.Web (онлайн-сканер)",
       "description": "Лечащая утилита Dr.Web CureIt! для разовой антивирусной проверки (требует свежей загрузки с сайта).",
       "category": "Utilities",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Portable",
       "path": "../Programs/Advanced/Utilities/DrWeb",
       "mainExecutable": "../Programs/Advanced/Utilities/DrWeb/Portable/cureit.exe",
@@ -1023,7 +1117,9 @@
       "name": "Obsidian",
       "description": "База знаний и редактор локальных Markdown-заметок Obsidian.",
       "category": "Other",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Installer",
       "path": "../Programs/Advanced/Other/Obsidian",
       "mainExecutable": "../Programs/Advanced/Other/Obsidian/Installer/ObsidianSetup.exe",
@@ -1050,7 +1146,9 @@
       "name": "FileZilla",
       "description": "Свободный кроссплатформенный клиент FTP, FTPS и SFTP.",
       "category": "Network",
-      "profiles": ["Advanced"],
+      "profiles": [
+        "Advanced"
+      ],
       "programType": "Installer",
       "path": "../Programs/Advanced/Network/FileZilla",
       "mainExecutable": "../Programs/Advanced/Network/FileZilla/Installer/FileZilla_win64-setup.exe",
@@ -1070,6 +1168,344 @@
       "installedDetectPaths": [
         "%ProgramFiles%/FileZilla FTP Client/filezilla.exe"
       ]
+    },
+    {
+      "id": "windhawk",
+      "name": "Windhawk",
+      "description": "Платформа модов и тонкой настройки интерфейса и поведения Windows 10/11.",
+      "category": "Utilities",
+      "profiles": [
+        "Advanced"
+      ],
+      "programType": "Installer",
+      "path": "../Programs/Advanced/Utilities/Windhawk",
+      "mainExecutable": "../Programs/Advanced/Utilities/Windhawk/Installer/windhawk_setup.exe",
+      "additionalExecutables": [],
+      "arguments": "",
+      "silentArguments": "/S",
+      "supportsSilentInstall": true,
+      "workingDirectory": "",
+      "runAsAdmin": true,
+      "sourceId": "windhawk",
+      "architecture": "x64",
+      "sha256": "",
+      "state": "Unknown",
+      "isBrowser": false,
+      "isRuntime": false,
+      "isRecommended": false,
+      "installedDetectPaths": []
+    },
+    {
+      "id": "virtualbox",
+      "name": "Oracle VirtualBox",
+      "description": "Гипервизор для запуска виртуальных машин Windows, Linux и тестовых образов.",
+      "category": "Utilities",
+      "profiles": [
+        "Advanced"
+      ],
+      "programType": "Installer",
+      "path": "../Programs/Advanced/Utilities/OracleVirtualBox",
+      "mainExecutable": "../Programs/Advanced/Utilities/OracleVirtualBox/Installer/VirtualBox-win.exe",
+      "additionalExecutables": [],
+      "arguments": "",
+      "silentArguments": "--silent",
+      "supportsSilentInstall": true,
+      "workingDirectory": "",
+      "runAsAdmin": true,
+      "sourceId": "virtualbox",
+      "architecture": "x64",
+      "sha256": "",
+      "state": "Unknown",
+      "isBrowser": false,
+      "isRuntime": false,
+      "isRecommended": false,
+      "installedDetectPaths": []
+    },
+    {
+      "id": "victoria",
+      "name": "Victoria",
+      "description": "Диагностика, тестирование поверхности, S.M.A.R.T. и обслуживание HDD/SSD/NVMe накопителей.",
+      "category": "Diagnostics",
+      "profiles": [
+        "Advanced"
+      ],
+      "programType": "Portable",
+      "path": "../Programs/Advanced/Diagnostics/Victoria",
+      "mainExecutable": "../Programs/Advanced/Diagnostics/Victoria/Portable/Victoria.exe",
+      "additionalExecutables": [],
+      "arguments": "",
+      "silentArguments": "",
+      "supportsSilentInstall": false,
+      "workingDirectory": "",
+      "runAsAdmin": true,
+      "sourceId": "victoria",
+      "architecture": "x64",
+      "sha256": "",
+      "state": "Unknown",
+      "isBrowser": false,
+      "isRuntime": false,
+      "isRecommended": true,
+      "installedDetectPaths": []
+    },
+    {
+      "id": "aida64-extreme",
+      "name": "AIDA64 Extreme",
+      "description": "Полная диагностика оборудования, датчиков, кэша/памяти и стресс-тест стабильности ПК (официальная пробная/лицензионная версия).",
+      "category": "Diagnostics",
+      "profiles": [
+        "Advanced"
+      ],
+      "programType": "Installer",
+      "path": "../Programs/Advanced/Diagnostics/AIDA64Extreme",
+      "mainExecutable": "../Programs/Advanced/Diagnostics/AIDA64Extreme/Installer/aida64extreme.exe",
+      "additionalExecutables": [],
+      "arguments": "",
+      "silentArguments": "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART",
+      "supportsSilentInstall": true,
+      "workingDirectory": "",
+      "runAsAdmin": true,
+      "sourceId": "aida64-extreme",
+      "architecture": "x64",
+      "sha256": "",
+      "state": "Unknown",
+      "isBrowser": false,
+      "isRuntime": false,
+      "isRecommended": false,
+      "installedDetectPaths": []
+    },
+    {
+      "id": "occt",
+      "name": "OCCT",
+      "description": "Комплексный стресс-тест CPU, GPU, VRAM, RAM и блока питания с мониторингом ошибок (OCCT Personal).",
+      "category": "Diagnostics",
+      "profiles": [
+        "Advanced"
+      ],
+      "programType": "Portable",
+      "path": "../Programs/Advanced/Diagnostics/OCCT",
+      "mainExecutable": "../Programs/Advanced/Diagnostics/OCCT/Portable/OCCT.exe",
+      "additionalExecutables": [],
+      "arguments": "",
+      "silentArguments": "",
+      "supportsSilentInstall": false,
+      "workingDirectory": "",
+      "runAsAdmin": true,
+      "sourceId": "occt",
+      "architecture": "x64",
+      "sha256": "",
+      "state": "Unknown",
+      "isBrowser": false,
+      "isRuntime": false,
+      "isRecommended": true,
+      "installedDetectPaths": []
+    },
+    {
+      "id": "accent-ppr",
+      "name": "Accent PDF Password Recovery",
+      "description": "Официальная утилита Passcovery для восстановления паролей PDF-документов с ускорением на GPU (коммерческое ПО).",
+      "category": "Utilities",
+      "profiles": [
+        "Advanced"
+      ],
+      "programType": "Installer",
+      "path": "../Programs/Advanced/Utilities/AccentPDFPasswordRecovery",
+      "mainExecutable": "../Programs/Advanced/Utilities/AccentPDFPasswordRecovery/Installer/AccentPDFPasswordRecovery.exe",
+      "additionalExecutables": [],
+      "arguments": "",
+      "silentArguments": "",
+      "supportsSilentInstall": false,
+      "workingDirectory": "",
+      "runAsAdmin": true,
+      "sourceId": "accent-ppr",
+      "architecture": "x64",
+      "sha256": "",
+      "state": "Unknown",
+      "isBrowser": false,
+      "isRuntime": false,
+      "isRecommended": false,
+      "installedDetectPaths": []
+    },
+    {
+      "id": "accent-zpr",
+      "name": "Accent ZIP Password Recovery",
+      "description": "Официальная утилита Passcovery для восстановления паролей ZIP-архивов с ускорением на CPU/GPU (коммерческое ПО).",
+      "category": "Utilities",
+      "profiles": [
+        "Advanced"
+      ],
+      "programType": "Installer",
+      "path": "../Programs/Advanced/Utilities/AccentZPR",
+      "mainExecutable": "../Programs/Advanced/Utilities/AccentZPR/Installer/AccentZPR.exe",
+      "additionalExecutables": [],
+      "arguments": "",
+      "silentArguments": "",
+      "supportsSilentInstall": false,
+      "workingDirectory": "",
+      "runAsAdmin": true,
+      "sourceId": "accent-zpr",
+      "architecture": "x64",
+      "sha256": "",
+      "state": "Unknown",
+      "isBrowser": false,
+      "isRuntime": false,
+      "isRecommended": false,
+      "installedDetectPaths": []
+    },
+    {
+      "id": "passcovery-suite",
+      "name": "Passcovery Suite",
+      "description": "Универсальный официальный пакет Passcovery для восстановления паролей Office, PDF, ZIP/RAR и резервных копий.",
+      "category": "Utilities",
+      "profiles": [
+        "Advanced"
+      ],
+      "programType": "Installer",
+      "path": "../Programs/Advanced/Utilities/PasscoverySuite",
+      "mainExecutable": "../Programs/Advanced/Utilities/PasscoverySuite/Installer/PasscoverySuite.exe",
+      "additionalExecutables": [],
+      "arguments": "",
+      "silentArguments": "",
+      "supportsSilentInstall": false,
+      "workingDirectory": "",
+      "runAsAdmin": true,
+      "sourceId": "passcovery-suite",
+      "architecture": "x64",
+      "sha256": "",
+      "state": "Unknown",
+      "isBrowser": false,
+      "isRuntime": false,
+      "isRecommended": false,
+      "installedDetectPaths": []
+    },
+    {
+      "id": "mumu-player",
+      "name": "MuMu Player",
+      "description": "Эмулятор Android для Windows от NetEase с аппаратным ускорением и высокой частотой кадров.",
+      "category": "Other",
+      "profiles": [
+        "Advanced"
+      ],
+      "programType": "Installer",
+      "path": "../Programs/Advanced/Other/MuMuPlayer",
+      "mainExecutable": "../Programs/Advanced/Other/MuMuPlayer/Installer/MuMuPlayerSetup.exe",
+      "additionalExecutables": [],
+      "arguments": "",
+      "silentArguments": "",
+      "supportsSilentInstall": false,
+      "workingDirectory": "",
+      "runAsAdmin": true,
+      "sourceId": "mumu-player",
+      "architecture": "x64",
+      "sha256": "",
+      "state": "Unknown",
+      "isBrowser": false,
+      "isRuntime": false,
+      "isRecommended": false,
+      "installedDetectPaths": []
+    },
+    {
+      "id": "tg-ws-proxy",
+      "name": "TgWsProxy",
+      "description": "Лёгкий портативный WebSocket-прокси для стабильного подключения Telegram Desktop (GitHub Flowseal/tg-ws-proxy).",
+      "category": "Network",
+      "profiles": [
+        "Advanced"
+      ],
+      "programType": "Portable",
+      "path": "../Programs/Advanced/Network/TgWsProxy",
+      "mainExecutable": "../Programs/Advanced/Network/TgWsProxy/Portable/TgWsProxy_windows.exe",
+      "additionalExecutables": [],
+      "arguments": "",
+      "silentArguments": "",
+      "supportsSilentInstall": false,
+      "workingDirectory": "",
+      "runAsAdmin": false,
+      "sourceId": "tg-ws-proxy",
+      "architecture": "x64",
+      "sha256": "",
+      "state": "Unknown",
+      "isBrowser": false,
+      "isRuntime": false,
+      "isRecommended": false,
+      "installedDetectPaths": []
+    },
+    {
+      "id": "obs-studio",
+      "name": "OBS Studio",
+      "description": "Свободная программа для записи экрана, захвата видео и онлайн-трансляций.",
+      "category": "Multimedia",
+      "profiles": [
+        "Advanced"
+      ],
+      "programType": "Installer",
+      "path": "../Programs/Advanced/Multimedia/OBSStudio",
+      "mainExecutable": "../Programs/Advanced/Multimedia/OBSStudio/Installer/OBS-Studio-Windows-x64-Installer.exe",
+      "additionalExecutables": [],
+      "arguments": "",
+      "silentArguments": "/S",
+      "supportsSilentInstall": true,
+      "workingDirectory": "",
+      "runAsAdmin": true,
+      "sourceId": "obs-studio",
+      "architecture": "x64",
+      "sha256": "",
+      "state": "Unknown",
+      "isBrowser": false,
+      "isRuntime": false,
+      "isRecommended": false,
+      "installedDetectPaths": []
+    },
+    {
+      "id": "handbrake",
+      "name": "HandBrake",
+      "description": "Свободный видеоконвертер и транскодер с поддержкой NVENC, QSV, VCN, x264, x265 и AV1.",
+      "category": "Multimedia",
+      "profiles": [
+        "Advanced"
+      ],
+      "programType": "Installer",
+      "path": "../Programs/Advanced/Multimedia/HandBrake",
+      "mainExecutable": "../Programs/Advanced/Multimedia/HandBrake/Installer/HandBrake-x86_64-Win_GUI.exe",
+      "additionalExecutables": [],
+      "arguments": "",
+      "silentArguments": "/S",
+      "supportsSilentInstall": true,
+      "workingDirectory": "",
+      "runAsAdmin": true,
+      "sourceId": "handbrake",
+      "architecture": "x64",
+      "sha256": "",
+      "state": "Unknown",
+      "isBrowser": false,
+      "isRuntime": false,
+      "isRecommended": false,
+      "installedDetectPaths": []
+    },
+    {
+      "id": "cinebench",
+      "name": "Cinebench",
+      "description": "Кроссплатформенный бенчмарк производительности CPU (и GPU в 2024+) от Maxon.",
+      "category": "Diagnostics",
+      "profiles": [
+        "Advanced"
+      ],
+      "programType": "Package",
+      "path": "../Programs/Advanced/Diagnostics/Cinebench",
+      "mainExecutable": "../Programs/Advanced/Diagnostics/Cinebench/Package/Cinebench.exe",
+      "additionalExecutables": [],
+      "arguments": "",
+      "silentArguments": "",
+      "supportsSilentInstall": false,
+      "workingDirectory": "",
+      "runAsAdmin": false,
+      "sourceId": "cinebench",
+      "architecture": "x64",
+      "sha256": "",
+      "state": "Unknown",
+      "isBrowser": false,
+      "isRuntime": false,
+      "isRecommended": false,
+      "installedDetectPaths": []
     }
   ]
 }

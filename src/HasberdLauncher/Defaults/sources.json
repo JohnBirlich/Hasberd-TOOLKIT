@@ -17,7 +17,9 @@
       "githubRepo": "",
       "wingetId": "",
       "hasPortableVersion": false,
-      "distributionNote": "Только комплектный установщик (Package: OfficeProPlus\\Package\\setup.exe). Требуется официальная лицензия Microsoft."
+      "distributionNote": "Пользовательский файл (OfficeProPlus.exe / пакет Office) — официальная авто-загрузка отсутствует. Поместите лицензионный дистрибутив вручную.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": true
     },
     {
       "id": "stardesk",
@@ -35,13 +37,15 @@
       "githubRepo": "",
       "wingetId": "",
       "hasPortableVersion": false,
-      "distributionNote": "Официальный установщик StarDeskSetup.exe. Скачайте с официального сайта в Shared\\Network\\StarDesk\\Installer\\."
+      "distributionNote": "Пользовательский файл (StarDesk.exe) — официальная авто-загрузка отсутствует. Поместите файл на флешку вручную.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": true
     },
     {
       "id": "steam",
       "name": "Steam",
       "officialWebsite": "https://store.steampowered.com/about/",
-      "directDownloadUrl": "https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe",
+      "directDownloadUrl": "https://cdn.fastly.steamstatic.com/client/installer/SteamSetup.exe",
       "alternativeSource": "https://www.softportal.com/",
       "alternativeSourceName": "SoftPortal",
       "publisher": "Valve Corporation",
@@ -53,13 +57,17 @@
       "githubRepo": "",
       "wingetId": "Valve.Steam",
       "hasPortableVersion": false,
-      "distributionNote": "Steam НЕ имеет официальной Portable-версии. Загружается официальный установщик SteamSetup.exe в Shared\\Other\\Steam\\Installer\\."
+      "distributionNote": "Steam НЕ имеет официальной Portable-версии. Загружается официальный установщик SteamSetup.exe в Shared\\Other\\Steam\\Installer\\.",
+      "fallbackDownloadUrls": [
+        "https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe"
+      ],
+      "isUserFile": false
     },
     {
       "id": "qbittorrent",
       "name": "qBittorrent",
       "officialWebsite": "https://www.qbittorrent.org/download",
-      "directDownloadUrl": "",
+      "directDownloadUrl": "https://downloads.sourceforge.net/project/qbittorrent/qbittorrent-win32/qbittorrent-5.3.1/qbittorrent_5.3.1_x64_setup.exe",
       "alternativeSource": "https://www.softportal.com/",
       "alternativeSourceName": "SoftPortal",
       "publisher": "The qBittorrent project",
@@ -71,13 +79,15 @@
       "githubRepo": "",
       "wingetId": "qBittorrent.qBittorrent",
       "hasPortableVersion": false,
-      "distributionNote": "Официальный дистрибутив Windows — установщик NSIS (ключ тихой установки /S). Размещается в Shared\\Network\\qBittorrent\\Installer\\."
+      "distributionNote": "Официальный дистрибутив Windows — установщик NSIS (ключ тихой установки /S). Размещается в Shared\\Network\\qBittorrent\\Installer\\.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "mem-reduct",
       "name": "Mem Reduct",
       "officialWebsite": "https://github.com/henrypp/memreduct/releases",
-      "directDownloadUrl": "",
+      "directDownloadUrl": "https://github.com/henrypp/memreduct/releases/download/v.3.5.2/memreduct-3.5.2-setup.exe",
       "alternativeSource": "https://www.softportal.com/",
       "alternativeSourceName": "SoftPortal",
       "publisher": "Henry++",
@@ -89,13 +99,17 @@
       "githubRepo": "henrypp/memreduct",
       "wingetId": "Henry++.MemReduct",
       "hasPortableVersion": true,
-      "distributionNote": "Официальная Portable ZIP-сборка доступна на GitHub Releases (henrypp/memreduct). Распакуйте в Shared\\Utilities\\MemReduct\\Portable\\."
+      "distributionNote": "Официальная Portable ZIP-сборка доступна на GitHub Releases (henrypp/memreduct). Распакуйте в Shared\\Utilities\\MemReduct\\Portable\\.",
+      "fallbackDownloadUrls": [
+        "https://github.com/henrypp/memreduct/releases/download/v.3.5.2/memreduct-3.5.2-bin.7z"
+      ],
+      "isUserFile": false
     },
     {
       "id": "telegram",
       "name": "Telegram",
       "officialWebsite": "https://desktop.telegram.org/",
-      "directDownloadUrl": "",
+      "directDownloadUrl": "https://telegram.org/dl/desktop/win64_portable",
       "alternativeSource": "https://www.softportal.com/",
       "alternativeSourceName": "SoftPortal",
       "publisher": "Telegram FZ-LLC",
@@ -107,12 +121,16 @@
       "githubRepo": "telegramdesktop/tdesktop",
       "wingetId": "Telegram.TelegramDesktop",
       "hasPortableVersion": true,
-      "distributionNote": "Официальная GPLv3 Portable ZIP-версия (tportable-x64.*.zip / td-portable) на GitHub Releases. Распакуйте Telegram.exe в Shared\\Network\\Telegram\\Portable\\."
+      "distributionNote": "Официальная GPLv3 Portable ZIP-версия (tportable-x64.*.zip / td-portable) на GitHub Releases. Распакуйте Telegram.exe в Shared\\Network\\Telegram\\Portable\\.",
+      "fallbackDownloadUrls": [
+        "https://telegram.org/dl/desktop/win64"
+      ],
+      "isUserFile": false
     },
     {
       "id": "browser-yandex",
       "name": "Yandex Browser",
-      "officialWebsite": "https://browser.yandex.ru/",
+      "officialWebsite": "https://browser.yandex.com/",
       "directDownloadUrl": "",
       "alternativeSource": "https://www.softportal.com/",
       "alternativeSourceName": "SoftPortal",
@@ -125,12 +143,14 @@
       "githubRepo": "",
       "wingetId": "Yandex.Browser",
       "hasPortableVersion": false,
-      "distributionNote": "Нет официальной Portable-версии — только установщик (Shared\\Browsers\\YandexBrowser\\Installer\\)."
+      "distributionNote": "Нет официальной Portable-версии — только установщик (Shared\\Browsers\\YandexBrowser\\Installer\\).",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "browser-firefox",
       "name": "Mozilla Firefox",
-      "officialWebsite": "https://www.mozilla.org/firefox/all/",
+      "officialWebsite": "https://www.mozilla.org/ru/firefox/new/",
       "directDownloadUrl": "https://download.mozilla.org/?product=firefox-latest-ssl&os=win64&lang=ru",
       "alternativeSource": "https://www.softportal.com/",
       "alternativeSourceName": "SoftPortal",
@@ -143,7 +163,11 @@
       "githubRepo": "",
       "wingetId": "Mozilla.Firefox",
       "hasPortableVersion": false,
-      "distributionNote": "Официальный постоянный редирект Mozilla (Windows 64-bit, ru). Поддерживает тихую установку /S."
+      "distributionNote": "Официальный постоянный редирект Mozilla (Windows 64-bit, ru). Поддерживает тихую установку /S.",
+      "fallbackDownloadUrls": [
+        "https://download.mozilla.org/?product=firefox-latest-ssl&os=win64&lang=en-US"
+      ],
+      "isUserFile": false
     },
     {
       "id": "browser-duckduckgo",
@@ -161,7 +185,9 @@
       "githubRepo": "",
       "wingetId": "DuckDuckGo.DesktopBrowser",
       "hasPortableVersion": false,
-      "distributionNote": "Нет официальной Portable-версии — только официальный установщик Windows."
+      "distributionNote": "Нет официальной Portable-версии — только официальный установщик Windows.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "browser-tor",
@@ -179,7 +205,9 @@
       "githubRepo": "",
       "wingetId": "TorProject.TorBrowser",
       "hasPortableVersion": true,
-      "distributionNote": "Официальный самораспаковывающийся установщик Tor Browser создаёт автономную переносимую папку."
+      "distributionNote": "Официальный самораспаковывающийся установщик Tor Browser создаёт автономную переносимую папку.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "browser-brave",
@@ -197,7 +225,9 @@
       "githubRepo": "brave/brave-browser",
       "wingetId": "Brave.Brave",
       "hasPortableVersion": false,
-      "distributionNote": "Нет официальной Portable-версии — только официальный установщик Windows (GitHub / winget-pkgs)."
+      "distributionNote": "Нет официальной Portable-версии — только официальный установщик Windows (GitHub / winget-pkgs).",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "browser-chrome",
@@ -215,12 +245,14 @@
       "githubRepo": "",
       "wingetId": "Google.Chrome.EXE",
       "hasPortableVersion": false,
-      "distributionNote": "Нет официальной Portable-версии — только официальный установщик Google Chrome x64."
+      "distributionNote": "Нет официальной Portable-версии — только официальный установщик Google Chrome x64.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "browser-edge",
       "name": "Microsoft Edge",
-      "officialWebsite": "https://www.microsoft.com/edge",
+      "officialWebsite": "https://www.microsoft.com/ru-ru/edge",
       "directDownloadUrl": "",
       "alternativeSource": "",
       "alternativeSourceName": "SoftPortal",
@@ -233,7 +265,9 @@
       "githubRepo": "",
       "wingetId": "Microsoft.Edge",
       "hasPortableVersion": false,
-      "distributionNote": "Встроенный системный браузер Windows 10/11 (System). Официальный пакет доступен в winget-pkgs при необходимости обновления."
+      "distributionNote": "Встроенный системный браузер Windows 10/11 (System). Официальный пакет доступен в winget-pkgs при необходимости обновления.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "winrar",
@@ -251,13 +285,15 @@
       "githubRepo": "",
       "wingetId": "RARLab.WinRAR",
       "hasPortableVersion": false,
-      "distributionNote": "Нет официальной Portable-версии — только установщик winrar-x64.exe (тихий ключ /S)."
+      "distributionNote": "Нет официальной Portable-версии — только установщик winrar-x64.exe (тихий ключ /S).",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "happ",
       "name": "Happ",
       "officialWebsite": "https://github.com/Happ-proxy/happ-desktop/releases",
-      "directDownloadUrl": "",
+      "directDownloadUrl": "https://github.com/Happ-proxy/happ-desktop/releases/download/4.8.17/setup-Happ.x64.exe",
       "alternativeSource": "",
       "alternativeSourceName": "SoftPortal",
       "publisher": "Happ-proxy",
@@ -269,7 +305,9 @@
       "githubRepo": "Happ-proxy/happ-desktop",
       "wingetId": "Happ.Happ",
       "hasPortableVersion": false,
-      "distributionNote": "Официальный установщик setup-Happ.x64.exe доступен на GitHub Releases (Happ-proxy/happ-desktop)."
+      "distributionNote": "Официальный установщик setup-Happ.x64.exe доступен на GitHub Releases (Happ-proxy/happ-desktop).",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "vc-runtimes",
@@ -287,13 +325,15 @@
       "githubRepo": "",
       "wingetId": "",
       "hasPortableVersion": false,
-      "distributionNote": "Распакуйте архив Visual C++ Redistributable Runtimes All-in-One (Jul 2025) в Runtimes\\Visual-C-Runtimes-All-in-One-Jul-2025\\."
+      "distributionNote": "Пользовательский скрипт install_all.bat (Microsoft Visual C++ Redistributable) — поместите в Runtimes\\VisualCpp\\ вручную.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": true
     },
     {
       "id": "rufus",
       "name": "Rufus",
       "officialWebsite": "https://rufus.ie/",
-      "directDownloadUrl": "",
+      "directDownloadUrl": "https://github.com/pbatard/rufus/releases/download/v4.16/rufus-4.16.exe",
       "alternativeSource": "https://www.softportal.com/",
       "alternativeSourceName": "SoftPortal",
       "publisher": "Akeo Consulting (Pete Batard)",
@@ -305,12 +345,16 @@
       "githubRepo": "pbatard/rufus",
       "wingetId": "Rufus.Rufus",
       "hasPortableVersion": true,
-      "distributionNote": "Официальный однофайловый Portable EXE доступен на GitHub Releases (pbatard/rufus)."
+      "distributionNote": "Официальный однофайловый Portable EXE доступен на GitHub Releases (pbatard/rufus).",
+      "fallbackDownloadUrls": [
+        "https://github.com/pbatard/rufus/releases/download/v4.16/rufus-4.16p.exe"
+      ],
+      "isUserFile": false
     },
     {
       "id": "tinytask",
       "name": "TinyTask",
-      "officialWebsite": "https://thetinytask.com/",
+      "officialWebsite": "https://tinytask.net/download.html",
       "directDownloadUrl": "",
       "alternativeSource": "https://www.softportal.com/",
       "alternativeSourceName": "SoftPortal",
@@ -323,13 +367,15 @@
       "githubRepo": "",
       "wingetId": "",
       "hasPortableVersion": true,
-      "distributionNote": "Однофайловая Portable-утилита. Скачивайте только с проверенного источника в Advanced\\Utilities\\TinyTask\\Portable\\."
+      "distributionNote": "Однофайловая Portable-утилита. Скачивайте только с проверенного источника в Advanced\\Utilities\\TinyTask\\Portable\\.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "vscode",
       "name": "Visual Studio Code",
       "officialWebsite": "https://code.visualstudio.com/Download",
-      "directDownloadUrl": "https://update.code.visualstudio.com/latest/win32-x64-user/stable",
+      "directDownloadUrl": "https://code.visualstudio.com/sha/download?build=stable&os=win32-x64-user",
       "alternativeSource": "https://www.softportal.com/",
       "alternativeSourceName": "SoftPortal",
       "publisher": "Microsoft Corporation",
@@ -341,13 +387,17 @@
       "githubRepo": "",
       "wingetId": "Microsoft.VisualStudioCode",
       "hasPortableVersion": true,
-      "distributionNote": "В каталоге настроен официальный User Setup x64 (VSCodeUserSetup-x64.exe, тихая установка Inno Setup). ZIP-версия также доступна на code.visualstudio.com."
+      "distributionNote": "В каталоге настроен официальный User Setup x64 (VSCodeUserSetup-x64.exe, тихая установка Inno Setup). ZIP-версия также доступна на code.visualstudio.com.",
+      "fallbackDownloadUrls": [
+        "https://update.code.visualstudio.com/latest/win32-x64-user/stable"
+      ],
+      "isUserFile": false
     },
     {
       "id": "happ-setup",
       "name": "Happ (setup-Happ.x64.exe)",
       "officialWebsite": "https://github.com/Happ-proxy/happ-desktop/releases",
-      "directDownloadUrl": "",
+      "directDownloadUrl": "https://github.com/Happ-proxy/happ-desktop/releases/download/4.8.17/setup-Happ.x64.exe",
       "alternativeSource": "",
       "alternativeSourceName": "SoftPortal",
       "publisher": "Happ-proxy",
@@ -359,12 +409,14 @@
       "githubRepo": "Happ-proxy/happ-desktop",
       "wingetId": "Happ.Happ",
       "hasPortableVersion": false,
-      "distributionNote": "Официальный установщик setup-Happ.x64.exe для профиля Advanced (Advanced\\Network\\Happ\\Installer\\)."
+      "distributionNote": "Официальный установщик setup-Happ.x64.exe для профиля Advanced (Advanced\\Network\\Happ\\Installer\\).",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "adb-appcontrol",
       "name": "ADB AppControl",
-      "officialWebsite": "https://adbappcontrol.com/",
+      "officialWebsite": "https://adbappcontrol.com/en/pc/",
       "directDownloadUrl": "",
       "alternativeSource": "",
       "alternativeSourceName": "SoftPortal",
@@ -377,12 +429,14 @@
       "githubRepo": "",
       "wingetId": "CyberCat.ADBAppControl",
       "hasPortableVersion": true,
-      "distributionNote": "Поддерживает переносимый режим в папке Advanced\\Utilities\\ADBAppControl\\Portable\\."
+      "distributionNote": "Поддерживает переносимый режим в папке Advanced\\Utilities\\ADBAppControl\\Portable\\.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "ddu",
       "name": "DDU (Display Driver Uninstaller)",
-      "officialWebsite": "https://www.wagnardsoft.com/display-driver-uninstaller-DDU-",
+      "officialWebsite": "https://www.wagnardsoft.com/display-driver-uninstaller-ddu",
       "directDownloadUrl": "",
       "alternativeSource": "https://www.softportal.com/",
       "alternativeSourceName": "SoftPortal",
@@ -395,7 +449,9 @@
       "githubRepo": "",
       "wingetId": "Wagnardsoft.DisplayDriverUninstaller",
       "hasPortableVersion": true,
-      "distributionNote": "Комплектная папка (Package) с DLL и настройками: Advanced\\Utilities\\DDU\\Package\\Display Driver Uninstaller.exe."
+      "distributionNote": "Комплектная папка (Package) с DLL и настройками: Advanced\\Utilities\\DDU\\Package\\Display Driver Uninstaller.exe.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "msi-afterburner",
@@ -413,12 +469,14 @@
       "githubRepo": "",
       "wingetId": "Guru3D.Afterburner",
       "hasPortableVersion": false,
-      "distributionNote": "Нет официальной Portable-версии — только установщик MSIAfterburnerSetup.exe (устанавливает драйвер мониторинга)."
+      "distributionNote": "Нет официальной Portable-версии — только установщик MSIAfterburnerSetup.exe (устанавливает драйвер мониторинга).",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "process-hacker",
       "name": "Process Hacker",
-      "officialWebsite": "https://processhacker.sourceforge.io/",
+      "officialWebsite": "https://systeminformer.com/downloads",
       "directDownloadUrl": "",
       "alternativeSource": "https://www.softportal.com/",
       "alternativeSourceName": "SoftPortal",
@@ -428,16 +486,18 @@
       "sha256": "",
       "requiresAdmin": false,
       "notes": "Также развивается под новым названием System Informer.",
-      "githubRepo": "",
+      "githubRepo": "winsiderss/systeminformer",
       "wingetId": "WinsiderSS.SystemInformer",
       "hasPortableVersion": true,
-      "distributionNote": "Классический Process Hacker 2 (или официальный преемник System Informer в winget-pkgs). Portable-папка: Advanced\\Utilities\\ProcessHacker\\Portable\\."
+      "distributionNote": "Process Hacker официально переименован в System Informer (systeminformer.com). Авто-докачка с GitHub winsiderss/systeminformer.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "winscp",
       "name": "WinSCP",
       "officialWebsite": "https://winscp.net/eng/download.php",
-      "directDownloadUrl": "",
+      "directDownloadUrl": "https://winscp.net/download/WinSCP-6.7.1-Setup.exe",
       "alternativeSource": "https://www.softportal.com/",
       "alternativeSourceName": "SoftPortal",
       "publisher": "Martin Prikryl",
@@ -449,12 +509,14 @@
       "githubRepo": "",
       "wingetId": "WinSCP.WinSCP",
       "hasPortableVersion": true,
-      "distributionNote": "Официальная Portable ZIP-версия доступна на winscp.net; в winget-pkgs размещён официальный установщик."
+      "distributionNote": "Официальная Portable ZIP-версия доступна на winscp.net; в winget-pkgs размещён официальный установщик.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "nvidia-profile-inspector",
       "name": "NVIDIA Profile Inspector",
-      "officialWebsite": "https://github.com/Orbmu2k/nvidiaProfileInspector/releases",
+      "officialWebsite": "https://github.com/Orbmu2k/nvidiaProfileInspector/releases/latest",
       "directDownloadUrl": "",
       "alternativeSource": "",
       "alternativeSourceName": "SoftPortal",
@@ -467,7 +529,9 @@
       "githubRepo": "Orbmu2k/nvidiaProfileInspector",
       "wingetId": "Orbmu2k.nvidiaProfileInspector",
       "hasPortableVersion": true,
-      "distributionNote": "Официальный Portable ZIP на GitHub Releases (Orbmu2k/nvidiaProfileInspector)."
+      "distributionNote": "Официальный Portable ZIP на GitHub Releases (Orbmu2k/nvidiaProfileInspector).",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "crystaldiskinfo",
@@ -485,7 +549,9 @@
       "githubRepo": "",
       "wingetId": "CrystalDewWorld.CrystalDiskInfo",
       "hasPortableVersion": true,
-      "distributionNote": "Официальная Portable ZIP-версия на crystalmark.info; официальный установщик также в winget-pkgs."
+      "distributionNote": "Официальная Portable ZIP-версия на crystalmark.info; официальный установщик также в winget-pkgs.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "revo-uninstaller-pro",
@@ -503,7 +569,9 @@
       "githubRepo": "",
       "wingetId": "RevoUninstaller.RevoUninstallerPro",
       "hasPortableVersion": true,
-      "distributionNote": "Коммерческий пакет (RevoUninstallerPro Portable/Package). Требуется официальная лицензия."
+      "distributionNote": "Коммерческий пакет (RevoUninstallerPro Portable/Package). Требуется официальная лицензия.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "total-commander",
@@ -521,13 +589,15 @@
       "githubRepo": "",
       "wingetId": "Ghisler.TotalCommander",
       "hasPortableVersion": true,
-      "distributionNote": "Комплектная папка Package (TOTALCMD64.EXE + плагины/INI). Копируйте папку целиком."
+      "distributionNote": "Комплектная папка Package (TOTALCMD64.EXE + плагины/INI). Копируйте папку целиком.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "speccy",
       "name": "Speccy",
       "officialWebsite": "https://www.ccleaner.com/speccy/builds",
-      "directDownloadUrl": "",
+      "directDownloadUrl": "https://download.ccleaner.com/spsetup134.exe",
       "alternativeSource": "https://www.softportal.com/",
       "alternativeSourceName": "SoftPortal",
       "publisher": "Piriform Software Ltd",
@@ -539,13 +609,15 @@
       "githubRepo": "",
       "wingetId": "Piriform.Speccy",
       "hasPortableVersion": true,
-      "distributionNote": "Официальная Portable ZIP-сборка доступна на странице загрузок ccleaner.com/speccy/builds."
+      "distributionNote": "Официальная Portable ZIP-сборка доступна на странице загрузок ccleaner.com/speccy/builds.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "validrive",
       "name": "ValiDrive",
       "officialWebsite": "https://www.grc.com/validrive.htm",
-      "directDownloadUrl": "",
+      "directDownloadUrl": "https://www.grc.com/files/validrive.exe",
       "alternativeSource": "",
       "alternativeSourceName": "SoftPortal",
       "publisher": "Gibson Research Corporation (GRC)",
@@ -557,13 +629,15 @@
       "githubRepo": "",
       "wingetId": "",
       "hasPortableVersion": true,
-      "distributionNote": "Однофайловый Portable EXE от GRC (grc.com/validrive.htm). Скачайте вручную с официального сайта."
+      "distributionNote": "Однофайловый Portable EXE от GRC (grc.com/validrive.htm). Скачайте вручную с официального сайта.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "h2testw",
       "name": "H2testw",
       "officialWebsite": "https://www.heise.de/download/product/h2testw-50539",
-      "directDownloadUrl": "",
+      "directDownloadUrl": "https://www.heise.de/ct/Redaktion/bo/downloads/h2testw_1.4.zip",
       "alternativeSource": "https://www.softportal.com/",
       "alternativeSourceName": "SoftPortal",
       "publisher": "Harald Bögeholz / c't (Heise)",
@@ -575,7 +649,9 @@
       "githubRepo": "",
       "wingetId": "",
       "hasPortableVersion": true,
-      "distributionNote": "Однофайловый Portable EXE от c't / Heise. Скачайте вручную с официальной страницы."
+      "distributionNote": "Однофайловый Portable EXE от c't / Heise. Скачайте вручную с официальной страницы.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "heaven-benchmark",
@@ -593,7 +669,9 @@
       "githubRepo": "",
       "wingetId": "Unigine.HeavenBenchmark",
       "hasPortableVersion": false,
-      "distributionNote": "Нет Portable-версии — только официальный установщик Unigine_Heaven-4.0.exe."
+      "distributionNote": "Нет Portable-версии — только официальный установщик Unigine_Heaven-4.0.exe.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "gpu-z",
@@ -611,13 +689,15 @@
       "githubRepo": "",
       "wingetId": "TechPowerUp.GPU-Z",
       "hasPortableVersion": true,
-      "distributionNote": "Официальный EXE TechPowerUp GPU-Z работает в автономном Portable-режиме (без обязательной установки)."
+      "distributionNote": "Официальный EXE TechPowerUp GPU-Z работает в автономном Portable-режиме (без обязательной установки).",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "cpu-z",
       "name": "CPU-Z",
       "officialWebsite": "https://www.cpuid.com/softwares/cpu-z.html",
-      "directDownloadUrl": "",
+      "directDownloadUrl": "https://download.cpuid.com/cpu-z/cpu-z_2.14-en.exe",
       "alternativeSource": "https://www.softportal.com/",
       "alternativeSourceName": "SoftPortal",
       "publisher": "CPUID",
@@ -629,7 +709,9 @@
       "githubRepo": "",
       "wingetId": "CPUID.CPU-Z",
       "hasPortableVersion": true,
-      "distributionNote": "Официальная Portable ZIP-версия доступна на cpuid.com; официальный установщик доступен в winget-pkgs."
+      "distributionNote": "Официальная Portable ZIP-версия доступна на cpuid.com; официальный установщик доступен в winget-pkgs.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "hwinfo",
@@ -647,13 +729,15 @@
       "githubRepo": "",
       "wingetId": "REALiX.HWiNFO",
       "hasPortableVersion": true,
-      "distributionNote": "Официальная Portable ZIP-версия доступна на hwinfo.com; официальный установщик доступен в winget-pkgs."
+      "distributionNote": "Официальная Portable ZIP-версия доступна на hwinfo.com; официальный установщик доступен в winget-pkgs.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "recuva",
       "name": "Recuva",
       "officialWebsite": "https://www.ccleaner.com/recuva/builds",
-      "directDownloadUrl": "",
+      "directDownloadUrl": "https://download.ccleaner.com/rcsetup153.exe",
       "alternativeSource": "https://www.softportal.com/",
       "alternativeSourceName": "SoftPortal",
       "publisher": "Piriform Software Ltd",
@@ -665,12 +749,14 @@
       "githubRepo": "",
       "wingetId": "Piriform.Recuva",
       "hasPortableVersion": true,
-      "distributionNote": "Официальная Portable ZIP-версия доступна на ccleaner.com/recuva/builds."
+      "distributionNote": "Официальная Portable ZIP-версия доступна на ccleaner.com/recuva/builds.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "3dmark-11",
       "name": "3DMark 11",
-      "officialWebsite": "https://benchmarks.ul.com/legacy-benchmarks",
+      "officialWebsite": "https://benchmarks.ul.com/3dmark11",
       "directDownloadUrl": "",
       "alternativeSource": "https://www.softportal.com/",
       "alternativeSourceName": "SoftPortal",
@@ -683,12 +769,14 @@
       "githubRepo": "",
       "wingetId": "",
       "hasPortableVersion": false,
-      "distributionNote": "Устаревший бенчмарк — только установщик 3DMark11-setup.exe (официальный архив UL Benchmarks)."
+      "distributionNote": "Устаревший бенчмарк — только установщик 3DMark11-setup.exe (официальный архив UL Benchmarks).",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "drweb-online",
       "name": "Dr.Web CureIt! (онлайн-сканер)",
-      "officialWebsite": "https://free.drweb.ru/cureit/",
+      "officialWebsite": "https://download.drweb.com/",
       "directDownloadUrl": "",
       "alternativeSource": "",
       "alternativeSourceName": "SoftPortal",
@@ -701,7 +789,9 @@
       "githubRepo": "",
       "wingetId": "",
       "hasPortableVersion": true,
-      "distributionNote": "Одноразовая автономная утилита Dr.Web CureIt! — всегда скачивайте свежую сборку перед проверкой с free.drweb.ru."
+      "distributionNote": "Одноразовая автономная утилита Dr.Web CureIt! — всегда скачивайте свежую сборку перед проверкой с free.drweb.ru.",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "obsidian",
@@ -719,12 +809,14 @@
       "githubRepo": "obsidianmd/obsidian-releases",
       "wingetId": "Obsidian.Obsidian",
       "hasPortableVersion": false,
-      "distributionNote": "Нет официальной Portable-версии — официальный установщик ObsidianSetup.exe доступен на GitHub Releases (obsidianmd/obsidian-releases)."
+      "distributionNote": "Нет официальной Portable-версии — официальный установщик ObsidianSetup.exe доступен на GitHub Releases (obsidianmd/obsidian-releases).",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
     },
     {
       "id": "filezilla",
       "name": "FileZilla",
-      "officialWebsite": "https://filezilla-project.org/download.php?show_all=1",
+      "officialWebsite": "https://filezilla-project.org/download.php?type=client",
       "directDownloadUrl": "",
       "alternativeSource": "https://www.softportal.com/",
       "alternativeSourceName": "SoftPortal",
@@ -737,8 +829,270 @@
       "githubRepo": "",
       "wingetId": "",
       "hasPortableVersion": false,
-      "distributionNote": "Официальный установщик доступен на filezilla-project.org (избегайте рекламного спонсорского бандла — используйте страницу дополнительных опций загрузки)."
+      "distributionNote": "Официальный установщик доступен на filezilla-project.org (избегайте рекламного спонсорского бандла — используйте страницу дополнительных опций загрузки).",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false
+    },
+    {
+      "id": "windhawk",
+      "name": "Windhawk",
+      "officialWebsite": "https://windhawk.net/",
+      "directDownloadUrl": "https://github.com/ramensoftware/windhawk/releases/latest/download/windhawk_setup.exe",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false,
+      "alternativeSource": "https://github.com/ramensoftware/windhawk/releases",
+      "alternativeSourceName": "GitHub Releases",
+      "publisher": "Ramen Software",
+      "licenseType": "Freeware / Open-source mods",
+      "architecture": "x64",
+      "sha256": "",
+      "requiresAdmin": true,
+      "notes": "Проверено по GitHub API (ramensoftware/windhawk) и winget-pkgs (RamenSoftware.Windhawk).",
+      "githubRepo": "ramensoftware/windhawk",
+      "wingetId": "RamenSoftware.Windhawk",
+      "hasPortableVersion": false,
+      "distributionNote": "Официальный установщик (поддерживает портативный режим при установке). Онлайн-загрузка с GitHub Releases и winget."
+    },
+    {
+      "id": "virtualbox",
+      "name": "Oracle VirtualBox",
+      "officialWebsite": "https://www.virtualbox.org/wiki/Downloads",
+      "directDownloadUrl": "",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false,
+      "alternativeSource": "https://download.virtualbox.org/virtualbox/",
+      "alternativeSourceName": "Oracle Archive",
+      "publisher": "Oracle Corporation",
+      "licenseType": "GPLv3 (Personal Use)",
+      "architecture": "x64",
+      "sha256": "",
+      "requiresAdmin": true,
+      "notes": "Проверено в winget-pkgs: Oracle.VirtualBox.",
+      "githubRepo": "",
+      "wingetId": "Oracle.VirtualBox",
+      "hasPortableVersion": false,
+      "distributionNote": "Установщик с драйверами ядра. Актуальная ссылка и SHA-256 загружаются из Microsoft winget-pkgs (Oracle.VirtualBox)."
+    },
+    {
+      "id": "victoria",
+      "name": "Victoria HDD/SSD",
+      "officialWebsite": "https://hdd.by/victoria/",
+      "directDownloadUrl": "",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false,
+      "alternativeSource": "",
+      "alternativeSourceName": "",
+      "publisher": "Sergey Kazansky (hdd.by)",
+      "licenseType": "Freeware",
+      "architecture": "x64",
+      "sha256": "",
+      "requiresAdmin": true,
+      "notes": "Проверено в winget-pkgs: Victoria.Victoria.",
+      "githubRepo": "",
+      "wingetId": "Victoria.Victoria",
+      "hasPortableVersion": true,
+      "distributionNote": "Портативная утилита (ZIP). Ссылка и SHA-256 берутся из Microsoft winget-pkgs (Victoria.Victoria) или вручную с hdd.by/victoria/."
+    },
+    {
+      "id": "aida64-extreme",
+      "name": "AIDA64 Extreme",
+      "officialWebsite": "https://www.aida64.com/downloads",
+      "directDownloadUrl": "https://www.aida64.com/downloads/latesta64xe",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false,
+      "alternativeSource": "https://www.aida64.com/downloads/latesta64xep",
+      "alternativeSourceName": "Portable ZIP (оф. сайт)",
+      "publisher": "FinalWire Ltd.",
+      "licenseType": "Commercial (Trial)",
+      "architecture": "x64",
+      "sha256": "",
+      "requiresAdmin": true,
+      "notes": "Только официальная загрузка без обхода лицензий.",
+      "githubRepo": "",
+      "wingetId": "FinalWire.AIDA64.Extreme",
+      "hasPortableVersion": true,
+      "distributionNote": "Официальный дистрибутив FinalWire (пробная/лицензионная версия). Основной источник — winget-pkgs, резерв — aida64.com/downloads/latesta64xe."
+    },
+    {
+      "id": "occt",
+      "name": "OCCT Personal",
+      "officialWebsite": "https://www.ocbase.com/download-personal",
+      "directDownloadUrl": "",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false,
+      "alternativeSource": "",
+      "alternativeSourceName": "",
+      "publisher": "OCBASE",
+      "licenseType": "Freeware (Personal)",
+      "architecture": "x64",
+      "sha256": "",
+      "requiresAdmin": true,
+      "notes": "Проверено в winget-pkgs: OCBase.OCCT.Personal.",
+      "githubRepo": "",
+      "wingetId": "OCBase.OCCT.Personal",
+      "hasPortableVersion": true,
+      "distributionNote": "Портативный файл OCCT Personal. Актуальная ссылка и SHA-256 берутся из Microsoft winget-pkgs (OCBase.OCCT.Personal)."
+    },
+    {
+      "id": "accent-ppr",
+      "name": "Accent PDF Password Recovery",
+      "officialWebsite": "https://passcovery.com/products/accentppr.htm",
+      "directDownloadUrl": "",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false,
+      "alternativeSource": "https://passcovery.com/download.htm",
+      "alternativeSourceName": "Passcovery Downloads",
+      "publisher": "Passcovery Co. Ltd.",
+      "licenseType": "Commercial (Demo)",
+      "architecture": "x64",
+      "sha256": "",
+      "requiresAdmin": true,
+      "notes": "В winget-pkgs отсутствует.",
+      "githubRepo": "",
+      "wingetId": "",
+      "hasPortableVersion": false,
+      "distributionNote": "Коммерческое ПО Passcovery — скачайте официальную демо/лицензионную версию вручную с passcovery.com."
+    },
+    {
+      "id": "accent-zpr",
+      "name": "Accent ZIP Password Recovery",
+      "officialWebsite": "https://passcovery.com/products/accentzpr.htm",
+      "directDownloadUrl": "",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false,
+      "alternativeSource": "https://passcovery.com/download.htm",
+      "alternativeSourceName": "Passcovery Downloads",
+      "publisher": "Passcovery Co. Ltd.",
+      "licenseType": "Commercial (Demo)",
+      "architecture": "x64",
+      "sha256": "",
+      "requiresAdmin": true,
+      "notes": "В winget-pkgs отсутствует.",
+      "githubRepo": "",
+      "wingetId": "",
+      "hasPortableVersion": false,
+      "distributionNote": "Коммерческое ПО Passcovery — скачайте официальную демо/лицензионную версию вручную с passcovery.com."
+    },
+    {
+      "id": "passcovery-suite",
+      "name": "Passcovery Suite",
+      "officialWebsite": "https://passcovery.com/products/passcoverysuite.htm",
+      "directDownloadUrl": "",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false,
+      "alternativeSource": "https://passcovery.com/download.htm",
+      "alternativeSourceName": "Passcovery Downloads",
+      "publisher": "Passcovery Co. Ltd.",
+      "licenseType": "Commercial (Demo)",
+      "architecture": "x64",
+      "sha256": "",
+      "requiresAdmin": true,
+      "notes": "Проверено в winget-pkgs: Passcovery.PasscoverySuite.",
+      "githubRepo": "",
+      "wingetId": "Passcovery.PasscoverySuite",
+      "hasPortableVersion": false,
+      "distributionNote": "Коммерческое ПО Passcovery (официальная демо/лицензионная версия). URL и SHA-256 берутся из winget-pkgs (Passcovery.PasscoverySuite)."
+    },
+    {
+      "id": "mumu-player",
+      "name": "MuMu Player",
+      "officialWebsite": "https://www.mumuplayer.com/",
+      "directDownloadUrl": "",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false,
+      "alternativeSource": "",
+      "alternativeSourceName": "",
+      "publisher": "NetEase Games",
+      "licenseType": "Freeware",
+      "architecture": "x64",
+      "sha256": "",
+      "requiresAdmin": true,
+      "notes": "Официальный сайт NetEase MuMu Player.",
+      "githubRepo": "",
+      "wingetId": "",
+      "hasPortableVersion": false,
+      "distributionNote": "Динамическая ссылка на mumuplayer.com — откройте официальный сайт для ручной загрузки установщика."
+    },
+    {
+      "id": "tg-ws-proxy",
+      "name": "TgWsProxy",
+      "officialWebsite": "https://github.com/Flowseal/tg-ws-proxy/releases/latest",
+      "directDownloadUrl": "https://github.com/Flowseal/tg-ws-proxy/releases/latest/download/TgWsProxy_windows.exe",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false,
+      "alternativeSource": "https://github.com/Flowseal/tg-ws-proxy",
+      "alternativeSourceName": "GitHub Repo",
+      "publisher": "Flowseal",
+      "licenseType": "Open Source",
+      "architecture": "x64",
+      "sha256": "",
+      "requiresAdmin": false,
+      "notes": "Проверено по GitHub API: Flowseal/tg-ws-proxy.",
+      "githubRepo": "Flowseal/tg-ws-proxy",
+      "wingetId": "",
+      "hasPortableVersion": true,
+      "distributionNote": "Портативный одиночный файл TgWsProxy_windows.exe из официального GitHub Releases (Flowseal/tg-ws-proxy)."
+    },
+    {
+      "id": "obs-studio",
+      "name": "OBS Studio",
+      "officialWebsite": "https://obsproject.com/download",
+      "directDownloadUrl": "",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false,
+      "alternativeSource": "https://github.com/obsproject/obs-studio/releases",
+      "alternativeSourceName": "GitHub Releases",
+      "publisher": "OBS Project",
+      "licenseType": "GPLv2",
+      "architecture": "x64",
+      "sha256": "",
+      "requiresAdmin": true,
+      "notes": "Проверено по GitHub API и winget-pkgs.",
+      "githubRepo": "obsproject/obs-studio",
+      "wingetId": "OBSProject.OBSStudio",
+      "hasPortableVersion": true,
+      "distributionNote": "Онлайн-докачка с GitHub Releases (obsproject/obs-studio) и Microsoft winget-pkgs (OBSProject.OBSStudio)."
+    },
+    {
+      "id": "handbrake",
+      "name": "HandBrake",
+      "officialWebsite": "https://handbrake.fr/downloads.php",
+      "directDownloadUrl": "",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false,
+      "alternativeSource": "https://github.com/HandBrake/HandBrake/releases",
+      "alternativeSourceName": "GitHub Releases",
+      "publisher": "The HandBrake Team",
+      "licenseType": "GPLv2",
+      "architecture": "x64",
+      "sha256": "",
+      "requiresAdmin": true,
+      "notes": "Проверено по GitHub API и winget-pkgs.",
+      "githubRepo": "HandBrake/HandBrake",
+      "wingetId": "HandBrake.HandBrake",
+      "hasPortableVersion": true,
+      "distributionNote": "Онлайн-докачка с GitHub Releases (HandBrake/HandBrake) и Microsoft winget-pkgs (HandBrake.HandBrake)."
+    },
+    {
+      "id": "cinebench",
+      "name": "Cinebench",
+      "officialWebsite": "https://www.maxon.net/en/downloads/cinebench-downloads",
+      "directDownloadUrl": "",
+      "fallbackDownloadUrls": [],
+      "isUserFile": false,
+      "alternativeSource": "",
+      "alternativeSourceName": "",
+      "publisher": "Maxon Computer GmbH",
+      "licenseType": "Freeware",
+      "architecture": "x64",
+      "sha256": "",
+      "requiresAdmin": false,
+      "notes": "Проверено в winget-pkgs: Maxon.CinebenchR23.",
+      "githubRepo": "",
+      "wingetId": "Maxon.CinebenchR23",
+      "hasPortableVersion": true,
+      "distributionNote": "Авто-докачка Cinebench R23 через Microsoft winget-pkgs (Maxon.CinebenchR23); новейшую версию можно скачать с maxon.net."
     }
   ],
-  "updatedBy": "HASBERD TOOLKIT v2.1.0"
+  "updatedBy": "HASBERD TOOLKIT v2.2.0"
 }

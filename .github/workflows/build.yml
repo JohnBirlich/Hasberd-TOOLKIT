@@ -44,7 +44,7 @@ jobs:
           $out | ForEach-Object { Write-Host $_ }
           if ($code -ne 0) {
             $lines = $out | ForEach-Object { "$_" } | Where-Object {
-              $_ -match 'error (CS|MSB|NETSDK)|Failed\s+|Assert\.|Expected:|Actual:|Error Message:'
+              $_ -cmatch 'error (CS|MSB|NETSDK)|^\s*Failed\s+|Assert\.|^\s*Expected:|^\s*Actual:|^\s*Error Message:'
             } | Select-Object -First 25
             foreach ($l in $lines) {
               Write-Host "::error::$l"
@@ -53,7 +53,20 @@ jobs:
           }
 
       - name: Build WPF application (Release)
-        run: dotnet build src/HasberdLauncher/HasberdLauncher.csproj -c Release --no-restore
+        shell: pwsh
+        run: |
+          $out = & dotnet build src/HasberdLauncher/HasberdLauncher.csproj -c Release --no-restore 2>&1
+          $code = $LASTEXITCODE
+          $out | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) {
+            $lines = $out | ForEach-Object { "$_" } | Where-Object {
+              $_ -match 'error (CS|MC|MSB|XDG|NETSDK)'
+            } | Select-Object -First 25
+            foreach ($l in $lines) {
+              Write-Host "::error::$l"
+            }
+            exit $code
+          }
 
       - name: Publish self-contained single-file HASBERD.exe
         shell: pwsh

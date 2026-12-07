@@ -52,6 +52,22 @@ public sealed partial class OnlineAppSearchService : IOnlineAppSearchService
         bool? hasPortable = source?.HasPortableVersion;
         string distNote = source?.DistributionNote ?? string.Empty;
 
+        if (source?.IsUserFile == true)
+        {
+            return new OnlineResolveResult(
+                Success: false,
+                AppId: app.Id,
+                AppName: app.Name,
+                HasPortableVersion: hasPortable,
+                DistributionNote: string.IsNullOrWhiteSpace(distNote)
+                    ? "Пользовательский файл — официальная автоматическая загрузка не предусмотрена. Поместите файл на флешку вручную."
+                    : distNote,
+                OfficialWebsite: officialSite,
+                Candidates: [],
+                DiagnosticMessages: ["Помечено как пользовательский файл (isUserFile = true)."],
+                Summary: $"«{app.Name}» — пользовательский файл, пропущен для онлайн-загрузки.");
+        }
+
         if (string.IsNullOrWhiteSpace(distNote) && hasPortable == false)
         {
             distNote = $"{app.Name} не имеет официальной Portable-версии — загружается установщик (Installer).";
@@ -105,42 +121,70 @@ public sealed partial class OnlineAppSearchService : IOnlineAppSearchService
             }
         }
 
-        // 3. Verified permanent vendor direct URL (fallback or complement, e.g. Steam / Firefox / VS Code)
-        if (!string.IsNullOrWhiteSpace(source?.DirectDownloadUrl) &&
-            Uri.TryCreate(source.DirectDownloadUrl, UriKind.Absolute, out Uri? directUri) &&
-            directUri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase))
+        // 3. Verified permanent vendor direct URL + optional fallback official URLs
+        var configuredDirectUrls = new List<(string Url, string Label)>();
+        if (!string.IsNullOrWhiteSpace(source?.DirectDownloadUrl))
         {
+            configuredDirectUrls.Add((source.DirectDownloadUrl, "Официальный URL"));
+        }
+        if (source?.FallbackDownloadUrls is { Count: > 0 })
+        {
+            foreach (string fb in source.FallbackDownloadUrls)
+            {
+                if (!string.IsNullOrWhiteSpace(fb))
+                {
+                    configuredDirectUrls.Add((fb, "Официальный URL (резерв)"));
+                }
+            }
+        }
+
+        foreach ((string rawUrl, string label) in configuredDirectUrls)
+        {
+            if (!Uri.TryCreate(rawUrl, UriKind.Absolute, out Uri? directUri) ||
+                !directUri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             bool alreadyPresent = candidates.Any(c =>
                 string.Equals(c.DownloadUrl, directUri.AbsoluteUri, StringComparison.OrdinalIgnoreCase));
-            if (!alreadyPresent)
+            if (alreadyPresent)
             {
-                string fallbackFile = Path.GetFileName(app.EffectiveExecutablePath);
-                if (string.IsNullOrWhiteSpace(fallbackFile))
-                {
-                    fallbackFile = Path.GetFileName(directUri.AbsolutePath);
-                }
-                if (string.IsNullOrWhiteSpace(fallbackFile))
-                {
-                    fallbackFile = $"{app.Id}-setup.exe";
-                }
-
-                bool isZip = fallbackFile.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
-                candidates.Add(new OnlineDownloadCandidate(
-                    DisplayName: $"{app.Name} (официальная прямая ссылка)",
-                    OriginLabel: "Официальный URL",
-                    Version: "latest",
-                    Architecture: source.Architecture,
-                    FileName: fallbackFile,
-                    DownloadUrl: directUri.AbsoluteUri,
-                    Host: directUri.Host,
-                    Sha256: string.IsNullOrWhiteSpace(source.Sha256) ? null : source.Sha256,
-                    SizeBytes: null,
-                    IsPortable: preferPortable && hasPortable == true,
-                    IsArchive: isZip,
-                    InstallerType: preferPortable && hasPortable == true ? "portable" : "installer",
-                    ReleasePageUrl: officialSite,
-                    Notes: distNote));
+                continue;
             }
+
+            string urlFile = Uri.UnescapeDataString(Path.GetFileName(directUri.AbsolutePath));
+            bool urlIsArchive = urlFile.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+                                urlFile.EndsWith(".7z", StringComparison.OrdinalIgnoreCase);
+            string fallbackFile = urlIsArchive
+                ? urlFile
+                : Path.GetFileName(app.EffectiveExecutablePath);
+            if (string.IsNullOrWhiteSpace(fallbackFile))
+            {
+                fallbackFile = urlFile;
+            }
+            if (string.IsNullOrWhiteSpace(fallbackFile) || !fallbackFile.Contains('.'))
+            {
+                fallbackFile = $"{app.Id}-setup.exe";
+            }
+
+            bool isArchive = fallbackFile.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+                             fallbackFile.EndsWith(".7z", StringComparison.OrdinalIgnoreCase);
+            candidates.Add(new OnlineDownloadCandidate(
+                DisplayName: $"{app.Name} ({label.ToLowerInvariant()})",
+                OriginLabel: label,
+                Version: "latest",
+                Architecture: source?.Architecture ?? "x64",
+                FileName: fallbackFile,
+                DownloadUrl: directUri.AbsoluteUri,
+                Host: directUri.Host,
+                Sha256: string.IsNullOrWhiteSpace(source?.Sha256) ? null : source.Sha256,
+                SizeBytes: null,
+                IsPortable: preferPortable && hasPortable == true,
+                IsArchive: isArchive,
+                InstallerType: isArchive ? Path.GetExtension(fallbackFile).TrimStart('.').ToLowerInvariant() : (preferPortable && hasPortable == true ? "portable" : "installer"),
+                ReleasePageUrl: officialSite,
+                Notes: distNote));
         }
 
         // Order best candidates first (prefer matching Portable/Installer preference, x64, with SHA-256)
@@ -506,6 +550,9 @@ public sealed partial class OnlineAppSearchService : IOnlineAppSearchService
         return list
             .OrderByDescending(c => preferPortable ? c.IsPortable : !c.IsPortable)
             .ThenByDescending(c => c.Architecture == "x64")
+            .ThenBy(c => c.FileName.Contains("windows_7", StringComparison.OrdinalIgnoreCase) ||
+                         c.FileName.Contains("win7", StringComparison.OrdinalIgnoreCase) ||
+                         c.FileName.Contains("32bit", StringComparison.OrdinalIgnoreCase))
             .ThenBy(c => c.FileName.Contains("beta", StringComparison.OrdinalIgnoreCase) ||
                          c.FileName.Contains("nightly", StringComparison.OrdinalIgnoreCase) ||
                          c.FileName.Contains("debug", StringComparison.OrdinalIgnoreCase))
@@ -828,7 +875,7 @@ public sealed partial class OnlineAppSearchService : IOnlineAppSearchService
         [
             "linux", "darwin", "macos", "osx", ".dmg", ".appimage", ".deb", ".rpm",
             "android", ".apk", "freebsd", "arm64", "aarch64", "-arm-", "_arm",
-            "symbols", ".pdb", "source", "blockmap", "sha256", "sig"
+            "symbols", ".pdb", "-pdb", "_pdb", "pdbs", "source", "blockmap", "sha256", "sig"
         ];
         foreach (string bad in excluded)
         {
@@ -884,7 +931,7 @@ public sealed partial class OnlineAppSearchService : IOnlineAppSearchService
         {
             Timeout = TimeSpan.FromSeconds(20)
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("HASBERD-TOOLKIT/2.1 (Windows NT 10.0; Win64; x64)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("HASBERD-TOOLKIT/2.2 (Windows NT 10.0; Win64; x64)");
         return client;
     }
 

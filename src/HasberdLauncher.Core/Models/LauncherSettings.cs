@@ -180,6 +180,14 @@ public sealed class LauncherSettings
     [JsonPropertyName("autoCreateMissingSubfolders")]
     public bool AutoCreateMissingSubfolders { get; set; } = true;
 
+    /// <summary>
+    /// Default toggle for Install Center / Queue: when a selected file is absent on USB,
+    /// download it from its verified official source first (skipping to the next app if unreachable).
+    /// Explicit user confirmation is always required before starting any queue or batch download.
+    /// </summary>
+    [JsonPropertyName("downloadMissingFromOfficialSources")]
+    public bool DownloadMissingFromOfficialSources { get; set; } = true;
+
     [JsonPropertyName("minimizeToTrayOnMinimize")]
     public bool MinimizeToTrayOnMinimize { get; set; }
 
@@ -333,6 +341,7 @@ public sealed class LauncherSettings
             AllowAlternativeSources = AllowAlternativeSources,
             AutoCheckDrivesForPrograms = AutoCheckDrivesForPrograms,
             AutoCreateMissingSubfolders = AutoCreateMissingSubfolders,
+            DownloadMissingFromOfficialSources = DownloadMissingFromOfficialSources,
             MinimizeToTrayOnMinimize = MinimizeToTrayOnMinimize,
             MinimizeToTrayOnClose = MinimizeToTrayOnClose,
             MinimizeToTrayOnLaunch = MinimizeToTrayOnLaunch,

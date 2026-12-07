@@ -85,6 +85,8 @@ public sealed class SourcesService : ISourcesService
                     Name = string.IsNullOrWhiteSpace(raw.Name) ? id : raw.Name.Trim(),
                     OfficialWebsite = SanitizeHttpUrl(raw.OfficialWebsite),
                     DirectDownloadUrl = SanitizeHttpUrl(raw.DirectDownloadUrl),
+                    FallbackDownloadUrls = SanitizeUrlList(raw.FallbackDownloadUrls),
+                    IsUserFile = raw.IsUserFile,
                     AlternativeSource = SanitizeHttpUrl(raw.AlternativeSource),
                     AlternativeSourceName = string.IsNullOrWhiteSpace(raw.AlternativeSourceName)
                         ? "SoftPortal"
@@ -146,6 +148,8 @@ public sealed class SourcesService : ISourcesService
                             Name = string.IsNullOrWhiteSpace(s.Name) ? id : s.Name.Trim(),
                             OfficialWebsite = SanitizeHttpUrl(s.OfficialWebsite),
                             DirectDownloadUrl = SanitizeHttpUrl(s.DirectDownloadUrl),
+                            FallbackDownloadUrls = SanitizeUrlList(s.FallbackDownloadUrls),
+                            IsUserFile = s.IsUserFile,
                             AlternativeSource = SanitizeHttpUrl(s.AlternativeSource),
                             AlternativeSourceName = string.IsNullOrWhiteSpace(s.AlternativeSourceName)
                                 ? "SoftPortal"
@@ -205,6 +209,23 @@ public sealed class SourcesService : ISourcesService
         }
 
         return string.Empty;
+    }
+
+    public static List<string> SanitizeUrlList(IEnumerable<string>? urls)
+    {
+        var list = new List<string>();
+        if (urls is null) return list;
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string raw in urls)
+        {
+            string clean = SanitizeHttpUrl(raw);
+            if (!string.IsNullOrEmpty(clean) && seen.Add(clean))
+            {
+                list.Add(clean);
+            }
+        }
+        return list;
     }
 
     public static string SanitizeGitHubRepo(string? raw)
