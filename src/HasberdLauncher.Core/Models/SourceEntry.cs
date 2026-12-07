@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace HasberdLauncher.Core.Models;
@@ -93,6 +94,10 @@ public sealed class SourceEntry
     [JsonPropertyName("notes")]
     public string Notes { get; set; } = string.Empty;
 
+    /// <summary>Preserves unknown custom JSON properties across load/save cycles.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
     public SourceEntry Clone() => new()
     {
         Id = Id,
@@ -112,7 +117,8 @@ public sealed class SourceEntry
         WingetId = WingetId,
         HasPortableVersion = HasPortableVersion,
         DistributionNote = DistributionNote,
-        Notes = Notes
+        Notes = Notes,
+        ExtensionData = ExtensionData is not null ? new Dictionary<string, JsonElement>(ExtensionData) : null
     };
 }
 
@@ -128,10 +134,15 @@ public sealed class SourcesConfig
 
     [JsonPropertyName("sources")]
     public List<SourceEntry> Sources { get; set; } = [];
+
+    /// <summary>Preserves unknown top-level JSON metadata (e.g. updatedBy, updatedAt, custom comments).</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; set; }
 }
 
 /// <summary>
 /// Signature validation status for a local installer or executable.
+/// Distinguishes missing signature from tampered/invalid, revoked, untrusted publisher, and verification errors.
 /// </summary>
 public enum SignatureStatus
 {
@@ -141,7 +152,9 @@ public enum SignatureStatus
     UntrustedOrInvalid = 3,
     FileNotFound = 4,
     UnsupportedOnPlatform = 5,
-    Error = 6
+    Error = 6,
+    Revoked = 7,
+    UntrustedPublisher = 8
 }
 
 /// <summary>
@@ -158,7 +171,10 @@ public sealed record FileVerificationResult(
     string? SignerSubject,
     string? SignerIssuer,
     bool? PublisherMatches,
-    string Summary);
+    string Summary,
+    uint? NativeTrustCode = null,
+    string? TrustDiagnostic = null,
+    bool ExpectedHashMalformed = false);
 
 /// <summary>
 /// Result of an explicit HTTP HEAD/metadata probe prior to downloading a file.

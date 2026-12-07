@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Создаёт и проверяет полную структуру папок HASBERD TOOLKIT v2.2.0 на USB-накопителе
+    Создаёт и проверяет полную структуру папок HASBERD TOOLKIT (версия из Directory.Build.props) на USB-накопителе
     или на указанном диске (например C:\ или G:\), не удаляя и не перезаписывая существующие файлы.
 
 .DESCRIPTION
@@ -127,6 +127,15 @@ $CanonicalFolders = @(
 )
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
+$PropsFile = Join-Path $RepoRoot "Directory.Build.props"
+$ToolkitVersion = "2.2.1"
+if (Test-Path $PropsFile) {
+    [xml]$propsXml = Get-Content -Path $PropsFile -Encoding UTF8
+    $parsedVer = ($propsXml.Project.PropertyGroup.HasberdVersion | Select-Object -First 1)
+    if (-not [string]::IsNullOrWhiteSpace($parsedVer)) {
+        $ToolkitVersion = $parsedVer.Trim()
+    }
+}
 $TemplateGuide = Join-Path $RepoRoot "usb-template\Programs\HOW_TO_ADD_APPS.txt"
 $DefaultsDir = Join-Path $RepoRoot "src\HasberdLauncher\Defaults"
 
@@ -176,7 +185,7 @@ if ($ScanAllDrives) {
         $programsPath = Join-Path $d.RootDirectory.FullName "Programs"
         if (Test-Path -LiteralPath $programsPath -PathType Container) {
             $found++
-            Write-Host "Обнаружена папка: $programsPath — проверка подпапок v2.2.0..." -ForegroundColor Yellow
+            Write-Host "Обнаружена папка: $programsPath — проверка подпапок v$ToolkitVersion..." -ForegroundColor Yellow
             Ensure-RootStructure -RootPath $d.RootDirectory.FullName -SkipLauncherData $true
         }
     }
@@ -197,5 +206,5 @@ if (-not (Test-Path -LiteralPath $TargetRoot)) {
     New-Item -ItemType Directory -Path $TargetRoot -Force | Out-Null
 }
 
-Write-Host "Инициализация структуры HASBERD TOOLKIT v2.2.0 в: $TargetRoot" -ForegroundColor Cyan
+Write-Host "Инициализация структуры HASBERD TOOLKIT v$ToolkitVersion в: $TargetRoot" -ForegroundColor Cyan
 Ensure-RootStructure -RootPath $TargetRoot -SkipLauncherData $false

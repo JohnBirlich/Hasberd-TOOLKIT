@@ -7,7 +7,9 @@ namespace HasberdLauncher.Core.Services;
 
 /// <summary>
 /// Verifies file integrity (SHA-256) and Windows Authenticode signatures (WinVerifyTrust).
-/// Offline-safe: revocation checks use cached data only so USB kits work without Internet access.
+/// Offline-safe: uses cached trust data so portable USB toolkits work on air-gapped PCs
+/// without falsely rejecting valid vendor signatures due to unreachable CRL/OCSP servers,
+/// while still honoring Windows' disallowed certificate store and revoked results.
 /// </summary>
 public sealed class FileVerificationService : IFileVerificationService
 {
@@ -33,6 +35,8 @@ public sealed class FileVerificationService : IFileVerificationService
         string? expectedPublisher = null,
         CancellationToken cancellationToken = default)
     {
+        var (normExpected, isMalformedHash) = ParseExpectedHash(expectedSha256);
+
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
         {
             return new FileVerificationResult(
@@ -40,24 +44,52 @@ public sealed class FileVerificationService : IFileVerificationService
                 FileExists: false,
                 FileSizeBytes: 0,
                 ActualSha256: null,
-                ExpectedSha256: NormalizeHash(expectedSha256),
+                ExpectedSha256: normExpected ?? expectedSha256?.Trim(),
                 HashMatches: null,
                 SignatureStatus: SignatureStatus.FileNotFound,
                 SignerSubject: null,
                 SignerIssuer: null,
                 PublisherMatches: null,
-                Summary: "Файл не найден для проверки.");
+                Summary: "Файл не найден для проверки.",
+                ExpectedHashMalformed: isMalformedHash);
         }
 
-        long fileSize = new FileInfo(filePath).Length;
-        string actualHash = await ComputeSha256Async(filePath, cancellationToken).ConfigureAwait(false);
-        string? normExpected = NormalizeHash(expectedSha256);
+        long fileSize;
+        string actualHash;
+        try
+        {
+            fileSize = new FileInfo(filePath).Length;
+            actualHash = await ComputeSha256Async(filePath, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
+        {
+            return new FileVerificationResult(
+                FilePath: filePath,
+                FileExists: true,
+                FileSizeBytes: 0,
+                ActualSha256: null,
+                ExpectedSha256: normExpected ?? expectedSha256?.Trim(),
+                HashMatches: null,
+                SignatureStatus: SignatureStatus.Error,
+                SignerSubject: null,
+                SignerIssuer: null,
+                PublisherMatches: null,
+                Summary: $"Ошибка чтения файла или вычисления SHA-256: {ex.Message}",
+                TrustDiagnostic: ex.Message,
+                ExpectedHashMalformed: isMalformedHash);
+        }
 
-        bool? hashMatches = normExpected is not null
-            ? string.Equals(actualHash, normExpected, StringComparison.OrdinalIgnoreCase)
-            : null;
+        bool? hashMatches = isMalformedHash
+            ? false
+            : normExpected is not null
+                ? string.Equals(actualHash, normExpected, StringComparison.OrdinalIgnoreCase)
+                : null;
 
-        var (sigStatus, subject, issuer) = await Task.Run(
+        var (sigStatus, subject, issuer, nativeCode, diagnostic) = await Task.Run(
             () => CheckAuthenticodeSignature(filePath),
             cancellationToken).ConfigureAwait(false);
 
@@ -68,7 +100,11 @@ public sealed class FileVerificationService : IFileVerificationService
         }
 
         var parts = new List<string>();
-        if (hashMatches == true)
+        if (isMalformedHash)
+        {
+            parts.Add("ОШИБКА: некорректный формат эталонного SHA-256");
+        }
+        else if (hashMatches == true)
         {
             parts.Add("SHA-256 совпадает");
         }
@@ -87,9 +123,11 @@ public sealed class FileVerificationService : IFileVerificationService
                 ? "Подпись Windows: доверенная"
                 : $"Подпись Windows: доверенная ({ExtractCommonName(subject)})",
             SignatureStatus.Unsigned => "Цифровая подпись отсутствует",
-            SignatureStatus.UntrustedOrInvalid => "ВНИМАНИЕ: подпись недействительна или не доверена",
+            SignatureStatus.Revoked => "ЗАБЛОКИРОВАНО: сертификат подписи отозван",
+            SignatureStatus.UntrustedPublisher => "ЗАБЛОКИРОВАНО: недоверенный издатель или корень сертификата",
+            SignatureStatus.UntrustedOrInvalid => "ЗАБЛОКИРОВАНО: подпись недействительна или повреждена",
             SignatureStatus.UnsupportedOnPlatform => "Проверка Authenticode доступна только в Windows",
-            _ => "Не удалось проверить цифровую подпись"
+            _ => "ОШИБКА: не удалось проверить цифровую подпись"
         });
 
         if (publisherMatches == false)
@@ -102,25 +140,74 @@ public sealed class FileVerificationService : IFileVerificationService
             FileExists: true,
             FileSizeBytes: fileSize,
             ActualSha256: actualHash,
-            ExpectedSha256: normExpected,
+            ExpectedSha256: normExpected ?? (isMalformedHash ? expectedSha256?.Trim() : null),
             HashMatches: hashMatches,
             SignatureStatus: sigStatus,
             SignerSubject: subject,
             SignerIssuer: issuer,
             PublisherMatches: publisherMatches,
-            Summary: string.Join(" · ", parts));
+            Summary: string.Join(" · ", parts),
+            NativeTrustCode: nativeCode,
+            TrustDiagnostic: diagnostic,
+            ExpectedHashMalformed: isMalformedHash);
     }
 
-    private static string? NormalizeHash(string? raw)
+    /// <summary>
+    /// Returns true for archive containers (.zip, .7z) that cannot carry embedded PE/MSI Authenticode signatures.
+    /// Archives are checked via SHA-256 before extraction; extracted binaries are checked via Authenticode.
+    /// </summary>
+    public static bool IsArchiveContainer(string filePath)
+    {
+        string ext = Path.GetExtension(filePath);
+        return ext.Equals(".zip", StringComparison.OrdinalIgnoreCase) ||
+               ext.Equals(".7z", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Maps a Windows WinVerifyTrust HRESULT into a distinct <see cref="SignatureStatus"/> and diagnostic label.
+    /// </summary>
+    public static (SignatureStatus Status, string Diagnostic) ClassifyWinTrustResult(uint trustResult) => trustResult switch
+    {
+        0x00000000 => (SignatureStatus.ValidTrusted, "ERROR_SUCCESS"),
+        0x800B0100 => (SignatureStatus.Unsigned, "TRUST_E_NOSIGNATURE — встроенная подпись отсутствует"),
+        0x800B0003 => (SignatureStatus.Unsigned, "TRUST_E_SUBJECT_FORM_UNKNOWN — формат файла не содержит подписи Authenticode"),
+        0x800B010C => (SignatureStatus.Revoked, "CERT_E_REVOKED — сертификат подписанта отозван"),
+        0x800B0109 => (SignatureStatus.UntrustedPublisher, "CERT_E_UNTRUSTEDROOT — корневой сертификат не доверен"),
+        0x800B0111 => (SignatureStatus.UntrustedPublisher, "TRUST_E_EXPLICIT_DISTRUST — сертификат явно заблокирован системой"),
+        0x80092026 => (SignatureStatus.UntrustedPublisher, "CRYPT_E_SECURITY_SETTINGS — запрещено политикой безопасности Windows"),
+        0x800B010A => (SignatureStatus.UntrustedPublisher, "CERT_E_CHAINING — не удалось построить доверенную цепочку сертификатов"),
+        0x800B010B => (SignatureStatus.UntrustedPublisher, "CERT_E_WRONG_USAGE — сертификат не предназначен для подписи кода"),
+        0x800B0110 => (SignatureStatus.UntrustedPublisher, "CERT_E_WRONG_USAGE — недопустимое назначение сертификата"),
+        0x80096010 => (SignatureStatus.UntrustedOrInvalid, "TRUST_E_BAD_DIGEST — содержимое файла изменено после подписания"),
+        0x80096004 => (SignatureStatus.UntrustedOrInvalid, "TRUST_E_CERT_SIGNATURE — некорректная криптографическая подпись сертификата"),
+        0x800B0101 => (SignatureStatus.UntrustedOrInvalid, "CERT_E_EXPIRED — срок действия сертификата истёк"),
+        0x800B0102 => (SignatureStatus.UntrustedOrInvalid, "CERT_E_VALIDITYPERIODNESTING — нарушение периода действия цепочки"),
+        0x80096005 => (SignatureStatus.UntrustedOrInvalid, "TRUST_E_TIME_STAMP — недействительная метка времени подписи"),
+        0x8009200D => (SignatureStatus.UntrustedOrInvalid, "CRYPT_E_BAD_MSG — повреждённая структура подписи"),
+        0x800B0001 => (SignatureStatus.Error, "TRUST_E_PROVIDER_UNKNOWN — системный провайдер доверия недоступен"),
+        0x800B0002 => (SignatureStatus.Error, "TRUST_E_ACTION_UNKNOWN — действие проверки доверия не поддерживается"),
+        0x800B0004 => (SignatureStatus.Error, "TRUST_E_SUBJECT_NOT_TRUSTED — ошибка проверки субъекта доверия"),
+        _ => (SignatureStatus.UntrustedOrInvalid, $"WinVerifyTrust вернул код 0x{trustResult:X8}")
+    };
+
+    private static (string? Normalized, bool IsMalformed) ParseExpectedHash(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
         {
-            return null;
+            return (null, false);
         }
 
         string cleaned = raw.Trim().Replace(" ", string.Empty).Replace("-", string.Empty).ToUpperInvariant();
-        return cleaned.Length == 64 ? cleaned : null;
+        if (cleaned.Length != 64 || !cleaned.All(IsHexDigit))
+        {
+            return (null, true);
+        }
+
+        return (cleaned, false);
     }
+
+    private static bool IsHexDigit(char c) =>
+        (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F');
 
     private static string ExtractCommonName(string subject)
     {
@@ -136,21 +223,21 @@ public sealed class FileVerificationService : IFileVerificationService
         return subject;
     }
 
-    private static (SignatureStatus Status, string? Subject, string? Issuer) CheckAuthenticodeSignature(string filePath)
+    private static (SignatureStatus Status, string? Subject, string? Issuer, uint? NativeCode, string? Diagnostic) CheckAuthenticodeSignature(string filePath)
     {
         if (!OperatingSystem.IsWindows())
         {
-            return (SignatureStatus.UnsupportedOnPlatform, null, null);
+            return (SignatureStatus.UnsupportedOnPlatform, null, null, null, "Non-Windows runtime");
         }
 
         try
         {
             uint trustResult = NativeWinTrust.VerifyEmbeddedSignature(filePath);
+            var (status, diagnostic) = ClassifyWinTrustResult(trustResult);
 
-            // TRUST_E_NOSIGNATURE = 0x800B0100, TRUST_E_SUBJECT_FORM_UNKNOWN = 0x800B0003
-            if (trustResult is 0x800B0100 or 0x800B0003)
+            if (status == SignatureStatus.Unsigned)
             {
-                return (SignatureStatus.Unsigned, null, null);
+                return (SignatureStatus.Unsigned, null, null, trustResult, diagnostic);
             }
 
             string? subject = null;
@@ -170,13 +257,11 @@ public sealed class FileVerificationService : IFileVerificationService
                 // Ignore if signer certificate metadata is unreadable.
             }
 
-            return trustResult == 0
-                ? (SignatureStatus.ValidTrusted, subject, issuer)
-                : (SignatureStatus.UntrustedOrInvalid, subject, issuer);
+            return (status, subject, issuer, trustResult, diagnostic);
         }
-        catch
+        catch (Exception ex)
         {
-            return (SignatureStatus.Error, null, null);
+            return (SignatureStatus.Error, null, null, null, ex.Message);
         }
     }
 
@@ -191,6 +276,7 @@ public sealed class FileVerificationService : IFileVerificationService
         private const uint WtdStateActionClose = 2;
         private const uint WtdCacheOnlyUrlRetrieval = 0x00000004;
         private const uint WtdRevocationCheckNone = 0x00000010;
+        private const uint WtdDisableMd2AndMd4 = 0x00002000;
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         private struct WinTrustFileInfo
@@ -252,7 +338,7 @@ public sealed class FileVerificationService : IFileVerificationService
                     dwUnionChoice = WtdChoiceFile,
                     pFile = fileInfoPtr,
                     dwStateAction = WtdStateActionVerify,
-                    dwProvFlags = WtdRevocationCheckNone | WtdCacheOnlyUrlRetrieval
+                    dwProvFlags = WtdRevocationCheckNone | WtdCacheOnlyUrlRetrieval | WtdDisableMd2AndMd4
                 };
 
                 uint result = WinVerifyTrust(new IntPtr(-1), WintrustActionGenericVerifyV2, ref data);

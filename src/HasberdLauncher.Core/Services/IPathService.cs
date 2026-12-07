@@ -99,6 +99,6 @@ public interface IPathService
     /// <summary>Ensures Data, Data/Logs, Data/Backups, and Data/Cache directories exist beside HASBERD.exe.</summary>
     void EnsureLauncherDataDirectories();
 
-    /// <summary>Gets the canonical expected v2.1 USB subdirectories under Programs/ (including all 39 program folders), Runtimes/, Drivers/, and Scripts/.</summary>
+    /// <summary>Gets the canonical expected USB subdirectories under Programs/ (including all 52 program folders), Runtimes/, Drivers/, and Scripts/.</summary>
     IReadOnlyList<string> GetExpectedUsbRelativeFolders(IEnumerable<AppEntry>? customApps = null);
 }

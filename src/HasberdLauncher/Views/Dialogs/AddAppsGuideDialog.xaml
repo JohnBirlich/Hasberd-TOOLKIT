@@ -35,7 +35,7 @@
             </StackPanel>
         </Grid>
 
-        <!-- Tabs: Quick Guide / Exact 39-app Path Table / Full Text Tree -->
+        <!-- Tabs: Quick Guide / Exact 52-folder Path Table / Full Text Tree -->
         <TabControl Grid.Row="1" Background="#0F131D" BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="1">
             <TabControl.Resources>
                 <Style TargetType="TabItem">
@@ -127,7 +127,7 @@
                             <StackPanel>
                                 <TextBlock Text="Автопроверка дисков (C:\Programs, D:\Programs, G:\Programs)" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,5" />
                                 <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{StaticResource BrushTextSecondary}" LineHeight="18"
-                                           Text="• При запуске (и по кнопке «Проверить диски» на странице «Обзор и USB») программа проверяет все подключённые диски.&#x0a;• Если на диске уже существует папка Programs (например C:\Programs), лаунчер проверяет наличие всех папок и подпапок (включая все 39 программ, Runtimes, Drivers, Scripts и ваши добавленные приложения) и автоматически создаёт недостающие — без удаления и перезаписи файлов.&#x0a;• На дисках, где папки Programs нет, ничего самовольно не создаётся.&#x0a;• Вы можете переключить активный диск на C:\Programs одной кнопкой — все пути в apps.json останутся относительными (../Programs/...)." />
+                                           Text="• При запуске (и по кнопке «Проверить диски» на странице «Обзор и USB») программа проверяет все подключённые диски.&#x0a;• Если на диске уже существует папка Programs (например C:\Programs), лаунчер проверяет наличие всех папок и подпапок (включая все 52 папки программ, Runtimes, Drivers, Scripts и ваши добавленные приложения) и автоматически создаёт недостающие — без удаления и перезаписи файлов.&#x0a;• На дисках, где папки Programs нет, ничего самовольно не создаётся.&#x0a;• Вы можете переключить активный диск на C:\Programs одной кнопкой — все пути в apps.json останутся относительными (../Programs/...)." />
                             </StackPanel>
                         </Border>
 
@@ -142,8 +142,8 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- Tab 2: Exact 39-app searchable path table -->
-            <TabItem Header="Таблица путей (39 программ)">
+            <!-- Tab 2: Exact 52-folder searchable path table -->
+            <TabItem Header="Таблица путей (52 папки)">
                 <Grid Margin="14,12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />

@@ -5,7 +5,16 @@ namespace HasberdLauncher.Core.Services;
 
 /// <summary>
 /// Concrete resilient batch & single-item downloader for missing USB application files.
-/// Never throws on per-server errors; always advances cleanly to the next candidate or next app.
+/// Security guarantees:
+/// - Resolves candidates exclusively from verified official sources (GitHub Releases -> winget-pkgs -> HTTPS URLs).
+/// - Validates SHA-256 against manifest/configured hash; deletes corrupted/tampered files immediately.
+/// - For .zip archives: validates archive SHA-256 first, extracts safely with ZipSlip protection,
+///   then validates Authenticode signature of the extracted executable.
+/// - For executables: evaluates <see cref="SecurityGatePolicy"/>; deletes and rejects files with
+///   invalid, tampered, revoked, or untrusted Authenticode signatures; never treats verification errors as success.
+/// - Preserves unsigned files with an explicit warning badge so the user can approve/decline per-file before launch.
+/// - Never throws on per-server errors; always advances cleanly to the next candidate or next app.
+/// - Never executes downloaded files automatically.
 /// </summary>
 public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
 {
@@ -94,6 +103,8 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
         // 1. Resolve candidates with bounded timeout so unreachable GitHub/winget API never hangs batch
         var candidates = new List<OnlineDownloadCandidate>();
         var failureReasons = new List<string>();
+        var securityReasons = new List<string>();
+        FileVerificationResult? lastSecurityVerification = null;
         int timeoutSec = Math.Clamp(options.PerServerTimeoutSeconds, 5, 180);
 
         bool hasAnyAutomatedSource = source is not null &&
@@ -102,7 +113,7 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
              !string.IsNullOrWhiteSpace(source.DirectDownloadUrl) ||
              source.FallbackDownloadUrls.Count > 0);
 
-        if (!hasAnyAutomatedSource)
+        if (!hasAnyAutomatedSource || source is null)
         {
             string msg = officialSite is not null
                 ? "Нет прямой ссылки (страница загрузки HTML / защита сайта) — скачайте вручную с официального сайта."
@@ -138,7 +149,7 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
         }
 
         // Always append directDownloadUrl & fallbackDownloadUrls if online API timed out or missed them
-        AppendConfiguredDirectUrls(app, source!, candidates);
+        AppendConfiguredDirectUrls(app, source, candidates);
 
         if (candidates.Count == 0)
         {
@@ -152,7 +163,7 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
                 detail, null, null, null, null, officialSite, 0, 0);
         }
 
-        // 2. Try each verified candidate sequentially; on connection/HTTP/HTML/SHA-256 failure, move to next candidate!
+        // 2. Try each verified HTTPS candidate sequentially; on connection/HTTP/HTML/security failure, move to next candidate
         string targetFolder = ResolveTargetFolder(app, source);
         string expectedExeName = Path.GetFileName(app.EffectiveExecutablePath);
 
@@ -165,13 +176,20 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
                     "Отменено пользователем.", null, null, null, null, officialSite, 0, 0);
             }
 
+            if (!DownloadService.TryValidateUrl(cand.DownloadUrl, out _, out string? urlErr))
+            {
+                string reason = $"{cand.Host}: {urlErr}";
+                failureReasons.Add(reason);
+                _logger.Warn("BatchDownload", $"«{app.Name}»: отклонён небезопасный URL ({cand.DownloadUrl}): {urlErr}");
+                continue;
+            }
+
             string targetFileName = ChooseTargetFileName(cand, expectedExeName, app.Id);
             string destPath = Path.Combine(targetFolder, targetFileName);
 
             try
             {
                 Directory.CreateDirectory(targetFolder);
-                // Per-candidate generous download timeout while user can cancel immediately at any time
                 using var dlCts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
                 using var linkedDl = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, dlCts.Token);
 
@@ -196,37 +214,61 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
                     continue;
                 }
 
-                string? actualSha = null;
-                string verifyNote = string.Empty;
-
-                if (options.VerifyHashAndSignature)
-                {
-                    string? expectedSha = !string.IsNullOrWhiteSpace(cand.Sha256)
-                        ? cand.Sha256
-                        : (!string.IsNullOrWhiteSpace(source?.Sha256) ? source.Sha256 : app.Sha256);
-
-                    FileVerificationResult verify = await _verification.VerifyFileAsync(
-                        dl.SavedFilePath,
-                        string.IsNullOrWhiteSpace(expectedSha) ? null : expectedSha,
-                        source?.Publisher,
-                        cancellationToken).ConfigureAwait(false);
-
-                    actualSha = verify.ActualSha256;
-                    verifyNote = verify.Summary;
-
-                    if (verify.HashMatches == false)
-                    {
-                        // Never keep a file whose SHA-256 explicitly fails the official manifest hash!
-                        TryDeleteFile(dl.SavedFilePath);
-                        string mismatch = $"{cand.Host}: не совпал SHA-256 (файл удалён).";
-                        failureReasons.Add(mismatch);
-                        _logger.Warn("BatchDownload", $"«{app.Name}»: {mismatch}");
-                        continue;
-                    }
-                }
+                string? expectedSha = !string.IsNullOrWhiteSpace(cand.Sha256)
+                    ? cand.Sha256
+                    : (!string.IsNullOrWhiteSpace(source.Sha256) ? source.Sha256 : app.Sha256);
+                string? normalizedExpectedSha = string.IsNullOrWhiteSpace(expectedSha) ? null : expectedSha.Trim();
 
                 string resolvedExe = dl.SavedFilePath;
                 int extractedCount = 0;
+                FileVerificationResult? finalVerification = null;
+                string? exeExpectedSha = normalizedExpectedSha;
+                bool isArchive = FileVerificationService.IsArchiveContainer(dl.SavedFilePath);
+
+                if (options.VerifyHashAndSignature)
+                {
+                    FileVerificationResult downloadVerify = await _verification.VerifyFileAsync(
+                        dl.SavedFilePath,
+                        normalizedExpectedSha,
+                        source.Publisher,
+                        cancellationToken).ConfigureAwait(false);
+
+                    // Archive containers (.zip / .7z) cannot hold Authenticode signatures — verify SHA-256 first!
+                    if (downloadVerify.ExpectedHashMalformed || downloadVerify.HashMatches == false)
+                    {
+                        TryDeleteFile(dl.SavedFilePath);
+                        string mismatch = downloadVerify.ExpectedHashMalformed
+                            ? $"{cand.Host}: некорректный формат эталонного SHA-256 (файл удалён)."
+                            : $"{cand.Host}: не совпал SHA-256 (файл удалён).";
+                        securityReasons.Add(mismatch);
+                        lastSecurityVerification = downloadVerify;
+                        _logger.Error("BatchDownload", $"«{app.Name}»: {mismatch}");
+                        continue;
+                    }
+
+                    if (!isArchive)
+                    {
+                        FileSecurityAssessment assessment = SecurityGatePolicy.Evaluate(downloadVerify);
+                        if (assessment.IsHardBlocked)
+                        {
+                            // Remove tampered, revoked, untrusted, or unverifiable binaries so they cannot be run!
+                            TryDeleteFile(dl.SavedFilePath);
+                            string secErr = $"{cand.Host}: {assessment.UserReason} (файл удалён)";
+                            securityReasons.Add(secErr);
+                            lastSecurityVerification = downloadVerify;
+                            _logger.Error("BatchDownload", $"«{app.Name}»: {secErr}");
+                            continue;
+                        }
+
+                        finalVerification = downloadVerify;
+                    }
+                    else
+                    {
+                        finalVerification = downloadVerify;
+                        // SHA-256 from winget/GitHub applies to the archive itself, not the unpacked inner EXE.
+                        exeExpectedSha = null;
+                    }
+                }
 
                 if (options.AutoExtractPortableZips &&
                     dl.SavedFilePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
@@ -238,27 +280,63 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
                     if (ex.Success)
                     {
                         extractedCount = ex.ExtractedFileCount;
-                        // Prefer matching expected executable name if present
                         string? matchedExe = ex.DiscoveredExecutables.FirstOrDefault(p =>
                             string.Equals(Path.GetFileName(p), expectedExeName, StringComparison.OrdinalIgnoreCase))
                             ?? ex.DiscoveredExecutables.FirstOrDefault();
+
                         if (!string.IsNullOrWhiteSpace(matchedExe))
                         {
                             resolvedExe = matchedExe;
+
+                            if (options.VerifyHashAndSignature)
+                            {
+                                FileVerificationResult exeVerify = await _verification.VerifyFileAsync(
+                                    matchedExe,
+                                    expectedSha256: null,
+                                    source.Publisher,
+                                    cancellationToken).ConfigureAwait(false);
+                                FileSecurityAssessment exeAssessment = SecurityGatePolicy.Evaluate(exeVerify);
+                                if (exeAssessment.IsHardBlocked)
+                                {
+                                    // Delete extracted executable + untrusted archive
+                                    foreach (string badExe in ex.DiscoveredExecutables)
+                                    {
+                                        TryDeleteFile(badExe);
+                                    }
+                                    TryDeleteFile(dl.SavedFilePath);
+                                    string secErr = $"{cand.Host}: внутри ZIP обнаружен небезопасный файл «{Path.GetFileName(matchedExe)}» — {exeAssessment.UserReason} (удалён)";
+                                    securityReasons.Add(secErr);
+                                    lastSecurityVerification = exeVerify;
+                                    _logger.Error("BatchDownload", $"«{app.Name}»: {secErr}");
+                                    continue;
+                                }
+
+                                finalVerification = exeVerify;
+                            }
                         }
                     }
                     else
                     {
-                        _logger.Warn("BatchDownload", $"«{app.Name}»: ZIP скачан, но не распакован: {ex.ErrorMessage}");
+                        TryDeleteFile(dl.SavedFilePath);
+                        string zipErr = $"{cand.Host}: повреждённый или небезопасный ZIP-архив ({ex.ErrorMessage}).";
+                        failureReasons.Add(zipErr);
+                        _logger.Warn("BatchDownload", $"«{app.Name}»: {zipErr}");
+                        continue;
                     }
                 }
 
+                string? actualSha = finalVerification?.ActualSha256;
+                string verifyNote = finalVerification?.Summary ?? string.Empty;
+                string unsignedHint = finalVerification?.SignatureStatus == SignatureStatus.Unsigned
+                    ? " • перед запуском потребуется подтверждение"
+                    : string.Empty;
+
                 string sizeStr = ByteSizeFormatter.Format(dl.BytesDownloaded);
                 string okMsg = extractedCount > 0
-                    ? $"{cand.OriginLabel} ({sizeStr}) • распаковано файлов: {extractedCount}"
+                    ? $"{cand.OriginLabel} ({sizeStr}) • распаковано файлов: {extractedCount}{(string.IsNullOrWhiteSpace(verifyNote) ? string.Empty : " • " + verifyNote)}{unsignedHint}"
                     : string.IsNullOrWhiteSpace(verifyNote)
                         ? $"{cand.OriginLabel} ({sizeStr})"
-                        : $"{cand.OriginLabel} ({sizeStr}) • {verifyNote}";
+                        : $"{cand.OriginLabel} ({sizeStr}) • {verifyNote}{unsignedHint}";
 
                 _logger.Info("BatchDownload", $"«{app.Name}» загружено: {dl.SavedFilePath} ({okMsg})");
                 return new BatchDownloadItemResult(
@@ -272,7 +350,9 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
                     actualSha,
                     officialSite,
                     dl.BytesDownloaded,
-                    extractedCount);
+                    extractedCount,
+                    Verification: finalVerification,
+                    ExpectedSha256: exeExpectedSha);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -285,6 +365,17 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
                 failureReasons.Add($"{cand.Host}: {ex.Message}");
                 _logger.Warn("BatchDownload", $"«{app.Name}» ({cand.Host}) исключение: {ex.Message}");
             }
+        }
+
+        // Distinguish security blocks (hash mismatch / invalid or revoked signature / untrusted publisher) from server errors
+        if (securityReasons.Count > 0)
+        {
+            string secSummary = $"Заблокировано проверкой безопасности — {securityReasons[0]}";
+            _logger.Error("BatchDownload", $"«{app.Name}»: {secSummary}");
+            return new BatchDownloadItemResult(
+                app.Id, app.Name, BatchDownloadItemStatus.BlockedSecurity,
+                secSummary, null, null, null, lastSecurityVerification?.ActualSha256, officialSite, 0, 0,
+                Verification: lastSecurityVerification);
         }
 
         string failSummary = failureReasons.Count > 0
@@ -365,12 +456,14 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
         int already = results.Count(r => r.Status == BatchDownloadItemStatus.AlreadyPresent);
         int userFiles = results.Count(r => r.Status == BatchDownloadItemStatus.SkippedUserFile);
         int manual = results.Count(r => r.Status == BatchDownloadItemStatus.ManualWebsiteRequired);
+        int blocked = results.Count(r => r.Status == BatchDownloadItemStatus.BlockedSecurity);
         int failed = results.Count(r => r.Status == BatchDownloadItemStatus.Failed);
         int cancelled = results.Count(r => r.Status == BatchDownloadItemStatus.Cancelled);
 
+        string blockedPart = blocked > 0 ? $", заблокировано (подпись/хеш) {blocked}" : string.Empty;
         string summaryText = wasCancelled
-            ? $"Остановлено: загружено {downloaded}, уже было {already}, ошибок {failed}, отменено {cancelled}."
-            : $"Готово: загружено {downloaded}, уже было {already}, вручную с сайта {manual}, пользовательских {userFiles}, недоступно (пропущено) {failed}.";
+            ? $"Остановлено: загружено {downloaded}, уже было {already}{blockedPart}, ошибок {failed}, отменено {cancelled}."
+            : $"Готово: загружено {downloaded}, уже было {already}, вручную с сайта {manual}, пользовательских {userFiles}{blockedPart}, недоступно (пропущено) {failed}.";
 
         _logger.Info("BatchDownload", summaryText);
 
@@ -383,7 +476,8 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
             FailedCount: failed,
             CancelledCount: cancelled,
             WasCancelled: wasCancelled,
-            SummaryText: summaryText);
+            SummaryText: summaryText,
+            BlockedSecurityCount: blocked);
     }
 
     private string ResolveTargetFolder(AppEntry app, SourceEntry? source)
@@ -396,9 +490,11 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
                 relFolder.Replace('/', Path.DirectorySeparatorChar)));
         }
 
+        bool isBasic = app.Profiles is { Count: > 0 } &&
+                       app.Profiles.Contains(ProfileKeys.Basic, StringComparer.OrdinalIgnoreCase);
         string profileFolder = app.IsShared
             ? "Shared"
-            : app.Profiles.Contains(ProfileKeys.Basic, StringComparer.OrdinalIgnoreCase)
+            : isBasic
                 ? "Basic"
                 : "Advanced";
         string catFolder = string.IsNullOrWhiteSpace(app.Category) ? "Other" : app.Category;
@@ -412,7 +508,9 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
 
     private static string ChooseTargetFileName(OnlineDownloadCandidate cand, string expectedExeName, string appId)
     {
-        if (cand.IsArchive || cand.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+        if (cand.IsArchive ||
+            cand.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+            cand.FileName.EndsWith(".7z", StringComparison.OrdinalIgnoreCase))
         {
             return string.IsNullOrWhiteSpace(cand.FileName) ? $"{appId}.zip" : cand.FileName;
         }
@@ -456,8 +554,7 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
 
         foreach ((string raw, string label) in urls)
         {
-            if (!Uri.TryCreate(raw, UriKind.Absolute, out Uri? uri) ||
-                !uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase))
+            if (!DownloadService.TryValidateUrl(raw, out Uri? uri, out _) || uri is null)
             {
                 continue;
             }

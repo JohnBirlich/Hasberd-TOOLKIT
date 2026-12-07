@@ -100,7 +100,10 @@ public sealed class SourcesService : ISourcesService
                     WingetId = raw.WingetId?.Trim() ?? string.Empty,
                     HasPortableVersion = raw.HasPortableVersion,
                     DistributionNote = raw.DistributionNote?.Trim() ?? string.Empty,
-                    Notes = raw.Notes?.Trim() ?? string.Empty
+                    Notes = raw.Notes?.Trim() ?? string.Empty,
+                    ExtensionData = raw.ExtensionData is not null
+                        ? new Dictionary<string, System.Text.Json.JsonElement>(raw.ExtensionData)
+                        : null
                 });
             }
 
@@ -109,7 +112,10 @@ public sealed class SourcesService : ISourcesService
             return new SourcesConfig
             {
                 SchemaVersion = SourcesConfig.CurrentSchemaVersion,
-                Sources = clean
+                Sources = clean,
+                ExtensionData = parsed.ExtensionData is not null
+                    ? new Dictionary<string, System.Text.Json.JsonElement>(parsed.ExtensionData)
+                    : null
             };
         }
         catch (JsonException ex)
@@ -163,10 +169,16 @@ public sealed class SourcesService : ISourcesService
                             WingetId = s.WingetId?.Trim() ?? string.Empty,
                             HasPortableVersion = s.HasPortableVersion,
                             DistributionNote = s.DistributionNote?.Trim() ?? string.Empty,
-                            Notes = s.Notes?.Trim() ?? string.Empty
+                            Notes = s.Notes?.Trim() ?? string.Empty,
+                            ExtensionData = s.ExtensionData is not null
+                                ? new Dictionary<string, System.Text.Json.JsonElement>(s.ExtensionData)
+                                : null
                         };
                     })
-                    .ToList()
+                    .ToList(),
+                ExtensionData = config.ExtensionData is not null
+                    ? new Dictionary<string, System.Text.Json.JsonElement>(config.ExtensionData)
+                    : null
             };
 
             string json = JsonSerializer.Serialize(sanitized, WriteOptions) + Environment.NewLine;
@@ -193,6 +205,10 @@ public sealed class SourcesService : ISourcesService
             string.Equals(s.Id, sourceId.Trim(), StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>
+    /// Validates an optional HTTPS URL. Plain HTTP and non-HTTPS schemes are rejected
+    /// to prevent unencrypted downloads and downgrade risks.
+    /// </summary>
     public static string SanitizeHttpUrl(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
@@ -201,14 +217,9 @@ public sealed class SourcesService : ISourcesService
         }
 
         string trimmed = raw.Trim();
-        if (Uri.TryCreate(trimmed, UriKind.Absolute, out Uri? uri) &&
-            (uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
-             uri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)))
-        {
-            return uri.ToString();
-        }
-
-        return string.Empty;
+        return DownloadService.TryValidateUrl(trimmed, out Uri? uri, out _) && uri is not null
+            ? uri.AbsoluteUri
+            : string.Empty;
     }
 
     public static List<string> SanitizeUrlList(IEnumerable<string>? urls)

@@ -1,6 +1,6 @@
-# Архитектура HASBERD TOOLKIT v2.1.0
+# Архитектура HASBERD TOOLKIT v2.2.1
 
-**HASBERD TOOLKIT v2.1.0** — полностью портативный **Launcher & Install Manager** для USB-накопителя **Ventoy** (Windows 10/11 x64, `exFAT`), написанный на **C# / .NET 10 / WPF** с нулевыми сторонними NuGet-зависимостями в `HasberdLauncher.Core` и публикацией в единый self-contained файл `HASBERD.exe`.
+**HASBERD TOOLKIT v2.2.1** — полностью портативный **Launcher & Install Manager** для USB-накопителя **Ventoy** (Windows 10/11 x64, `exFAT`), написанный на **C# / .NET 10 / WPF** с нулевыми сторонними NuGet-зависимостями в `HasberdLauncher.Core` и публикацией в единый self-contained файл `HASBERD.exe`. Единый источник версии — корневой файл `Directory.Build.props` (`<HasberdVersion>`).
 
 ---
 
@@ -20,12 +20,12 @@ Hasberd-TOOLKIT/
 │   │   │                            # SystemProcessRunner, InstallationQueueService, VcRuntimesService,
 │   │   │                            # FileVerificationService, DownloadService (+ ExtractZipSafely),
 │   │   │                            # DriverCatalogService, DriveMonitorService, SettingsService, FileLoggerService
-│   │   └── Utilities/               # UsbHierarchyCatalog (39 программ + HOW_TO_ADD_APPS.txt),
+│   │   └── Utilities/               # UsbHierarchyCatalog (52 папки программ + HOW_TO_ADD_APPS.txt), AppVersionInfo,
 │   │                                # AtomicFileWriter, ByteSizeFormatter, CategoryCatalog, IdGenerator
 │   └── HasberdLauncher/             # net10.0-windows — чистое WPF-приложение (AssemblyName=HASBERD)
 │       ├── Assets/                  # hasberd.ico (7 размеров), hasberd-256.png
 │       ├── Converters/              # ValueConverters (+ EqualsToBool / EqualsToVisibility)
-│       ├── Defaults/                # apps.json (41 запись), profiles.json, sources.json (GitHub/winget), README.txt
+│       ├── Defaults/                # apps.json (54 записи), profiles.json, sources.json (54 источника HTTPS), README.txt
 │       ├── Native/                  # WindowDwmHelper, TrayIconManager, DeviceChangeListener (WM_DEVICECHANGE)
 │       ├── Services/                # IDialogService, DialogService, IIconExtractorService, IconExtractorService
 │       ├── Themes/                  # Colors.xaml, Icons.xaml, Controls.xaml, ScrollBar.xaml
@@ -38,9 +38,9 @@ Hasberd-TOOLKIT/
 │           ├── Pages/               # 10 модульных UserControl-страниц (вкл. панель дисков и онлайн-поиск)
 │           └── Dialogs/             # AddAppsGuide, AppEditor, SourceEditor, ScanPrograms, Settings,
 │                                    # UsbInfo, Logs, Confirm, Message
-├── tests/HasberdLauncher.Tests/     # net10.0 xUnit (покрывает все сценарии v2.0.0 + v2.1.0)
+├── tests/HasberdLauncher.Tests/     # net10.0 xUnit (безопасность, HTTPS/редиректы, ZIP, конфиги, очередь, USB)
 ├── docs/                            # ARCHITECTURE.md, ADD_CUSTOM_APPS.md
-├── usb-template/                    # Эталонная структура USB (39 папок программ + HOW_TO_ADD_APPS.txt + Defaults/)
+├── usb-template/                    # Эталонная структура USB (52 папки программ + HOW_TO_ADD_APPS.txt + Defaults/)
 ├── scripts/                         # publish.ps1, publish.bat, init-usb-structure.ps1
 └── .github/workflows/build.yml      # windows-latest CI/CD (тесты, single-file publish, ZIP + SHA256SUMS.txt)
 ```
@@ -57,7 +57,8 @@ Hasberd-TOOLKIT/
 - При смене буквы диска USB, временном отключении (`WM_DEVICECHANGE`) или переносе на другой ПК ничего не ломается; запись ведётся через `AtomicFileWriter` (совместим с `exFAT`).
 
 ### 2.2 Автопроверка дисков и онлайн-поиск (`ProgramsStructureService` & `OnlineAppSearchService`)
-- `UsbHierarchyCatalog` хранит единый канонический список из 39 программ с их точными подпапками (`Installer` / `Portable` / `Package`) и генератором `HOW_TO_ADD_APPS.txt`.
+- `UsbHierarchyCatalog` хранит единый канонический список из 52 папок программ в `Programs/` (плюс системный `Microsoft Edge` и `Visual C++ Runtimes` в `Runtimes/` = 54 записи в `apps.json`) с точными подпапками (`Installer` / `Portable` / `Package`) и генератором `HOW_TO_ADD_APPS.txt`.
+- `SecurityGatePolicy` + `UnsignedFileApprovalStore` обеспечивают единую обязательную проверку SHA-256 и Windows Authenticode (`WinVerifyTrust`, offline-safe) на всех путях: загрузка (`DownloadService` — строго HTTPS, ручная валидация каждого редиректа без понижения `HTTPS → HTTP`), пакетная докачка (`MissingAppsDownloadService`), очередь установки (`InstallationQueueService` с `Interlocked.CompareExchange`) и прямой запуск из UI (`MainViewModel`). Неподписанные файлы подтверждаются **строго по одному файлу** на сессию с привязкой к `(путь, SHA-256)`; файлы с неверным SHA-256, отозванной, недействительной или недоверенной подписью жёстко блокируются и удаляются при загрузке.
 - `ProgramsStructureService` (с внедряемым `IDriveEnumerator`) сканирует все готовые логические диски, досоздаёт недостающие подпапки **только** там, где папка `Programs` уже существует (если пользователь явно не нажал «Создать Programs/»), и никогда не трогает существующие файлы.
 - `OnlineAppSearchService` без сторонних библиотек обращается только к проверенным официальным источникам: прямым URL из `sources.json`, GitHub Releases API (извлекая `digest: sha256:...`), и манифестам `microsoft/winget-pkgs` (фильтрация strictly numeric версионных каталогов + натуральная сортировка версий + чистый C# YAML-парсер `ParseWingetInstallerYaml`).
 - `DownloadService` поддерживает перенос файлов между разными томами (`File.Copy` + `File.Delete` fallback при `IOException`) и безопасную распаковку ZIP (`ExtractZipSafely`) с защитой от **ZipSlip** и автоматическим снятием единственной корневой папки-обёртки.

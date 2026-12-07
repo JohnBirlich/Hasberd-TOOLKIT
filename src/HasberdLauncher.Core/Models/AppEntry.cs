@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace HasberdLauncher.Core.Models;
@@ -150,6 +151,10 @@ public sealed class AppEntry
             string.Equals(p, ProfileKeys.Shared, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>Preserves unknown custom JSON properties on user entries across load/migration/save.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
     /// <summary>
     /// Creates a deep copy of this entry for safe editing.
     /// </summary>
@@ -176,6 +181,7 @@ public sealed class AppEntry
         IsBrowser = IsBrowser,
         IsRuntime = IsRuntime,
         IsRecommended = IsRecommended,
-        InstalledDetectPaths = [.. InstalledDetectPaths]
+        InstalledDetectPaths = [.. InstalledDetectPaths],
+        ExtensionData = ExtensionData is not null ? new Dictionary<string, JsonElement>(ExtensionData) : null
     };
 }

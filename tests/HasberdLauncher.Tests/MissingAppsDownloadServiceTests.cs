@@ -97,7 +97,7 @@ public sealed class MissingAppsDownloadServiceTests : IDisposable
         var fakeOnline = new FakeOnlineSearchService((a, s) =>
         {
             if (a.Id == "broken") throw new HttpRequestException("DNS lookup failed");
-            return new OnlineResolveResult(false, a.Id, a.Name, null, "", s?.OfficialWebsite, [], [], "");
+            return new OnlineResolveResult(false, a.Id, a.Name, null, "", s?.OfficialWebsite ?? string.Empty, [], [], "");
         });
 
         var downloadedUrls = new List<string>();
@@ -200,7 +200,7 @@ public sealed class MissingAppsDownloadServiceTests : IDisposable
 
         BatchDownloadItemResult res = await svc.DownloadSingleMissingAsync(app, src);
 
-        Assert.Equal(BatchDownloadItemStatus.Failed, res.Status);
+        Assert.Equal(BatchDownloadItemStatus.BlockedSecurity, res.Status);
         Assert.False(File.Exists(savedPath));
     }
 
@@ -302,7 +302,7 @@ public sealed class MissingAppsDownloadServiceTests : IDisposable
         };
 
         var fakeOnline = new FakeOnlineSearchService((a, s) =>
-            new OnlineResolveResult(false, a.Id, a.Name, false, "", s?.OfficialWebsite, [], [], ""));
+            new OnlineResolveResult(false, a.Id, a.Name, false, "", s?.OfficialWebsite ?? string.Empty, [], [], ""));
         var fakeDl = new FakeDownloadService((url, dest) =>
         {
             if (url.Contains("a2.example"))
@@ -313,9 +313,11 @@ public sealed class MissingAppsDownloadServiceTests : IDisposable
         });
 
         var avail = new AppAvailabilityService(_paths);
-        var missingSvc = new MissingAppsDownloadService(_paths, avail, fakeOnline, fakeDl, new FileVerificationService(), _logger);
+        var trustedVerifier = new StubTrustedVerifier();
+        var missingSvc = new MissingAppsDownloadService(_paths, avail, fakeOnline, fakeDl, trustedVerifier, _logger);
         var runner = new FakeProcessRunner();
-        var queue = new InstallationQueueService(_paths, avail, runner, _logger, missingSvc, id => sources.GetValueOrDefault(id));
+        var queue = new InstallationQueueService(
+            _paths, avail, runner, _logger, missingSvc, id => sources.GetValueOrDefault(id), trustedVerifier);
 
         var items = new[]
         {
@@ -402,7 +404,7 @@ public sealed class MissingAppsDownloadServiceTests : IDisposable
     }
 
     private static OnlineDownloadCandidate MakeCandidate(string file, string url, string host, string origin, string? sha = null) =>
-        new(file, origin, "1.0", "x64", file, url, host, sha, 1024, false, false, "exe", null, null);
+        new(file, origin, "1.0", "x64", file, url, host, sha, 1024, false, false, "exe", string.Empty, string.Empty);
 
     private sealed class FakeOnlineSearchService(Func<AppEntry, SourceEntry?, OnlineResolveResult> resolver) : IOnlineAppSearchService
     {
@@ -432,8 +434,36 @@ public sealed class MissingAppsDownloadServiceTests : IDisposable
         public Task<DownloadResult> DownloadFileAsync(string url, string destinationFilePath, IProgress<DownloadProgressInfo>? progress = null, CancellationToken cancellationToken = default)
             => Task.FromResult(handler(url, destinationFilePath));
 
-        public ZipExtractResult ExtractZipSafely(string zipFilePath, string destinationFolder, bool deleteArchiveAfterExtract = false)
+        public ZipExtractResult ExtractZipSafely(
+            string zipFilePath,
+            string destinationFolder,
+            bool deleteArchiveAfterExtract = false,
+            ZipConflictPolicy conflictPolicy = ZipConflictPolicy.Overwrite)
             => new(false, destinationFolder, 0, [], "Not used");
+    }
+
+    private sealed class StubTrustedVerifier : IFileVerificationService
+    {
+        private readonly FileVerificationService _hasher = new();
+
+        public Task<string> ComputeSha256Async(string filePath, CancellationToken cancellationToken = default)
+            => _hasher.ComputeSha256Async(filePath, cancellationToken);
+
+        public async Task<FileVerificationResult> VerifyFileAsync(
+            string filePath,
+            string? expectedSha256 = null,
+            string? expectedPublisher = null,
+            CancellationToken cancellationToken = default)
+        {
+            string sha = await _hasher.ComputeSha256Async(filePath, cancellationToken);
+            bool? match = string.IsNullOrWhiteSpace(expectedSha256)
+                ? null
+                : string.Equals(sha, expectedSha256.Trim(), StringComparison.OrdinalIgnoreCase);
+            return new FileVerificationResult(
+                filePath, true, new FileInfo(filePath).Length, sha, expectedSha256, match,
+                SignatureStatus.ValidTrusted, "CN=Test Vendor", "CN=Test Root", true,
+                "SHA-256 ок · Подпись: доверенная (Test Vendor)");
+        }
     }
 
     private sealed class FakeProcessRunner : IProcessRunner

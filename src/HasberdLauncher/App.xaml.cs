@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using HasberdLauncher.Core.Models;
@@ -70,17 +71,8 @@ public partial class App : Application
         var launcherService = new ProgramLauncherService(pathService, _logger, availabilityService);
         var scannerService = new ProgramScannerService(pathService);
         var processRunner = new SystemProcessRunner();
-        var installQueueService = new InstallationQueueService(
-            pathService,
-            availabilityService,
-            processRunner,
-            _logger,
-            missingDownloader,
-            sourceId => _mainViewModel?.FindSourceById(sourceId));
-        var vcRuntimesService = new VcRuntimesService(pathService, processRunner, installQueueService, _logger);
-        var driverCatalogService = new DriverCatalogService(pathService);
+        var unsignedApprovals = new UnsignedFileApprovalStore();
         var iconExtractor = new IconExtractorService();
-
         var dialogService = new DialogService(
             pathService,
             _logger,
@@ -90,6 +82,27 @@ public partial class App : Application
             iconExtractor,
             programsStructure,
             () => _mainViewModel?.CurrentSettings.LogRetentionDays ?? settings.LogRetentionDays);
+
+        var installQueueService = new InstallationQueueService(
+            pathService,
+            availabilityService,
+            processRunner,
+            _logger,
+            missingDownloader,
+            sourceId => _mainViewModel?.FindSourceById(sourceId),
+            verificationService,
+            confirmUnsignedAsync: (item, assessment) =>
+                Dispatcher.InvokeAsync(() => dialogService.ShowConfirm(
+                    "Неподписанный файл — требуется подтверждение",
+                    $"Файл «{Path.GetFileName(assessment.Verification.FilePath)}» для «{item.Entry.Name}» не имеет цифровой подписи Windows.",
+                    assessment.UserReason + "\n\n" + assessment.Detail +
+                    "\n\nПодтверждение действует ТОЛЬКО для этого конкретного файла (и его текущего SHA-256) в рамках текущей сессии и НЕ разрешает запуск других неподписанных файлов.",
+                    "Разрешить запуск этого файла",
+                    "Отменить (пропустить)",
+                    isDanger: false)).Task,
+            approvalStore: unsignedApprovals);
+        var vcRuntimesService = new VcRuntimesService(pathService, processRunner, installQueueService, _logger);
+        var driverCatalogService = new DriverCatalogService(pathService);
 
         _mainViewModel = new MainViewModel(
             pathService,
@@ -111,7 +124,8 @@ public partial class App : Application
             driverCatalogService,
             iconExtractor,
             dialogService,
-            settings);
+            settings,
+            unsignedApprovals);
 
         var mainWindow = new MainWindow(_mainViewModel, _instanceGuard.RestoreMessageId);
         MainWindow = mainWindow;

@@ -275,7 +275,7 @@ public sealed partial class MainViewModel
         bool confirmed = _dialogs.ShowConfirm(
             "Создать структуру папок на диске?",
             $"Создать полную иерархию папок HASBERD TOOLKIT в «{drive.DriveRoot}»?",
-            $"Будут созданы папки Programs\\ (все 39 программ Shared / Basic / Advanced с подпапками Installer, Portable, Package), Runtimes\\Visual-C-Runtimes-All-in-One-Jul-2025, Drivers\\, Scripts\\ и файл HOW_TO_ADD_APPS.txt.\nСуществующие файлы не затрагиваются.",
+            $"Будут созданы папки Programs\\ (все {UsbHierarchyCatalog.BuiltInProgramFolders.Count} программ Shared / Basic / Advanced с подпапками Installer, Portable, Package), Runtimes\\Visual-C-Runtimes-All-in-One-Jul-2025, Drivers\\, Scripts\\ и файл HOW_TO_ADD_APPS.txt.\nСуществующие файлы не затрагиваются.",
             "Создать структуру",
             "Отмена");
 
@@ -746,17 +746,44 @@ public sealed partial class MainViewModel
             if (sourceVm is not null) sourceVm.StatusMessage = "Проверка SHA-256 и цифровой подписи Windows...";
             FileVerificationResult verify = await _verification.VerifyFileAsync(dl.SavedFilePath, expectedSha, publisher);
 
+            bool isArchive = FileVerificationService.IsArchiveContainer(dl.SavedFilePath);
+            bool badHash = verify.ExpectedHashMalformed || verify.HashMatches == false;
+            FileSecurityAssessment? directAssessment = isArchive ? null : SecurityGatePolicy.Evaluate(verify);
+
+            if (badHash || directAssessment?.IsHardBlocked == true)
+            {
+                try { if (File.Exists(dl.SavedFilePath)) File.Delete(dl.SavedFilePath); } catch { /* ignore */ }
+                string blockReason = badHash
+                    ? (verify.ExpectedHashMalformed
+                        ? "Некорректный формат эталонного SHA-256 в конфигурации — загруженный файл удалён."
+                        : "Контрольная сумма SHA-256 НЕ совпадает — повреждённый/подменённый файл немедленно удалён.")
+                    : $"{directAssessment!.UserReason} Загруженный файл удалён.";
+
+                if (sourceVm is not null) sourceVm.StatusMessage = $"Заблокировано · {blockReason}";
+                OnlineSearchStatus = $"«{appName}»: {blockReason}";
+                _logger.Error("Download", $"«{appName}»: {blockReason} | {verify.Summary}");
+                ReinspectAllCards(reloadIcons: false);
+                SyncSourcesLinkedCards();
+
+                _dialogs.ShowMessage(
+                    $"Загрузка «{appName}» заблокирована",
+                    blockReason,
+                    directAssessment?.Detail ?? $"Ожидаемый SHA-256: {verify.ExpectedSha256}\nФактический SHA-256: {verify.ActualSha256}\nФайл удалён и НЕ запускался.",
+                    DialogTone.Error);
+                return string.Empty;
+            }
+
             string finalExecutablePath = dl.SavedFilePath;
             string extractInfo = string.Empty;
+            FileVerificationResult effectiveVerify = verify;
 
             // Optional safe ZIP extraction for portable archives (e.g. Telegram Portable, MemReduct, NvidiaProfileInspector)
             if (dl.SavedFilePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             {
-                bool hashFailed = verify.HashMatches == false;
-                if (!hashFailed && _dialogs.ShowConfirm(
+                if (_dialogs.ShowConfirm(
                     "Распаковать скачанный ZIP-архив?",
-                    $"Архив «{Path.GetFileName(dl.SavedFilePath)}» успешно загружен.",
-                    $"Распаковать содержимое в папку:\n{targetFolder}\n\nЗащита от ZipSlip включена. Файлы не запускаются автоматически. Исходный ZIP будет сохранён рядом (или удалён по желанию позже).",
+                    $"Архив «{Path.GetFileName(dl.SavedFilePath)}» успешно загружен и проверен.",
+                    $"Распаковать содержимое в папку:\n{targetFolder}\n\nЗащита от ZipSlip включена. Файлы не запускаются автоматически. После распаковки будет проверена цифровая подпись извлечённого EXE/MSI.",
                     "Распаковать сейчас",
                     "Оставить ZIP"))
                 {
@@ -768,16 +795,54 @@ public sealed partial class MainViewModel
                         {
                             finalExecutablePath = exRes.DiscoveredExecutables[0];
                             extractInfo += $"\nНайден EXE: {Path.GetFileName(finalExecutablePath)}";
+
+                            FileVerificationResult innerVerify = await _verification.VerifyFileAsync(
+                                finalExecutablePath,
+                                expectedSha256: null,
+                                publisher);
+                            FileSecurityAssessment innerAssessment = SecurityGatePolicy.Evaluate(innerVerify);
+                            if (innerAssessment.IsHardBlocked)
+                            {
+                                foreach (string badExe in exRes.DiscoveredExecutables)
+                                {
+                                    try { if (File.Exists(badExe)) File.Delete(badExe); } catch { /* ignore */ }
+                                }
+                                try { if (File.Exists(dl.SavedFilePath)) File.Delete(dl.SavedFilePath); } catch { /* ignore */ }
+
+                                string innerBlock = $"Внутри архива обнаружен небезопасный файл «{Path.GetFileName(finalExecutablePath)}»: {innerAssessment.UserReason} Файлы удалены.";
+                                if (sourceVm is not null) sourceVm.StatusMessage = $"Заблокировано · {innerBlock}";
+                                OnlineSearchStatus = $"«{appName}»: {innerBlock}";
+                                _logger.Error("Download", $"«{appName}»: {innerBlock}");
+                                ReinspectAllCards(reloadIcons: false);
+                                SyncSourcesLinkedCards();
+
+                                _dialogs.ShowMessage(
+                                    $"Архив «{appName}» заблокирован",
+                                    innerBlock,
+                                    innerAssessment.Detail,
+                                    DialogTone.Error);
+                                return string.Empty;
+                            }
+
+                            effectiveVerify = innerVerify;
                         }
                     }
                     else
                     {
-                        extractInfo = $"\nОшибка распаковки ZIP: {exRes.ErrorMessage}";
+                        try { if (File.Exists(dl.SavedFilePath)) File.Delete(dl.SavedFilePath); } catch { /* ignore */ }
+                        string zipErr = $"Повреждённый или небезопасный ZIP-архив ({exRes.ErrorMessage}). Архив удалён.";
+                        if (sourceVm is not null) sourceVm.StatusMessage = zipErr;
+                        OnlineSearchStatus = $"«{appName}»: {zipErr}";
+                        _dialogs.ShowMessage("Ошибка распаковки ZIP", zipErr, dl.SavedFilePath, DialogTone.Error);
+                        return string.Empty;
                     }
                 }
             }
 
-            string summary = $"Загружено · {verify.Summary}";
+            verify = effectiveVerify;
+            string summary = verify.SignatureStatus == SignatureStatus.Unsigned && !FileVerificationService.IsArchiveContainer(finalExecutablePath)
+                ? $"Загружено (без подписи) · {verify.Summary}"
+                : $"Загружено · {verify.Summary}";
             if (sourceVm is not null) sourceVm.StatusMessage = summary;
             OnlineSearchStatus = $"«{appName}»: {summary}";
 

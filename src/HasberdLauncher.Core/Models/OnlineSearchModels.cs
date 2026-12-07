@@ -107,6 +107,16 @@ public sealed record OnlineSearchResultItem(
 }
 
 /// <summary>
+/// Strategy when extracting a ZIP entry whose destination file already exists.
+/// </summary>
+public enum ZipConflictPolicy
+{
+    Overwrite = 0,
+    Skip = 1,
+    Rename = 2
+}
+
+/// <summary>
 /// Outcome of safely extracting a downloaded ZIP archive with ZipSlip path-traversal protection.
 /// </summary>
 public sealed record ZipExtractResult(
@@ -114,7 +124,8 @@ public sealed record ZipExtractResult(
     string DestinationFolder,
     int ExtractedFileCount,
     IReadOnlyList<string> DiscoveredExecutables,
-    string? ErrorMessage);
+    string? ErrorMessage,
+    int SkippedConflictCount = 0);
 
 /// <summary>
 /// Per-item execution state during resilient batch downloading of missing apps from official sources.
@@ -131,7 +142,8 @@ public enum BatchDownloadItemStatus
     SkippedUserFile = 7,
     ManualWebsiteRequired = 8,
     Failed = 9,
-    Cancelled = 10
+    Cancelled = 10,
+    BlockedSecurity = 11
 }
 
 /// <summary>
@@ -157,17 +169,22 @@ public sealed record BatchDownloadItemResult(
     string? Sha256,
     string? OfficialWebsite,
     long BytesDownloaded,
-    int ExtractedFilesCount)
+    int ExtractedFilesCount,
+    FileVerificationResult? Verification = null,
+    string? ExpectedSha256 = null)
 {
     public bool IsSuccess => Status is BatchDownloadItemStatus.Downloaded or BatchDownloadItemStatus.AlreadyPresent;
     public bool HasOfficialWebsite => !string.IsNullOrWhiteSpace(OfficialWebsite);
 
     public string StatusBadgeText => Status switch
     {
+        BatchDownloadItemStatus.Downloaded when Verification?.SignatureStatus == SignatureStatus.Unsigned =>
+            ExtractedFilesCount > 0 ? $"Загружено + ZIP (без подписи)" : "Загружено (без подписи)",
         BatchDownloadItemStatus.Downloaded => ExtractedFilesCount > 0 ? $"Загружено + ZIP ({ExtractedFilesCount})" : "Загружено",
         BatchDownloadItemStatus.AlreadyPresent => "Уже на диске",
         BatchDownloadItemStatus.SkippedUserFile => "Пользовательский файл",
         BatchDownloadItemStatus.ManualWebsiteRequired => "Вручную с сайта",
+        BatchDownloadItemStatus.BlockedSecurity => "Заблокировано (подпись/хеш)",
         BatchDownloadItemStatus.Failed => "Пропущено (ошибка сервера)",
         BatchDownloadItemStatus.Cancelled => "Отменено",
         BatchDownloadItemStatus.Downloading => "Загрузка...",
@@ -179,10 +196,12 @@ public sealed record BatchDownloadItemResult(
 
     public string StatusAccentHex => Status switch
     {
+        BatchDownloadItemStatus.Downloaded when Verification?.SignatureStatus == SignatureStatus.Unsigned => "#FBBF24",
         BatchDownloadItemStatus.Downloaded => "#34D399",
         BatchDownloadItemStatus.AlreadyPresent => "#22D3EE",
         BatchDownloadItemStatus.SkippedUserFile => "#94A3B8",
         BatchDownloadItemStatus.ManualWebsiteRequired => "#FBBF24",
+        BatchDownloadItemStatus.BlockedSecurity => "#FB7185",
         BatchDownloadItemStatus.Failed => "#F87171",
         BatchDownloadItemStatus.Cancelled => "#F59E0B",
         _ => "#A78BFA"
@@ -190,10 +209,12 @@ public sealed record BatchDownloadItemResult(
 
     public string StatusBgHex => Status switch
     {
+        BatchDownloadItemStatus.Downloaded when Verification?.SignatureStatus == SignatureStatus.Unsigned => "#26F59E0B",
         BatchDownloadItemStatus.Downloaded => "#2410B981",
         BatchDownloadItemStatus.AlreadyPresent => "#2206B6D4",
         BatchDownloadItemStatus.SkippedUserFile => "#2264748B",
         BatchDownloadItemStatus.ManualWebsiteRequired => "#26F59E0B",
+        BatchDownloadItemStatus.BlockedSecurity => "#30EF4444",
         BatchDownloadItemStatus.Failed => "#26EF4444",
         BatchDownloadItemStatus.Cancelled => "#26F59E0B",
         _ => "#247C3AED"
@@ -224,4 +245,5 @@ public sealed record BatchDownloadSummary(
     int FailedCount,
     int CancelledCount,
     bool WasCancelled,
-    string SummaryText);
+    string SummaryText,
+    int BlockedSecurityCount = 0);

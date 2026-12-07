@@ -4,6 +4,7 @@ using System.Text;
 using System.Windows.Input;
 using HasberdLauncher.Core.Models;
 using HasberdLauncher.Core.Services;
+using HasberdLauncher.Core.Utilities;
 using HasberdLauncher.Services;
 
 namespace HasberdLauncher.ViewModels;
@@ -305,16 +306,29 @@ public sealed partial class MainViewModel
         var body = new StringBuilder();
         body.AppendLine($"Область: {scopeTitle}");
         body.AppendLine($"Папка назначения: {_paths.ActiveStorageRoot}");
+        long? freeBytes = DownloadService.TryGetAvailableFreeSpaceBytes(_paths.ActiveStorageRoot);
+        if (freeBytes.HasValue)
+        {
+            body.AppendLine($"Свободно на накопителе: {ByteSizeFormatter.Format(freeBytes.Value)}");
+            // Heuristic warning for Ventoy drives storing Windows 10/11 ISOs (~100 MB rough average per app)
+            long recommendedBytes = Math.Max(512L * 1024 * 1024, autoCount * 100L * 1024 * 1024);
+            if (autoCount > 0 && freeBytes.Value < recommendedBytes)
+            {
+                body.AppendLine($"⚠ ВНИМАНИЕ: мало свободного места! Для {autoCount} приложений рекомендуется от ~{ByteSizeFormatter.Format(recommendedBytes)} (учитывайте место под ISO-образы Windows 10/11 на Ventoy). Существующие файлы НЕ будут удаляться автоматически — при нехватке места загрузка остановится с предупреждением, или выберите выборочную докачку.");
+            }
+        }
         body.AppendLine();
-        body.AppendLine($"• Автоматически с официальных источников: {autoCount}");
+        body.AppendLine($"• Автоматически с официальных HTTPS-источников: {autoCount}");
         body.AppendLine($"• Только вручную (сайты с HTML/защитой): {manualCount}");
         body.AppendLine($"• Пользовательские файлы (будут пропущены): {userCount}");
         body.AppendLine();
-        body.AppendLine("Приоритет источников: GitHub Releases API → Microsoft winget-pkgs → официальный URL (+ резерв).");
-        body.AppendLine("• HTML-страницы ошибок отклоняются, SHA-256 и цифровая подпись проверяются.");
-        body.AppendLine("• ZIP-архивы портативных утилит безопасно распаковываются (защита от ZipSlip).");
-        body.AppendLine("• Если сервер одного приложения не отвечает — оно пропускается, и загрузка сразу переходит к следующему.");
-        body.Append("• Скачанные файлы НЕ запускаются автоматически.");
+        body.AppendLine("Приоритет источников: GitHub Releases API → Microsoft winget-pkgs → официальный HTTPS URL (+ резерв).");
+        body.AppendLine("• Поддерживается только HTTPS (HTTP и понижение HTTPS→HTTP блокируются).");
+        body.AppendLine("• HTML-страницы ошибок отклоняются; проверяются SHA-256 и цифровая подпись Authenticode.");
+        body.AppendLine("• Файлы с несовпадающим SHA-256, отозванной или недействительной подписью автоматически удаляются.");
+        body.AppendLine("• ZIP-архивы безопасно распаковываются (защита от ZipSlip) с проверкой извлечённого EXE/MSI.");
+        body.AppendLine("• Если сервер одного приложения не отвечает — оно пропускается, и загрузка переходит к следующему.");
+        body.Append("• Скачанные файлы НЕ запускаются автоматически (существующие файлы на USB не удаляются).");
 
         bool confirmed = _dialogs.ShowConfirm(
             "Подтвердите загрузку недостающих приложений",
@@ -385,7 +399,7 @@ public sealed partial class MainViewModel
                 : $"Пакетная докачка завершена (загружено: {summary.DownloadedCount})";
             BatchCurrentDetail = summary.SummaryText;
             BatchSummaryText = summary.SummaryText;
-            BatchFailedCount = summary.FailedCount;
+            BatchFailedCount = summary.FailedCount + summary.BlockedSecurityCount;
             BatchManualWebsitesCount = summary.Items.Count(r =>
                 r.Status is BatchDownloadItemStatus.ManualWebsiteRequired or BatchDownloadItemStatus.Failed &&
                 r.HasOfficialWebsite);

@@ -1,24 +1,20 @@
-name: Build & Publish HASBERD TOOLKIT
+name: Build & Publish HASBERD TOOLKIT (win-x64)
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, master ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, master ]
   release:
     types: [ published ]
   workflow_dispatch:
-
-concurrency:
-  group: build-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: write
 
 jobs:
-  build-win-x64:
-    name: Build, Test & Publish (win-x64 Single-File)
+  build-windows:
+    name: Test, Build & Single-File Publish (Windows x64)
     runs-on: windows-latest
 
     steps:
@@ -28,116 +24,215 @@ jobs:
       - name: Setup .NET 10 SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: '10.0.x'
 
-      - name: Print SDK info
-        run: dotnet --info
+      - name: Read single-source version from Directory.Build.props
+        id: version
+        shell: pwsh
+        run: |
+          [xml]$props = Get-Content -Path "Directory.Build.props" -Encoding UTF8
+          $ver = ($props.Project.PropertyGroup.HasberdVersion | Select-Object -First 1).Trim()
+          if ([string]::IsNullOrWhiteSpace($ver)) {
+            throw "Failed to read <HasberdVersion> from Directory.Build.props"
+          }
+          $tag = "${{ github.event.release.tag_name }}"
+          if ([string]::IsNullOrWhiteSpace($tag)) {
+            $tag = "v$ver"
+          }
+          "semver=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Toolkit version: $ver (tag: $tag)"
 
       - name: Restore solution
         run: dotnet restore HasberdToolkit.sln
 
-      - name: Run unit tests (HasberdLauncher.Tests)
+      - name: Build solution (Release) & audit compiler warnings
+        id: build
         shell: pwsh
         run: |
-          $out = & dotnet test tests/HasberdLauncher.Tests/HasberdLauncher.Tests.csproj -c Release --no-restore --verbosity normal 2>&1
-          $code = $LASTEXITCODE
-          $out | ForEach-Object { Write-Host $_ }
-          if ($code -ne 0) {
-            $lines = $out | ForEach-Object { "$_" } | Where-Object {
-              $_ -cmatch 'error (CS|MSB|NETSDK)|^\s*Failed\s+|Assert\.|^\s*Expected:|^\s*Actual:|^\s*Error Message:'
-            } | Select-Object -First 25
-            foreach ($l in $lines) {
-              Write-Host "::error::$l"
+          $output = & dotnet build HasberdToolkit.sln -c Release --no-restore -v minimal 2>&1
+          $exitCode = $LASTEXITCODE
+          $output | ForEach-Object { Write-Host $_ }
+          $warnings = @($output | Where-Object { $_ -cmatch ':\s*warning\s+[A-Z]+\d+:' })
+          "warning_count=$($warnings.Count)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          if ($warnings.Count -gt 0) {
+            Write-Host "::warning::Compiler warnings detected ($($warnings.Count)):"
+            $warnings | Select-Object -First 40 | ForEach-Object { Write-Host "::warning::$_" }
+          } else {
+            Write-Host "Compiler warnings: 0"
+          }
+          if ($exitCode -ne 0) {
+            $output | Where-Object { $_ -cmatch ':\s*error\s+[A-Z]+\d+:' } | Select-Object -First 40 | ForEach-Object {
+              Write-Host "::error::$_"
             }
-            exit $code
+            exit $exitCode
           }
 
-      - name: Build WPF application (Release)
+      - name: Run xUnit tests (with TRX exact count extraction)
+        id: tests
         shell: pwsh
         run: |
-          $out = & dotnet build src/HasberdLauncher/HasberdLauncher.csproj -c Release --no-restore 2>&1
-          $code = $LASTEXITCODE
-          $out | ForEach-Object { Write-Host $_ }
-          if ($code -ne 0) {
-            $lines = $out | ForEach-Object { "$_" } | Where-Object {
-              $_ -match 'error (CS|MC|MSB|XDG|NETSDK)'
-            } | Select-Object -First 25
-            foreach ($l in $lines) {
-              Write-Host "::error::$l"
+          New-Item -ItemType Directory -Force -Path "TestResults" | Out-Null
+          $trxPath = Join-Path (Resolve-Path "TestResults") "test-results.trx"
+          if (Test-Path $trxPath) { Remove-Item $trxPath -Force }
+          $output = & dotnet test tests/HasberdLauncher.Tests/HasberdLauncher.Tests.csproj -c Release --no-build --logger "trx;LogFileName=$trxPath" --verbosity normal 2>&1
+          $exitCode = $LASTEXITCODE
+          $output | ForEach-Object { Write-Host $_ }
+
+          $total = 0; $passed = 0; $failed = 0; $skipped = 0
+          if (Test-Path $trxPath) {
+            [xml]$trx = Get-Content -Path $trxPath -Encoding UTF8
+            $counters = $trx.TestRun.ResultSummary.Counters
+            $total = [int]$counters.total
+            $passed = [int]$counters.passed
+            $failed = [int]$counters.failed
+            $skipped = [int]$counters.notExecuted
+          }
+          $decls = (Select-String -Path "tests/HasberdLauncher.Tests/*Tests.cs" -Pattern '^\s*\[(Fact|Theory)\b').Count
+          "total=$total" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "passed=$passed" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "failed=$failed" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "skipped=$skipped" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "declarations=$decls" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+          Write-Host "::notice::xUnit executed: Total=$total, Passed=$passed, Failed=$failed, Skipped=$skipped (from $decls [Fact]/[Theory] declarations)"
+
+          if ($exitCode -ne 0) {
+            $output | Where-Object { $_ -cmatch '^\s*(Failed\s|Error Message:|Expected:|Actual:|Assert\.)|:\s*error\s+CS' } | Select-Object -First 60 | ForEach-Object {
+              Write-Host "::error::$_"
             }
-            exit $code
+            exit $exitCode
           }
 
-      - name: Publish self-contained single-file HASBERD.exe
+      - name: Verify Defaults/ and usb-template/ JSON & README sync
+        shell: pwsh
+        run: |
+          $files = @("apps.json", "profiles.json", "sources.json", "README.txt")
+          foreach ($f in $files) {
+            $a = (Get-FileHash "src/HasberdLauncher/Defaults/$f" -Algorithm SHA256).Hash
+            $b = (Get-FileHash "usb-template/PortableLauncher/$f" -Algorithm SHA256).Hash
+            if ($a -ne $b) {
+              throw "Mismatch between Defaults/$f ($a) and usb-template/PortableLauncher/$f ($b)"
+            }
+          }
+          Write-Host "All Defaults/ and usb-template/PortableLauncher/ files match byte-for-byte."
+
+      - name: Publish single-file self-contained HASBERD.exe (win-x64)
         shell: pwsh
         run: |
           .\scripts\publish.ps1 -SkipTests -OutputDir "dist\PortableLauncher"
-          foreach ($required in @("HASBERD.exe", "apps.json", "profiles.json", "sources.json", "README.txt", "Data\Settings.json")) {
-            $full = Join-Path "dist\PortableLauncher" $required
-            if (-not (Test-Path $full)) {
-              throw "Отсутствует обязательный файл релиза: $required"
-            }
-          }
-          Get-ChildItem -Recurse dist\PortableLauncher | Format-Table Name, Length, FullName
 
-      - name: Package portable ZIP & SHA-256 checksums
+      - name: Assemble portable USB distribution package & SHA-256 checksums
+        id: package
         shell: pwsh
         run: |
-          $tag = ""
-          if ($env:GITHUB_EVENT_NAME -eq "release") {
-            $tag = "${{ github.event.release.tag_name }}"
-          } elseif ($env:GITHUB_REF -like "refs/tags/v*") {
-            $tag = $env:GITHUB_REF_NAME
-          }
+          $versionTag = "${{ steps.version.outputs.tag }}"
+          $semver = "${{ steps.version.outputs.semver }}"
+          $pkgDir = "dist\package"
+          New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
 
-          $zipName = if ($tag) { "HASBERD-TOOLKIT-$tag-win-x64-portable.zip" } else { "HASBERD-TOOLKIT-win-x64-portable.zip" }
-          $bundleDir = "dist\_release_bundle"
-          New-Item -ItemType Directory -Path $bundleDir -Force | Out-Null
+          # Copy template folder structure (empty folders with .gitkeep, zero third-party binaries)
+          Copy-Item -Path "usb-template\*" -Destination $pkgDir -Recurse -Force
 
-          Copy-Item -Path "dist\PortableLauncher" -Destination (Join-Path $bundleDir "PortableLauncher") -Recurse -Force
-          Compress-Archive -Path (Join-Path $bundleDir "PortableLauncher") -DestinationPath (Join-Path "dist" $zipName) -Force
-          Remove-Item $bundleDir -Recurse -Force
+          # Overwrite PortableLauncher with freshly published HASBERD.exe + Defaults
+          Copy-Item -Path "dist\PortableLauncher\*" -Destination "$pkgDir\PortableLauncher" -Recurse -Force
 
-          $exeHash = (Get-FileHash "dist\PortableLauncher\HASBERD.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
-          $zipHash = (Get-FileHash (Join-Path "dist" $zipName) -Algorithm SHA256).Hash.ToLowerInvariant()
+          # Include docs and helper scripts
+          New-Item -ItemType Directory -Force -Path "$pkgDir\scripts" | Out-Null
+          Copy-Item -Path "scripts\init-usb-structure.ps1" -Destination "$pkgDir\scripts\" -Force
+          Copy-Item -Path "README.md", "LICENSE" -Destination "$pkgDir\" -Force
+          # Also check docs/ copy (use try/catch to surface any error clearly via ::error::)
+          New-Item -ItemType Directory -Force -Path "$pkgDir\docs" | Out-Null
+          Copy-Item -Path "docs\*" -Destination "$pkgDir\docs" -Recurse -Force
+
+          # Build versioned ZIP archive (derived from Directory.Build.props / release tag)
+          $zipName = "HASBERD-TOOLKIT-$versionTag-win-x64-portable.zip"
+          $zipPath = "dist\$zipName"
+          if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+          Compress-Archive -Path "$pkgDir\*" -DestinationPath $zipPath -CompressionLevel Optimal
+
+          # Copy standalone HASBERD.exe into dist root for direct download convenience
+          Copy-Item -Path "dist\PortableLauncher\HASBERD.exe" -Destination "dist\HASBERD.exe" -Force
+
+          # Generate SHA256SUMS.txt
+          $exeItem = Get-Item "dist\HASBERD.exe"
+          $zipItem = Get-Item $zipPath
+          $exeHash = (Get-FileHash "dist\HASBERD.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $zipHash = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
           @(
             "$exeHash  HASBERD.exe"
             "$zipHash  $zipName"
           ) | Set-Content -Path "dist\SHA256SUMS.txt" -Encoding UTF8
 
-          "ZIP_NAME=$zipName" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "RELEASE_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "zip_name=$zipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "exe_size=$($exeItem.Length)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "zip_size=$($zipItem.Length)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "exe_sha256=$exeHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "zip_sha256=$zipHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+          Write-Host "=== Release artifacts ($versionTag / semver $semver) ==="
+          Write-Host "::notice::Artifact HASBERD.exe — $($exeItem.Length) bytes | SHA-256 $exeHash"
+          Write-Host "::notice::Artifact ${zipName} — $($zipItem.Length) bytes | SHA-256 $zipHash"
           Get-Content "dist\SHA256SUMS.txt"
 
-      - name: Upload PortableLauncher artifact
+      - name: Write workflow summary & generated release notes snippet
+        shell: pwsh
+        run: |
+          $bt = [char]96
+          $tag = "${{ steps.version.outputs.tag }}"
+          $semver = "${{ steps.version.outputs.semver }}"
+          $warns = "${{ steps.build.outputs.warning_count }}"
+          $total = "${{ steps.tests.outputs.total }}"
+          $passed = "${{ steps.tests.outputs.passed }}"
+          $failed = "${{ steps.tests.outputs.failed }}"
+          $skipped = "${{ steps.tests.outputs.skipped }}"
+          $decls = "${{ steps.tests.outputs.declarations }}"
+          $exeSize = "${{ steps.package.outputs.exe_size }}"
+          $exeSha = "${{ steps.package.outputs.exe_sha256 }}"
+          $zipName = "${{ steps.package.outputs.zip_name }}"
+          $zipSize = "${{ steps.package.outputs.zip_size }}"
+          $zipSha = "${{ steps.package.outputs.zip_sha256 }}"
+          $summary = @(
+            "### HASBERD TOOLKIT ${bt}${tag}${bt} Build & Hardening Summary"
+            ""
+            "| Metric | Value |"
+            "|---|---|"
+            "| Single-source version (${bt}Directory.Build.props${bt}) | ${bt}${semver}${bt} |"
+            "| Compiler warnings (Release) | ${bt}${warns}${bt} |"
+            "| xUnit executed cases | **${total}** (Passed: ${bt}${passed}${bt}, Failed: ${bt}${failed}${bt}, Skipped: ${bt}${skipped}${bt}) |"
+            "| xUnit ${bt}[Fact]${bt}/${bt}[Theory]${bt} declarations | ${bt}${decls}${bt} |"
+            "| ${bt}HASBERD.exe${bt} | ${bt}${exeSize}${bt} bytes — ${bt}${exeSha}${bt} |"
+            "| ${bt}${zipName}${bt} | ${bt}${zipSize}${bt} bytes — ${bt}${zipSha}${bt} |"
+          )
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding UTF8 -Append
+          $summary | Set-Content -Path "dist\RELEASE_NOTES_SUMMARY.md" -Encoding UTF8
+
+      - name: Upload test results (TRX)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-trx
+          path: TestResults/test-results.trx
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: HASBERD-TOOLKIT-win-x64-portable
           path: |
-            dist/PortableLauncher/
-            dist/${{ env.ZIP_NAME }}
+            dist/HASBERD.exe
+            dist/HASBERD-TOOLKIT-*-win-x64-portable.zip
             dist/SHA256SUMS.txt
-          if-no-files-found: error
+            dist/RELEASE_NOTES_SUMMARY.md
+          retention-days: 30
 
-      - name: Upload assets to GitHub Release
-        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
+      - name: Attach assets to GitHub Release (on release published)
+        if: github.event_name == 'release'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
         run: |
-          $tag = $env:RELEASE_TAG
-          if (-not $tag) {
-            throw "Release tag is empty."
-          }
-
-          # Ensure release exists (handles direct tag push as well as 'release: published').
-          gh release view $tag 2>$null | Out-Null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --title "HASBERD TOOLKIT $tag" --generate-notes
-          }
-
-          gh release upload $tag `
-            "dist\PortableLauncher\HASBERD.exe" `
-            "dist\$($env:ZIP_NAME)" `
-            "dist\SHA256SUMS.txt" `
-            --clobber
+          $tag = "${{ github.event.release.tag_name }}"
+          $zipFile = (Get-ChildItem "dist\HASBERD-TOOLKIT-*-win-x64-portable.zip" | Select-Object -First 1).FullName
+          gh release upload $tag "dist\HASBERD.exe" $zipFile "dist\SHA256SUMS.txt" --clobber

@@ -1,0 +1,15 @@
+<Project>
+  <!-- Single source of truth for HASBERD TOOLKIT version and assembly metadata -->
+  <PropertyGroup>
+    <HasberdVersion>2.2.1</HasberdVersion>
+    <Version>$(HasberdVersion)</Version>
+    <AssemblyVersion>$(HasberdVersion).0</AssemblyVersion>
+    <FileVersion>$(HasberdVersion).0</FileVersion>
+    <InformationalVersion>$(HasberdVersion)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>HASBERD TOOLKIT — Portable Launcher &amp; Install Manager</Product>
+    <Company>HASBERD TOOLKIT</Company>
+    <Copyright>Copyright © 2026 HASBERD TOOLKIT (GPL-3.0)</Copyright>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>

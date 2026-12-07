@@ -3,8 +3,9 @@ using HasberdLauncher.Core.Models;
 namespace HasberdLauncher.Core.Services;
 
 /// <summary>
-/// Explicit, user-confirmed HTTP downloader that previews source metadata (host, filename, size)
-/// before downloading to USB via Data/Cache. Never runs automatically and never executes downloaded files.
+/// Explicit, user-confirmed HTTPS-only downloader that previews source metadata (host, filename, size)
+/// before downloading to USB via Data/Cache. Rejects HTTP, HTTPS-to-HTTP downgrades, cyclic redirects,
+/// HTML error/captcha pages, and insufficient disk space. Never runs automatically and never executes files.
 /// </summary>
 public interface IDownloadService
 {
@@ -23,5 +24,6 @@ public interface IDownloadService
     ZipExtractResult ExtractZipSafely(
         string zipFilePath,
         string destinationFolder,
-        bool deleteArchiveAfterExtract = false);
+        bool deleteArchiveAfterExtract = false,
+        ZipConflictPolicy conflictPolicy = ZipConflictPolicy.Overwrite);
 }

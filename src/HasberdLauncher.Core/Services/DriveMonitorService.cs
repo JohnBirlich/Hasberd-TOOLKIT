@@ -138,7 +138,7 @@ public sealed class DriveMonitorService : IDriveMonitorService
 
             if (created > 0)
             {
-                _logger.Info("USB", $"Создано недостающих каталогов структуры USB v2.0: {created}.");
+                _logger.Info("USB", $"Создано недостающих каталогов структуры USB {AppVersionInfo.DisplayVersion}: {created}.");
             }
 
             errorMessage = null;

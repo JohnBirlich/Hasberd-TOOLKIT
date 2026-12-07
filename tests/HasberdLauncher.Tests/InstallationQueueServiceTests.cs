@@ -57,7 +57,9 @@ public sealed class InstallationQueueServiceTests : IDisposable
             return Task.FromResult(new ProcessRunResult(true, false, null, null)); // delegated unverified
         });
 
-        var service = new InstallationQueueService(_paths, _availability, runner, _logger);
+        var service = new InstallationQueueService(
+            _paths, _availability, runner, _logger,
+            verification: new TrustedStubVerifier());
 
         var items = new List<InstallQueueItem>
         {
@@ -165,7 +167,9 @@ public sealed class InstallationQueueServiceTests : IDisposable
                 : new ProcessRunResult(true, false, 1602, null));
         });
 
-        var service = new InstallationQueueService(_paths, _availability, runner, _logger);
+        var service = new InstallationQueueService(
+            _paths, _availability, runner, _logger,
+            verification: new TrustedStubVerifier());
         var items = new List<InstallQueueItem>
         {
             new()
@@ -210,7 +214,9 @@ public sealed class InstallationQueueServiceTests : IDisposable
             return new ProcessRunResult(true, false, 0, null);
         });
 
-        var service = new InstallationQueueService(_paths, _availability, runner, _logger);
+        var service = new InstallationQueueService(
+            _paths, _availability, runner, _logger,
+            verification: new TrustedStubVerifier());
         var items = new List<InstallQueueItem>
         {
             new()
@@ -269,5 +275,26 @@ public sealed class InstallationQueueServiceTests : IDisposable
             Action<string>? onOutputLine = null,
             CancellationToken waitCancellationToken = default)
             => _handler(request, waitCancellationToken);
+    }
+
+    private sealed class TrustedStubVerifier : IFileVerificationService
+    {
+        public Task<string> ComputeSha256Async(string filePath, CancellationToken cancellationToken = default)
+            => Task.FromResult(new string('A', 64));
+
+        public Task<FileVerificationResult> VerifyFileAsync(
+            string filePath,
+            string? expectedSha256 = null,
+            string? expectedPublisher = null,
+            CancellationToken cancellationToken = default)
+        {
+            bool exists = File.Exists(filePath);
+            return Task.FromResult(new FileVerificationResult(
+                filePath, exists, exists ? new FileInfo(filePath).Length : 0,
+                new string('A', 64), expectedSha256,
+                string.IsNullOrWhiteSpace(expectedSha256) ? null : true,
+                exists ? SignatureStatus.ValidTrusted : SignatureStatus.FileNotFound,
+                "CN=Trusted Stub", "CN=Root Stub", true, "Доверенная тестовая подпись"));
+        }
     }
 }

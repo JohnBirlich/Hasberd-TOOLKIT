@@ -13,7 +13,9 @@
       "programType": "Package",
       "path": "../Programs/Shared/Other/OfficeProPlus",
       "mainExecutable": "../Programs/Shared/Other/OfficeProPlus/Package/setup.exe",
-      "additionalExecutables": [],
+      "additionalExecutables": [
+        "../Programs/Shared/Other/OfficeProPlus/Package/OfficeProPlus.exe"
+      ],
       "arguments": "",
       "silentArguments": "",
       "supportsSilentInstall": false,
@@ -43,7 +45,9 @@
       "programType": "Installer",
       "path": "../Programs/Shared/Network/StarDesk",
       "mainExecutable": "../Programs/Shared/Network/StarDesk/Installer/StarDeskSetup.exe",
-      "additionalExecutables": [],
+      "additionalExecutables": [
+        "../Programs/Shared/Network/StarDesk/Installer/StarDesk.exe"
+      ],
       "arguments": "",
       "silentArguments": "",
       "supportsSilentInstall": false,
@@ -280,7 +284,9 @@
       "programType": "Installer",
       "path": "../Programs/Shared/Browsers/TorBrowser",
       "mainExecutable": "../Programs/Shared/Browsers/TorBrowser/Installer/tor-browser-windows-x86_64.exe",
-      "additionalExecutables": [],
+      "additionalExecutables": [
+        "../Programs/Shared/Browsers/TorBrowser/Installer/torbrowser-install-win64.exe"
+      ],
       "arguments": "",
       "silentArguments": "",
       "supportsSilentInstall": false,

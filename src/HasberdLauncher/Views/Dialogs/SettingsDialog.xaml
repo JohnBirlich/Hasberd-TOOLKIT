@@ -158,7 +158,7 @@
                             <Button Style="{StaticResource SecondaryButtonStyle}" Padding="9,5" FontSize="11" Margin="0,0,6,6" Command="{Binding OpenSourcesJsonCommand}" Content="sources.json" />
                             <Button Style="{StaticResource SecondaryButtonStyle}" Padding="9,5" FontSize="11" Margin="0,0,6,6" Command="{Binding OpenBackupsFolderCommand}" Content="Data/Backups" />
                             <Button Style="{StaticResource SecondaryButtonStyle}" Padding="9,5" FontSize="11" Margin="0,0,6,6" Command="{Binding OpenReadmeCommand}" Content="README.txt" />
-                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="9,5" FontSize="11" Margin="0,0,0,6" Command="{Binding CreateUsbFoldersCommand}" Content="Создать папки USB v2.0" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="9,5" FontSize="11" Margin="0,0,0,6" Command="{Binding CreateUsbFoldersCommand}" Content="Создать папки USB" />
                         </WrapPanel>
                         <TextBlock Text="{Binding ActionFeedback}" FontSize="11" Foreground="#34D399" Margin="0,4,0,0" TextWrapping="Wrap"
                                    Visibility="{Binding HasActionFeedback, Converter={StaticResource BoolToVisibilityConverter}}" />
