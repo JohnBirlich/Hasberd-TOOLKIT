@@ -44,7 +44,7 @@ jobs:
           $out | ForEach-Object { Write-Host $_ }
           if ($code -ne 0) {
             $lines = $out | ForEach-Object { "$_" } | Where-Object {
-              $_ -match 'error (CS|MSB|NETSDK)|Failed\s+|Assert\.|Expected:|Actual:|Error Message:'
+              $_ -cmatch 'error (CS|MSB|NETSDK)|^\s*Failed\s+|Assert\.|^\s*Expected:|^\s*Actual:|^\s*Error Message:'
             } | Select-Object -First 25
             foreach ($l in $lines) {
               Write-Host "::error::$l"

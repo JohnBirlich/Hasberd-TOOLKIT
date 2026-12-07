@@ -382,18 +382,24 @@ public sealed class MissingAppsDownloadServiceTests : IDisposable
         Assert.Equal("TgWsProxy_windows.exe", tg[0].FileName);
     }
 
-    private static AppEntry MakeApp(string id, string name, string relExe, string type = "Installer") => new()
+    private static AppEntry MakeApp(string id, string name, string relExe, string type = "Installer")
     {
-        Id = id,
-        Name = name,
-        Category = "Utilities",
-        Profiles = [ProfileKeys.Advanced],
-        ProgramType = type,
-        Path = relExe,
-        MainExecutable = relExe,
-        WorkingDirectory = Path.GetDirectoryName(relExe)!.Replace('\\', '/'),
-        SourceId = id
-    };
+        string normalized = relExe.StartsWith("../", StringComparison.Ordinal) ? relExe : "../" + relExe.TrimStart('/');
+        string[] parts = normalized.Split('/');
+        string appRoot = parts.Length >= 3 ? string.Join('/', parts[..^2]) : normalized;
+        return new()
+        {
+            Id = id,
+            Name = name,
+            Category = "Utilities",
+            Profiles = [ProfileKeys.Advanced],
+            ProgramType = type,
+            Path = appRoot,
+            MainExecutable = normalized,
+            WorkingDirectory = string.Empty,
+            SourceId = id
+        };
+    }
 
     private static OnlineDownloadCandidate MakeCandidate(string file, string url, string host, string origin, string? sha = null) =>
         new(file, origin, "1.0", "x64", file, url, host, sha, 1024, false, false, "exe", null, null);

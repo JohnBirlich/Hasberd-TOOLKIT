@@ -67,10 +67,15 @@ public sealed class DefaultsCatalogTests
         ]);
         foreach (AppEntry app in config.Applications)
         {
-            // No hardcoded drive letters
+            // No hardcoded drive letters; canonical ../Programs/ relative paths
             Assert.DoesNotContain(":\\", app.Path);
             Assert.DoesNotContain(":\\", app.MainExecutable);
             Assert.DoesNotContain(":\\", app.WorkingDirectory);
+            if (app.ParsedProgramType != ProgramType.System && !app.IsRuntime)
+            {
+                Assert.StartsWith("../Programs/", app.Path, StringComparison.Ordinal);
+                Assert.StartsWith("../Programs/", app.MainExecutable, StringComparison.Ordinal);
+            }
 
             if (app.SupportsSilentInstall)
             {
