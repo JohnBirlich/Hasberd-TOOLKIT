@@ -37,7 +37,20 @@ jobs:
         run: dotnet restore HasberdToolkit.sln
 
       - name: Run unit tests (HasberdLauncher.Tests)
-        run: dotnet test tests/HasberdLauncher.Tests/HasberdLauncher.Tests.csproj -c Release --no-restore --verbosity normal
+        shell: pwsh
+        run: |
+          $out = & dotnet test tests/HasberdLauncher.Tests/HasberdLauncher.Tests.csproj -c Release --no-restore --verbosity normal 2>&1
+          $code = $LASTEXITCODE
+          $out | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) {
+            $lines = $out | ForEach-Object { "$_" } | Where-Object {
+              $_ -match 'error (CS|MSB|NETSDK)|Failed\s+|Assert\.|Expected:|Actual:|Error Message:'
+            } | Select-Object -First 25
+            foreach ($l in $lines) {
+              Write-Host "::error::$l"
+            }
+            exit $code
+          }
 
       - name: Build WPF application (Release)
         run: dotnet build src/HasberdLauncher/HasberdLauncher.csproj -c Release --no-restore

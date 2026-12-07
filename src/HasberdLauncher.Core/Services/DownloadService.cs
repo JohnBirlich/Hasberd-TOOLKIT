@@ -315,6 +315,10 @@ public sealed class DownloadService : IDownloadService, IDisposable
             }
 
             string candidate = norm[..(slash + 1)];
+            if (candidate is "../" or "./")
+            {
+                return null; // Never strip path-traversal or dot segments
+            }
             if (top is null)
             {
                 top = candidate;
