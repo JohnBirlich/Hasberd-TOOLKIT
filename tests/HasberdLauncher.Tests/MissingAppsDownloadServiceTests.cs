@@ -26,7 +26,7 @@ public sealed class MissingAppsDownloadServiceTests : IDisposable
         string launcherDir = Path.Combine(_tempRoot, "PortableLauncher");
         Directory.CreateDirectory(launcherDir);
         _paths = new PortablePathService(launcherDir);
-        _paths.EnsureWritableStructure();
+        _paths.EnsureLauncherDataDirectories();
     }
 
     public void Dispose()
