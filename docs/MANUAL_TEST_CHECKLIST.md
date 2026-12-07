@@ -4,7 +4,7 @@
 
 ## Подготовка стенда
 - [ ] Подготовить USB-флешку с установленным **Ventoy** (`exFAT`), содержащую хотя бы один ISO-образ Windows 10/11 (для проверки реалистичного остатка свободного места).
-- [ ] Распаковать `HASBERD-TOOLKIT-v2.2.0-win-x64-portable.zip` и проверить SHA-256 архива и `HASBERD.exe` по `SHA256SUMS.txt` (`Get-FileHash`).
+- [ ] Распаковать `HASBERD-TOOLKIT-v2.2.1-win-x64-portable.zip` и проверить SHA-256 архива и `HASBERD.exe` по `SHA256SUMS.txt` (`Get-FileHash`).
 - [ ] Скопировать `PortableLauncher\` в корень USB; выполнить `.\scripts\init-usb-structure.ps1 -TargetRoot "<USB>:\"` и убедиться, что существующие ISO и пользовательские файлы не изменены.
 
 ## 1. Портативность и совместимость USB (Windows 10 & 11)

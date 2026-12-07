@@ -1,6 +1,6 @@
-# Архитектура HASBERD TOOLKIT v2.2.0
+# Архитектура HASBERD TOOLKIT v2.2.1
 
-**HASBERD TOOLKIT v2.2.0** — полностью портативный **Launcher & Install Manager** для USB-накопителя **Ventoy** (Windows 10/11 x64, `exFAT`), написанный на **C# / .NET 10 / WPF** с нулевыми сторонними NuGet-зависимостями в `HasberdLauncher.Core` и публикацией в единый self-contained файл `HASBERD.exe`. Единый источник версии — корневой файл `Directory.Build.props` (`<HasberdVersion>`).
+**HASBERD TOOLKIT v2.2.1** — полностью портативный **Launcher & Install Manager** для USB-накопителя **Ventoy** (Windows 10/11 x64, `exFAT`), написанный на **C# / .NET 10 / WPF** с нулевыми сторонними NuGet-зависимостями в `HasberdLauncher.Core` и публикацией в единый self-contained файл `HASBERD.exe`. Единый источник версии — корневой файл `Directory.Build.props` (`<HasberdVersion>`).
 
 ---
 

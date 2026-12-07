@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Создаёт и проверяет полную структуру папок HASBERD TOOLKIT v2.2.0 на USB-накопителе
+    Создаёт и проверяет полную структуру папок HASBERD TOOLKIT (версия из Directory.Build.props) на USB-накопителе
     или на указанном диске (например C:\ или G:\), не удаляя и не перезаписывая существующие файлы.
 
 .DESCRIPTION
@@ -128,7 +128,7 @@ $CanonicalFolders = @(
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $PropsFile = Join-Path $RepoRoot "Directory.Build.props"
-$ToolkitVersion = "2.2.0"
+$ToolkitVersion = "2.2.1"
 if (Test-Path $PropsFile) {
     [xml]$propsXml = Get-Content -Path $PropsFile -Encoding UTF8
     $parsedVer = ($propsXml.Project.PropertyGroup.HasberdVersion | Select-Object -First 1)
