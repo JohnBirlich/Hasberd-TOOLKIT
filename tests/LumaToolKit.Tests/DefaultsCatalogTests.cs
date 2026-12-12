@@ -218,10 +218,10 @@ public sealed class DefaultsCatalogTests
             Assert.Equal(apps.Count, apps.Select(a => a.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
             Assert.Equal(sources.Count, sources.Select(s => s.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
 
-            // Profile counts (Basic / Advanced / Shared)
-            Assert.Equal(16, apps.Count(a => a.BelongsToProfile(ProfileKeys.Basic)));
-            Assert.Equal(51, apps.Count(a => a.BelongsToProfile(ProfileKeys.Advanced)));
-            Assert.Equal(13, apps.Count(a => a.IsShared));
+            // Profile counts (Basic / Advanced / Shared). Advanced includes Basic by product rule.
+            Assert.Equal(17, apps.Count(a => a.BelongsToProfile(ProfileKeys.Basic)));
+            Assert.Equal(55, apps.Count(a => a.BelongsToProfile(ProfileKeys.Advanced)));
+            Assert.Equal(14, apps.Count(a => a.IsShared));
 
             // System app needs no folder
             AppEntry edge = apps.Single(a => a.Id == "browser-edge");
@@ -249,14 +249,14 @@ public sealed class DefaultsCatalogTests
                 Assert.True(string.IsNullOrWhiteSpace(us.WingetId), $"{uid} must not have wingetId");
             }
 
-            // 44 auto-downloadable, 7 manual-only
+            // 45 auto-downloadable, 7 manual-only
             int autoCount = sources.Count(s => !s.IsUserFile &&
                 (!string.IsNullOrWhiteSpace(s.GitHubRepo) ||
                  !string.IsNullOrWhiteSpace(s.WingetId) ||
                  !string.IsNullOrWhiteSpace(s.DirectDownloadUrl) ||
                  s.FallbackDownloadUrls.Count > 0));
             int manualCount = sources.Count(s => !s.IsUserFile) - autoCount;
-            Assert.Equal(44, autoCount);
+            Assert.Equal(45, autoCount);
             Assert.Equal(7, manualCount);
 
             // Every populated URL in sources.json must be strictly HTTPS (zero plain HTTP)

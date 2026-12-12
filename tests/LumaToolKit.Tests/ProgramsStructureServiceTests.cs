@@ -21,26 +21,31 @@ public sealed class ProgramsStructureServiceTests : IDisposable
     }
 
     [Fact]
-    public void AuditAllDrives_AutoCreatesMissingSubfoldersOnlyWhereProgramsAlreadyExists_AndPreservesFiles()
+    public void AuditAllDrives_ScansOnlyRemovableUsbDrives_AndPreservesFiles()
     {
-        string driveC = Path.Combine(_tempRoot, "DriveC");
-        string driveD = Path.Combine(_tempRoot, "DriveD");
-        string driveG = Path.Combine(_tempRoot, "DriveG");
-        string launcherDir = Path.Combine(driveG, "PortableLauncher");
+        string fixedDrive = Path.Combine(_tempRoot, "FixedC");
+        string usbWithPrograms = Path.Combine(_tempRoot, "UsbE");
+        string usbLauncher = Path.Combine(_tempRoot, "UsbG");
+        string launcherDir = Path.Combine(usbLauncher, "PortableLauncher");
 
-        Directory.CreateDirectory(Path.Combine(driveC, "Programs", "Shared", "Other", "Steam", "Installer"));
-        Directory.CreateDirectory(driveD); // No Programs folder here!
-        Directory.CreateDirectory(launcherDir); // No Programs on USB yet
+        // Fixed/local drive has Programs, but must be ignored (USB-flash-only rule).
+        Directory.CreateDirectory(Path.Combine(fixedDrive, "Programs", "Shared", "Other", "Steam", "Installer"));
+        string fixedMarker = Path.Combine(fixedDrive, "Programs", "Shared", "Other", "Steam", "Installer", "SteamSetup.exe");
+        File.WriteAllText(fixedMarker, "ORIGINAL_STEAM_MARKER");
 
-        // Existing user file that MUST NOT be deleted or modified
-        string existingFile = Path.Combine(driveC, "Programs", "Shared", "Other", "Steam", "Installer", "SteamSetup.exe");
-        File.WriteAllText(existingFile, "ORIGINAL_STEAM_MARKER");
+        // Removable USB drive with existing Programs should be audited.
+        Directory.CreateDirectory(Path.Combine(usbWithPrograms, "Programs", "Shared", "Other", "Steam", "Installer"));
+        string usbMarker = Path.Combine(usbWithPrograms, "Programs", "Shared", "Other", "Steam", "Installer", "SteamSetup.exe");
+        File.WriteAllText(usbMarker, "USB_ORIGINAL");
+
+        // Removable USB launcher drive without Programs should NOT be auto-created by audit.
+        Directory.CreateDirectory(launcherDir);
 
         var fakeEnumerator = new FakeDriveEnumerator(
         [
-            new DetectedDriveInfo(driveC, "System", "Локальный диск", "NTFS", 100_000_000_000, 500_000_000_000, true, false),
-            new DetectedDriveInfo(driveD, "Media", "Локальный диск", "NTFS", 50_000_000_000, 200_000_000_000, true, false),
-            new DetectedDriveInfo(driveG, "Ventoy", "USB / Съёмный", "exFAT", 30_000_000_000, 64_000_000_000, true, true)
+            new DetectedDriveInfo(fixedDrive, "System", "Локальный диск", "NTFS", 100_000_000_000, 500_000_000_000, true, false),
+            new DetectedDriveInfo(usbWithPrograms, "USBApps", "USB / Съёмный", "exFAT", 50_000_000_000, 64_000_000_000, true, true),
+            new DetectedDriveInfo(usbLauncher, "Ventoy", "USB / Съёмный", "exFAT", 30_000_000_000, 64_000_000_000, true, true)
         ]);
 
         var paths = new PortablePathService(launcherDir);
@@ -64,28 +69,33 @@ public sealed class ProgramsStructureServiceTests : IDisposable
             includeLauncherRootEvenIfMissing: false,
             createGuideFile: true);
 
+        // Only the removable USB drive that already had Programs/ is audited.
         Assert.Equal(1, summary.DrivesWithProgramsCount);
         Assert.True(summary.TotalCreatedFolders > 35);
         Assert.Equal(0, summary.TotalMissingAfter);
 
-        // DriveC got full canonical hierarchy + custom app folder + HOW_TO_ADD_APPS.txt
-        Assert.True(Directory.Exists(Path.Combine(driveC, "Programs", "Shared", "Browsers", "Firefox", "Installer")));
-        Assert.True(Directory.Exists(Path.Combine(driveC, "Programs", "Shared", "Network", "Telegram", "Portable")));
-        Assert.True(Directory.Exists(Path.Combine(driveC, "Programs", "Basic", "Archives", "WinRAR", "Installer")));
-        Assert.True(Directory.Exists(Path.Combine(driveC, "Programs", "Advanced", "Utilities", "Rufus", "Portable")));
-        Assert.True(Directory.Exists(Path.Combine(driveC, "Programs", "Advanced", "Diagnostics", "HWiNFO", "Portable")));
-        Assert.True(Directory.Exists(Path.Combine(driveC, "Programs", "Advanced", "Development", "VSCode", "Installer")));
-        Assert.True(Directory.Exists(Path.Combine(driveC, "Programs", "Advanced", "Utilities", "MyCustomTool", "Portable")));
-        Assert.True(Directory.Exists(Path.Combine(driveC, "Runtimes", "Visual-C-Runtimes-All-in-One-Jul-2025")));
-        Assert.False(Directory.Exists(Path.Combine(driveC, "Drivers")));
-        Assert.True(Directory.Exists(Path.Combine(driveC, "Scripts")));
-        Assert.True(File.Exists(Path.Combine(driveC, "Programs", "HOW_TO_ADD_APPS.txt")));
+        // Fixed drive is ignored: no new folders/files created there.
+        Assert.Equal("ORIGINAL_STEAM_MARKER", File.ReadAllText(fixedMarker));
+        Assert.False(Directory.Exists(Path.Combine(fixedDrive, "Scripts")));
+
+        // Removable USB drive got canonical hierarchy + custom app folder + guide.
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Shared", "Browsers", "Firefox", "Installer")));
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Shared", "Network", "Telegram", "Portable")));
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Basic", "Archives", "WinRAR", "Installer")));
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Advanced", "Utilities", "Rufus", "Portable")));
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Advanced", "Diagnostics", "HWiNFO", "Portable")));
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Advanced", "Development", "VSCode", "Installer")));
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Advanced", "Utilities", "MyCustomTool", "Portable")));
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Runtimes", "Visual-C-Runtimes-All-in-One-Jul-2025")));
+        Assert.False(Directory.Exists(Path.Combine(usbWithPrograms, "Drivers")));
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Scripts")));
+        Assert.True(File.Exists(Path.Combine(usbWithPrograms, "Programs", "HOW_TO_ADD_APPS.txt")));
 
         // Existing user file completely untouched
-        Assert.Equal("ORIGINAL_STEAM_MARKER", File.ReadAllText(existingFile));
+        Assert.Equal("USB_ORIGINAL", File.ReadAllText(usbMarker));
 
-        // DriveD did NOT have Programs/ before, so it MUST NOT be created automatically
-        Assert.False(Directory.Exists(Path.Combine(driveD, "Programs")));
+        // Launcher removable USB did NOT have Programs/ before, so it MUST NOT be created automatically
+        Assert.False(Directory.Exists(Path.Combine(usbLauncher, "Programs")));
     }
 
     [Fact]
@@ -141,9 +151,9 @@ public sealed class ProgramsStructureServiceTests : IDisposable
     }
 
     [Fact]
-    public void UsbHierarchyCatalog_SanitizesInvalidFolderSegmentsAndLists52Apps()
+    public void UsbHierarchyCatalog_SanitizesInvalidFolderSegmentsAndListsBuiltInApps()
     {
-        Assert.Equal(52, UsbHierarchyCatalog.BuiltInProgramFolders.Count);
+        Assert.Equal(53, UsbHierarchyCatalog.BuiltInProgramFolders.Count);
         string sanitized = UsbHierarchyCatalog.SanitizeFolderSegment("foo/bar\\baz");
         Assert.DoesNotContain('/', sanitized);
         Assert.DoesNotContain('\\', sanitized);

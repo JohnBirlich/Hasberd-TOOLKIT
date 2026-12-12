@@ -96,7 +96,7 @@ public sealed class AppsConfigMigrationAndProfilesTests : IDisposable
     }
 
     [Fact]
-    public void ProfileFiltering_ShowsSharedOnceAndIsolatesBasicVsAdvanced()
+    public void ProfileFiltering_ShowsSharedOnce_AndAdvancedIncludesBasic()
     {
         var entries = new[]
         {
@@ -111,7 +111,8 @@ public sealed class AppsConfigMigrationAndProfilesTests : IDisposable
         var advancedApps = entries.Where(e => e.BelongsToProfile(ProfileKeys.Advanced)).ToList();
 
         Assert.Equal(["telegram", "winrar", "vc-runtimes"], basicApps.Select(a => a.Id));
-        Assert.Equal(["telegram", "vscode", "rufus"], advancedApps.Select(a => a.Id));
+        // Advanced includes Basic (product decision): basic-tagged apps are also visible in Advanced.
+        Assert.Equal(["telegram", "winrar", "vc-runtimes", "vscode", "rufus"], advancedApps.Select(a => a.Id));
 
         // Shared item is referenced once (single source of truth)
         Assert.Single(entries, e => e.Id == "telegram");
