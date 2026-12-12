@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Создаёт и проверяет полную структуру папок HASBERD TOOLKIT (версия из Directory.Build.props) на USB-накопителе
+    Создаёт и проверяет полную структуру папок Luma-ToolKit (версия из Directory.Build.props) на USB-накопителе
     или на указанном диске (например C:\ или G:\), не удаляя и не перезаписывая существующие файлы.
 
 .DESCRIPTION
@@ -125,13 +125,13 @@ $PropsFile = Join-Path $RepoRoot "Directory.Build.props"
 $ToolkitVersion = "2.3.1"
 if (Test-Path $PropsFile) {
     [xml]$propsXml = Get-Content -Path $PropsFile -Encoding UTF8
-    $parsedVer = ($propsXml.Project.PropertyGroup.HasberdVersion | Select-Object -First 1)
+    $parsedVer = ($propsXml.Project.PropertyGroup.ToolkitVersion | Select-Object -First 1)
     if (-not [string]::IsNullOrWhiteSpace($parsedVer)) {
         $ToolkitVersion = $parsedVer.Trim()
     }
 }
 $TemplateGuide = Join-Path $RepoRoot "usb-template\Programs\HOW_TO_ADD_APPS.txt"
-$DefaultsDir = Join-Path $RepoRoot "src\HasberdLauncher\Defaults"
+$DefaultsDir = Join-Path $RepoRoot "src\LumaToolKit\Defaults"
 
 function Ensure-RootStructure {
     param(
@@ -200,5 +200,5 @@ if (-not (Test-Path -LiteralPath $TargetRoot)) {
     New-Item -ItemType Directory -Path $TargetRoot -Force | Out-Null
 }
 
-Write-Host "Инициализация структуры HASBERD TOOLKIT v$ToolkitVersion в: $TargetRoot" -ForegroundColor Cyan
+Write-Host "Инициализация структуры Luma-ToolKit v$ToolkitVersion в: $TargetRoot" -ForegroundColor Cyan
 Ensure-RootStructure -RootPath $TargetRoot -SkipLauncherData $false

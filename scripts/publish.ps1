@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Сборка, тестирование и публикация HASBERD TOOLKIT (Self-contained Single File, win-x64).
+    Сборка, тестирование и публикация Luma-ToolKit (Self-contained Single File, win-x64).
     Версия автоматически считывается из Directory.Build.props.
 .EXAMPLE
     .\scripts\publish.ps1
@@ -18,24 +18,24 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $propsPath = Join-Path $repoRoot "Directory.Build.props"
-$appProject = Join-Path $repoRoot "src\HasberdLauncher\HasberdLauncher.csproj"
-$testProject = Join-Path $repoRoot "tests\HasberdLauncher.Tests\HasberdLauncher.Tests.csproj"
+$appProject = Join-Path $repoRoot "src\LumaToolKit\LumaToolKit.csproj"
+$testProject = Join-Path $repoRoot "tests\LumaToolKit.Tests\LumaToolKit.Tests.csproj"
 $templateDir = Join-Path $repoRoot "usb-template\PortableLauncher"
 
 if (-not (Test-Path $propsPath)) {
     throw "Не найден файл единого источника версии: $propsPath"
 }
 [xml]$propsXml = Get-Content -Path $propsPath -Encoding UTF8
-$toolkitVersion = ($propsXml.Project.PropertyGroup.HasberdVersion | Select-Object -First 1).Trim()
+$toolkitVersion = ($propsXml.Project.PropertyGroup.ToolkitVersion | Select-Object -First 1).Trim()
 if ([string]::IsNullOrWhiteSpace($toolkitVersion)) {
-    throw "Не удалось прочитать свойство <HasberdVersion> из Directory.Build.props."
+    throw "Не удалось прочитать свойство <ToolkitVersion> из Directory.Build.props."
 }
 
 if ([string]::IsNullOrWhiteSpace($OutputDir)) {
     $OutputDir = Join-Path $repoRoot "dist\PortableLauncher"
 }
 
-Write-Host "=== HASBERD TOOLKIT v$toolkitVersion — Publish (win-x64 Single-File) ===" -ForegroundColor Cyan
+Write-Host "=== Luma-ToolKit v$toolkitVersion — Publish (win-x64 Single-File) ===" -ForegroundColor Cyan
 
 # Проверка наличия .NET SDK
 $dotnetVersion = & dotnet --version
@@ -47,7 +47,7 @@ if (-not $dotnetVersion.StartsWith("10.")) {
 
 # 1. Запуск модульных тестов ядра
 if (-not $SkipTests) {
-    Write-Host "`n[1/3] Запуск модульных тестов HasberdLauncher.Tests..." -ForegroundColor Yellow
+    Write-Host "`n[1/3] Запуск модульных тестов LumaToolKit.Tests..." -ForegroundColor Yellow
     & dotnet test $testProject -c Release --nologo
     if ($LASTEXITCODE -ne 0) {
         throw "Тесты завершились с ошибкой (код $LASTEXITCODE)."
@@ -57,13 +57,13 @@ else {
     Write-Host "`n[1/3] Тесты пропущены (-SkipTests)." -ForegroundColor DarkGray
 }
 
-# 2. Публикация Self-contained Single-File HASBERD.exe
+# 2. Публикация Self-contained Single-File Luma-ToolKit.exe
 $stagingDir = Join-Path $repoRoot "dist\_staging"
 if (Test-Path $stagingDir) {
     Remove-Item $stagingDir -Recurse -Force
 }
 
-Write-Host "`n[2/3] Публикация HASBERD.exe (net10.0-windows, win-x64, self-contained, single-file)..." -ForegroundColor Yellow
+Write-Host "`n[2/3] Публикация Luma-ToolKit.exe (net10.0-windows, win-x64, self-contained, single-file)..." -ForegroundColor Yellow
 & dotnet publish $appProject `
     -c Release `
     -r win-x64 `
@@ -88,8 +88,8 @@ $backupsDir = Join-Path $dataDir "Backups"
 $cacheDir = Join-Path $dataDir "Cache"
 New-Item -ItemType Directory -Path $logsDir, $backupsDir, $cacheDir -Force | Out-Null
 
-$exeSrc = Join-Path $stagingDir "HASBERD.exe"
-$exeDst = Join-Path $OutputDir "HASBERD.exe"
+$exeSrc = Join-Path $stagingDir "Luma-ToolKit.exe"
+$exeDst = Join-Path $OutputDir "Luma-ToolKit.exe"
 Copy-Item -Path $exeSrc -Destination $exeDst -Force
 
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
@@ -125,7 +125,7 @@ Copy-Item -Path (Join-Path $templateDir "README.txt") -Destination (Join-Path $O
 Remove-Item $stagingDir -Recurse -Force
 
 $exeSizeMb = [Math]::Round((Get-Item $exeDst).Length / 1MB, 2)
-Write-Host "`nГотово! HASBERD.exe v$toolkitVersion успешно собран ($exeSizeMb МБ)." -ForegroundColor Green
+Write-Host "`nГотово! Luma-ToolKit.exe v$toolkitVersion успешно собран ($exeSizeMb МБ)." -ForegroundColor Green
 Write-Host "Результат: $OutputDir" -ForegroundColor Cyan
-Write-Host "В комплект включены только HASBERD.exe, JSON-конфиги и README.txt (без сторонних программ)." -ForegroundColor Gray
-Write-Host "При обновлении с предыдущей версии замените HASBERD.exe (с флагом -PreserveExistingConfig); apps.json v1 мигрирует автоматически с бэкапом." -ForegroundColor Gray
+Write-Host "В комплект включены только Luma-ToolKit.exe, JSON-конфиги и README.txt (без сторонних программ)." -ForegroundColor Gray
+Write-Host "При обновлении с предыдущей версии замените Luma-ToolKit.exe (с флагом -PreserveExistingConfig); apps.json v1 мигрирует автоматически с бэкапом." -ForegroundColor Gray

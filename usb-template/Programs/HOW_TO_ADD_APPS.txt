@@ -1,5 +1,5 @@
 ========================================================================
-  HASBERD TOOLKIT v2.2.1 — КАК ДОБАВЛЯТЬ СВОИ ПРОГРАММЫ
+  Luma-ToolKit v2.2.1 — КАК ДОБАВЛЯТЬ СВОИ ПРОГРАММЫ
 ========================================================================
 
 Этот файл лежит в папке Programs\ на вашем USB/диске и сгенерирован
@@ -116,7 +116,6 @@
   Runtimes\Visual-C-Runtimes-All-in-One-Jul-2025\install_all.bat  (пользовательский файл)
 
 [ПРОЧИЕ КАТАЛОГИ В КОРНЕ USB]
-  Drivers\   — ваши драйверы (Chipset, GPU, Network, Audio, Storage, Other)
   Scripts\   — пользовательские .bat / .cmd / .ps1 скрипты
-  PortableLauncher\HASBERD.exe — единый портативный исполняемый файл
+  PortableLauncher\Luma-ToolKit.exe — единый портативный исполняемый файл
   PortableLauncher\Data\      — логи, кэш, настройки и автобэкапы конфигов

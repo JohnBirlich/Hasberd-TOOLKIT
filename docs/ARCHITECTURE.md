@@ -1,15 +1,15 @@
-# Архитектура HASBERD TOOLKIT v2.3.1
+# Архитектура Luma-ToolKit v2.3.1
 
-**HASBERD TOOLKIT v2.3.1** — полностью портативный **Launcher & Install Manager** для USB-накопителя **Ventoy** (Windows 10/11 x64, `exFAT`), написанный на **C# / .NET 10 / WPF** с нулевыми сторонними NuGet-зависимостями в `HasberdLauncher.Core` и публикацией в единый self-contained файл `HASBERD.exe`. Единый источник версии — корневой файл `Directory.Build.props` (`<HasberdVersion>`).
+**Luma-ToolKit v2.4.0** — полностью портативный **Launcher & Install Manager** для USB-накопителя **Ventoy** (Windows 10/11 x64, `exFAT`), написанный на **C# / .NET 10 / WPF** с нулевыми сторонними NuGet-зависимостями в `LumaToolKit.Core` и публикацией в единый self-contained файл `Luma-ToolKit.exe`. Единый источник версии — корневой файл `Directory.Build.props` (`<ToolkitVersion>`).
 
 ---
 
-## 1. Структура решения (`HasberdToolkit.sln`)
+## 1. Структура решения (`LumaToolKit.sln`)
 
 ```text
-Hasberd-TOOLKIT/
+Luma-ToolKit/
 ├── src/
-│   ├── HasberdLauncher.Core/        # net10.0 — кроссплатформенная бизнес-логика и сервисы (0 NuGet)
+│   ├── LumaToolKit.Core/        # net10.0 — кроссплатформенная бизнес-логика и сервисы (0 NuGet)
 │   │   ├── Models/                  # AppEntry, AppsConfig, UserProfileType, ProgramType, SourceEntry,
 │   │   │                            # InstallationModels, BrowserModels, LauncherSettings, DriveStatusInfo,
 │   │   │                            # DriveProgramsModels, OnlineSearchModels, DiscoveredExecutable,
@@ -22,8 +22,8 @@ Hasberd-TOOLKIT/
 │   │   │                            # DriverCatalogService, DriveMonitorService, SettingsService, FileLoggerService
 │   │   └── Utilities/               # UsbHierarchyCatalog (52 папки программ + HOW_TO_ADD_APPS.txt), AppVersionInfo,
 │   │                                # AtomicFileWriter, ByteSizeFormatter, CategoryCatalog, IdGenerator
-│   └── HasberdLauncher/             # net10.0-windows — чистое WPF-приложение (AssemblyName=HASBERD)
-│       ├── Assets/                  # hasberd.ico (7 размеров), hasberd-256.png
+│   └── LumaToolKit/             # net10.0-windows — чистое WPF-приложение (AssemblyName=Luma-ToolKit)
+│       ├── Assets/                  # luma.ico (7 размеров), luma-256.png
 │       ├── Converters/              # ValueConverters (+ EqualsToBool / EqualsToVisibility)
 │       ├── Defaults/                # apps.json (54 записи), profiles.json, sources.json (54 источника HTTPS), README.txt
 │       ├── Native/                  # WindowDwmHelper, TrayIconManager, DeviceChangeListener (WM_DEVICECHANGE)
@@ -35,10 +35,10 @@ Hasberd-TOOLKIT/
 │       │                            # SettingsViewModel, UsbInfoViewModel, LogsViewModel
 │       └── Views/
 │           ├── MainWindow.xaml(.cs) # Тёмная оболочка, сайдбар (6 групп), живой переключатель профилей
-│           ├── Pages/               # 11 модульных UserControl-страниц (каталог, драйверы, твикер, онлайн-поиск и др.)
+│           ├── Pages/               # модульных UserControl-страниц (каталог, скрипты, WindowsTweaker, онлайн-поиск и др.)
 │           └── Dialogs/             # AddAppsGuide, AppEditor, SourceEditor, ScanPrograms, Settings,
 │                                    # UsbInfo, Logs, Confirm, Message
-├── tests/HasberdLauncher.Tests/     # net10.0 xUnit (безопасность, HTTPS/редиректы, ZIP, конфиги, очередь, USB)
+├── tests/LumaToolKit.Tests/     # net10.0 xUnit (безопасность, HTTPS/редиректы, ZIP, конфиги, очередь, USB)
 ├── docs/                            # ARCHITECTURE.md, ADD_CUSTOM_APPS.md
 ├── usb-template/                    # Эталонная структура USB (52 папки программ + HOW_TO_ADD_APPS.txt + Defaults/)
 ├── scripts/                         # publish.ps1, publish.bat, init-usb-structure.ps1
@@ -51,8 +51,8 @@ Hasberd-TOOLKIT/
 
 ### 2.1 Портативность, относительные пути и внешнее хранилище (`PortablePathService`)
 - Корень приложения определяется через `Environment.ProcessPath` (корректно работает в `.NET 10` single-file self-contained).
-- Все пути в `apps.json` хранятся **относительно `HASBERD.exe`** (например, `../Programs/Shared/Network/Telegram/Portable/Telegram.exe`) с прямыми слэшами `/`.
-- Поддерживается сессионное переключение корня хранилища (`SetExternalStorageRoot(string?)` / `ActiveStorageRoot`): если пользователь подключает найденную `C:\Programs`, пути `../Programs`, `../Runtimes`, `../Drivers`, `../Scripts` прозрачно проецируются на `C:\`, тогда как конфиги и `Data/` остаются рядом с `HASBERD.exe`, а `ToPortablePath(...)` по-прежнему сохраняет 100% относительные пути.
+- Все пути в `apps.json` хранятся **относительно `Luma-ToolKit.exe`** (например, `../Programs/Shared/Network/Telegram/Portable/Telegram.exe`) с прямыми слэшами `/`.
+- Поддерживается сессионное переключение корня хранилища (`SetExternalStorageRoot(string?)` / `ActiveStorageRoot`): если пользователь подключает найденную `C:\Programs`, пути `../Programs`, `../Runtimes`, `../Drivers`, `../Scripts` прозрачно проецируются на `C:\`, тогда как конфиги и `Data/` остаются рядом с `Luma-ToolKit.exe`, а `ToPortablePath(...)` по-прежнему сохраняет 100% относительные пути.
 - Поддерживаются настраиваемые относительные переопределения папок в `Data/Settings.json` (`folderPaths: programs, runtimes, vcRuntimesSubfolder, drivers, scripts`) с защитой от path traversal (`..` и абсолютных путей).
 - При смене буквы диска USB, временном отключении (`WM_DEVICECHANGE`) или переносе на другой ПК ничего не ломается; запись ведётся через `AtomicFileWriter` (совместим с `exFAT`).
 
