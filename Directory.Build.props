@@ -1,7 +1,7 @@
 <Project>
   <!-- Single source of truth for HASBERD TOOLKIT version and assembly metadata -->
   <PropertyGroup>
-    <HasberdVersion>2.3.0</HasberdVersion>
+    <HasberdVersion>2.3.1</HasberdVersion>
     <Version>$(HasberdVersion)</Version>
     <AssemblyVersion>$(HasberdVersion).0</AssemblyVersion>
     <FileVersion>$(HasberdVersion).0</FileVersion>
