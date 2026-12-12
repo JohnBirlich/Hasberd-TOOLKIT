@@ -11,7 +11,8 @@ public sealed record DetectedDriveInfo(
     long FreeSpaceBytes,
     long TotalSpaceBytes,
     bool IsReady,
-    bool IsLauncherDrive);
+    bool IsLauncherDrive,
+    bool IsRemovable = false);
 
 /// <summary>
 /// Audit and optional auto-creation outcome for a single drive's Programs/ hierarchy.

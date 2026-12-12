@@ -43,9 +43,9 @@ public sealed class ProgramsStructureServiceTests : IDisposable
 
         var fakeEnumerator = new FakeDriveEnumerator(
         [
-            new DetectedDriveInfo(fixedDrive, "System", "Локальный диск", "NTFS", 100_000_000_000, 500_000_000_000, true, false),
-            new DetectedDriveInfo(usbWithPrograms, "USBApps", "USB / Съёмный", "exFAT", 50_000_000_000, 64_000_000_000, true, true),
-            new DetectedDriveInfo(usbLauncher, "Ventoy", "USB / Съёмный", "exFAT", 30_000_000_000, 64_000_000_000, true, true)
+            new DetectedDriveInfo(fixedDrive, "System", "Локальный диск", "NTFS", 100_000_000_000, 500_000_000_000, true, false, false),
+            new DetectedDriveInfo(usbWithPrograms, "USBApps", "USB / Съёмный", "exFAT", 50_000_000_000, 64_000_000_000, true, false, true),
+            new DetectedDriveInfo(usbLauncher, "Ventoy", "USB / Съёмный", "exFAT", 30_000_000_000, 64_000_000_000, true, true, true)
         ]);
 
         var paths = new PortablePathService(launcherDir);

@@ -59,7 +59,7 @@ public sealed class SystemDriveEnumerator : IDriveEnumerator
                 };
 
                 bool isLauncher = string.Equals(TrimRoot(root), normLauncher, cmp);
-                list.Add(new DetectedDriveInfo(root, label, typeLabel, fs, free, total, true, isLauncher));
+                list.Add(new DetectedDriveInfo(root, label, typeLabel, fs, free, total, true, isLauncher, d.DriveType == DriveType.Removable));
             }
             catch
             {
@@ -119,30 +119,33 @@ public sealed class ProgramsStructureService : IProgramsStructureService
         var seenRoots = new HashSet<string>(cmp);
         var results = new List<DriveProgramsAuditResult>();
 
-        // Ensure launcher's own UsbContainerDirectory is always audited first
-        // (supports both root G:\PortableLauncher and nested dev folders like D:\VentoyTest\PortableLauncher).
+        // Audit launcher container first only when it is on a removable USB flash drive.
         string launcherContainer = NormalizeRoot(_paths.UsbContainerDirectory);
         DetectedDriveInfo? launcherDriveMeta = detected.FirstOrDefault(d =>
             cmp.Equals(NormalizeRoot(d.RootPath), launcherContainer))
             ?? detected.FirstOrDefault(d => d.IsLauncherDrive);
 
-        seenRoots.Add(launcherContainer);
-        results.Add(AuditSingleRoot(
-            rootDirectory: _paths.UsbContainerDirectory,
-            volumeLabel: launcherDriveMeta?.VolumeLabel ?? string.Empty,
-            driveTypeLabel: launcherDriveMeta?.DriveTypeLabel ?? "Папка лаунчера",
-            fileSystem: launcherDriveMeta?.FileSystem ?? "—",
-            freeSpaceBytes: launcherDriveMeta?.FreeSpaceBytes ?? 0,
-            isLauncherDrive: true,
-            apps: appList,
-            createProgramsIfMissing: includeLauncherRootEvenIfMissing,
-            autoCreateMissing: autoCreateMissingOnExistingPrograms,
-            createGuideFile: createGuideFile));
+        bool launcherIsRemovable = launcherDriveMeta?.IsRemovable == true;
+        if (launcherIsRemovable)
+        {
+            seenRoots.Add(launcherContainer);
+            results.Add(AuditSingleRoot(
+                rootDirectory: _paths.UsbContainerDirectory,
+                volumeLabel: launcherDriveMeta?.VolumeLabel ?? string.Empty,
+                driveTypeLabel: launcherDriveMeta?.DriveTypeLabel ?? "USB-флешка",
+                fileSystem: launcherDriveMeta?.FileSystem ?? "—",
+                freeSpaceBytes: launcherDriveMeta?.FreeSpaceBytes ?? 0,
+                isLauncherDrive: true,
+                apps: appList,
+                createProgramsIfMissing: includeLauncherRootEvenIfMissing,
+                autoCreateMissing: autoCreateMissingOnExistingPrograms,
+                createGuideFile: createGuideFile));
+        }
 
-        // Audit every other ready OS drive (e.g. C:\, D:\, E:\, G:\) for an existing X:\Programs folder.
+        // Audit other ready removable USB drives (flash only) for an existing X:\Programs folder.
         foreach (DetectedDriveInfo drive in detected)
         {
-            if (!drive.IsReady || string.IsNullOrWhiteSpace(drive.RootPath))
+            if (!drive.IsReady || string.IsNullOrWhiteSpace(drive.RootPath) || !drive.IsRemovable)
             {
                 continue;
             }
