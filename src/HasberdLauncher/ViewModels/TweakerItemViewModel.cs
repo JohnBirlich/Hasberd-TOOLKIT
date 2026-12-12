@@ -1,20 +1,25 @@
+using System.Windows.Input;
 using System.Windows.Media;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using HasberdLauncher.Core.Models;
 
 namespace HasberdLauncher.ViewModels;
 
-public sealed partial class TweakerItemViewModel : ObservableObject
+public sealed class TweakerItemViewModel : ObservableObject
 {
     private readonly Func<TweakerItemViewModel, Task> _apply;
     private readonly Func<TweakerItemViewModel, Task> _restore;
+    private bool? _isApplied;
+    private bool _isAvailable = true;
+    private string _statusDetail = "Не проверено";
+    private bool _isBusy;
 
     public TweakerItemViewModel(TweakerDefinition definition, Func<TweakerItemViewModel, Task> apply, Func<TweakerItemViewModel, Task> restore)
     {
         Definition = definition;
         _apply = apply;
         _restore = restore;
+        ApplyCommand = new AsyncRelayCommand(() => _apply(this), () => CanApply);
+        RestoreCommand = new AsyncRelayCommand(() => _restore(this), () => CanRestore);
     }
 
     public TweakerDefinition Definition { get; }
@@ -29,7 +34,7 @@ public sealed partial class TweakerItemViewModel : ObservableObject
     public bool RequiresRestart => Definition.RequiresRestart;
     public bool BulkApply => Definition.BulkApply;
     public string ScopeLabel => Scope == TweakerProfileScope.Common ? "Общий" : "Продвинутый";
-    public string RestartLabel => RequiresRestart ? "требует перезагрузку" : "";
+    public string RestartLabel => RequiresRestart ? "требует перезагрузку" : string.Empty;
     public string MetaLabel
     {
         get
@@ -42,38 +47,67 @@ public sealed partial class TweakerItemViewModel : ObservableObject
         }
     }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusText))]
-    [NotifyPropertyChangedFor(nameof(StatusColor))]
-    [NotifyPropertyChangedFor(nameof(StatusBackground))]
-    [NotifyPropertyChangedFor(nameof(CanApply))]
-    [NotifyPropertyChangedFor(nameof(CanRestore))]
-    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
-    [NotifyCanExecuteChangedFor(nameof(RestoreCommand))]
-    private bool? _isApplied;
+    public bool? IsApplied
+    {
+        get => _isApplied;
+        private set
+        {
+            if (SetProperty(ref _isApplied, value))
+            {
+                OnPropertyChanged(nameof(StatusText));
+                OnPropertyChanged(nameof(StatusColor));
+                OnPropertyChanged(nameof(StatusBackground));
+                OnPropertyChanged(nameof(CanApply));
+                OnPropertyChanged(nameof(CanRestore));
+                RaiseCommandStateChanged();
+            }
+        }
+    }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusText))]
-    [NotifyPropertyChangedFor(nameof(StatusColor))]
-    [NotifyPropertyChangedFor(nameof(StatusBackground))]
-    [NotifyPropertyChangedFor(nameof(CanApply))]
-    [NotifyPropertyChangedFor(nameof(CanRestore))]
-    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
-    [NotifyCanExecuteChangedFor(nameof(RestoreCommand))]
-    private bool _isAvailable = true;
+    public bool IsAvailable
+    {
+        get => _isAvailable;
+        private set
+        {
+            if (SetProperty(ref _isAvailable, value))
+            {
+                OnPropertyChanged(nameof(StatusText));
+                OnPropertyChanged(nameof(StatusColor));
+                OnPropertyChanged(nameof(StatusBackground));
+                OnPropertyChanged(nameof(CanApply));
+                OnPropertyChanged(nameof(CanRestore));
+                RaiseCommandStateChanged();
+            }
+        }
+    }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusText))]
-    [NotifyPropertyChangedFor(nameof(StatusColor))]
-    [NotifyPropertyChangedFor(nameof(StatusBackground))]
-    private string _statusDetail = "Не проверено";
+    public string StatusDetail
+    {
+        get => _statusDetail;
+        private set
+        {
+            if (SetProperty(ref _statusDetail, value))
+            {
+                OnPropertyChanged(nameof(StatusText));
+                OnPropertyChanged(nameof(StatusColor));
+                OnPropertyChanged(nameof(StatusBackground));
+            }
+        }
+    }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanApply))]
-    [NotifyPropertyChangedFor(nameof(CanRestore))]
-    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
-    [NotifyCanExecuteChangedFor(nameof(RestoreCommand))]
-    private bool _isBusy;
+    public bool IsBusy
+    {
+        get => _isBusy;
+        set
+        {
+            if (SetProperty(ref _isBusy, value))
+            {
+                OnPropertyChanged(nameof(CanApply));
+                OnPropertyChanged(nameof(CanRestore));
+                RaiseCommandStateChanged();
+            }
+        }
+    }
 
     public bool CanApply => !IsBusy && IsAvailable && IsApplied != true;
     public bool CanRestore => !IsBusy && IsAvailable && IsApplied != false;
@@ -96,20 +130,17 @@ public sealed partial class TweakerItemViewModel : ObservableObject
         _ => (Brush)new BrushConverter().ConvertFromString("#1AF59E0B")!
     };
 
+    public ICommand ApplyCommand { get; }
+    public ICommand RestoreCommand { get; }
+
     public void UpdateState(TweakerState state)
     {
         IsApplied = state.IsApplied;
         IsAvailable = state.IsAvailable;
-        StatusDetail = state.StatusText;
-        if (!string.IsNullOrWhiteSpace(state.ErrorMessage) && !state.IsAvailable)
-        {
-            StatusDetail = $"{state.StatusText}: {state.ErrorMessage}";
-        }
+        StatusDetail = !string.IsNullOrWhiteSpace(state.ErrorMessage) && !state.IsAvailable
+            ? $"{state.StatusText}: {state.ErrorMessage}"
+            : state.StatusText;
     }
 
-    [RelayCommand(CanExecute = nameof(CanApply))]
-    private Task ApplyAsync() => _apply(this);
-
-    [RelayCommand(CanExecute = nameof(CanRestore))]
-    private Task RestoreAsync() => _restore(this);
+    private static void RaiseCommandStateChanged() => RelayCommand.RaiseCanExecuteChanged();
 }
