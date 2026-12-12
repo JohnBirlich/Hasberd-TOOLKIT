@@ -215,7 +215,7 @@
     },
     {
       "id": "browser-firefox",
-      "name": "Mozilla Firefox",
+      "name": "Firefox",
       "description": "Свободный браузер Mozilla Firefox с усиленной защитой приватности.",
       "category": "Browsers",
       "profiles": [
@@ -245,7 +245,7 @@
     },
     {
       "id": "browser-duckduckgo",
-      "name": "DuckDuckGo Browser",
+      "name": "DuckDuckGo",
       "description": "Приватный браузер DuckDuckGo для Windows с блокировкой трекеров.",
       "category": "Browsers",
       "profiles": [
@@ -534,7 +534,7 @@
     },
     {
       "id": "vscode",
-      "name": "Visual Studio Code",
+      "name": "VS Code",
       "description": "Редактор исходного кода Visual Studio Code (Microsoft).",
       "category": "Development",
       "profiles": [
@@ -563,7 +563,7 @@
     },
     {
       "id": "happ-setup",
-      "name": "Happ (setup-Happ.x64.exe)",
+      "name": "Happ",
       "description": "Установщик Happ Desktop x64 для продвинутой сетевой настройки.",
       "category": "Network",
       "profiles": [
@@ -735,7 +735,7 @@
     },
     {
       "id": "nvidia-profile-inspector",
-      "name": "NVIDIA Profile Inspector",
+      "name": "NVIDIA Inspector",
       "description": "Просмотр и тонкая настройка профилей драйвера NVIDIA.",
       "category": "Utilities",
       "profiles": [
@@ -1094,7 +1094,7 @@
     },
     {
       "id": "drweb-online",
-      "name": "Dr.Web (онлайн-сканер)",
+      "name": "Dr.Web CureIt!",
       "description": "Лечащая утилита Dr.Web CureIt! для разовой антивирусной проверки (требует свежей загрузки с сайта).",
       "category": "Utilities",
       "profiles": [
@@ -1512,6 +1512,25 @@
       "isRuntime": false,
       "isRecommended": false,
       "installedDetectPaths": []
+    },
+    {
+      "id": "ventoy",
+      "name": "Ventoy",
+      "description": "Инструмент для создания мультизагрузочной USB-флешки с ISO/WIM/IMG/VHD(x)/EFI.",
+      "category": "Utilities",
+      "profiles": [
+        "Basic",
+        "Advanced"
+      ],
+      "programType": "Portable",
+      "path": "../Programs/Advanced/Utilities/Ventoy",
+      "mainExecutable": "../Programs/Advanced/Utilities/Ventoy/Ventoy2Disk.exe",
+      "additionalExecutables": [
+        "../Programs/Advanced/Utilities/Ventoy/VentoyPlugson.exe",
+        "../Programs/Advanced/Utilities/Ventoy/VentoyVlnk.exe"
+      ],
+      "runAsAdmin": true,
+      "enabled": true
     }
   ]
 }

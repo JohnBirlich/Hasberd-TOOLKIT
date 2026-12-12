@@ -1092,7 +1092,20 @@
       "wingetId": "Maxon.CinebenchR23",
       "hasPortableVersion": true,
       "distributionNote": "Авто-докачка Cinebench R23 через Microsoft winget-pkgs (Maxon.CinebenchR23); новейшую версию можно скачать с maxon.net."
+    },
+    {
+      "id": "ventoy",
+      "appId": "ventoy",
+      "officialPageUrl": "https://www.ventoy.net/en/download.html",
+      "isUserAdded": false,
+      "name": "Ventoy",
+      "officialWebsite": "https://www.ventoy.net/en/download.html",
+      "directDownloadUrl": "",
+      "githubRepo": "ventoy/Ventoy",
+      "gitHubAssetPattern": "ventoy-*-windows.zip",
+      "isUserFile": false,
+      "fallbackDownloadUrls": []
     }
   ],
-  "updatedBy": "HASBERD TOOLKIT v2.2.1"
+  "updatedBy": "Luma-ToolKit v2.2.1"
 }

@@ -43,7 +43,8 @@
         "ddu",
         "winscp",
         "filezilla",
-        "obsidian"
+        "obsidian",
+        "ventoy"
       ],
       "enabledCategories": [
         "Browsers",
