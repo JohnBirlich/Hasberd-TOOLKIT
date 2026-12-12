@@ -221,7 +221,7 @@ public sealed partial class MainViewModel
                         ReinspectAllCards(reloadIcons: true);
                         SyncSourcesLinkedCards();
                         RefreshVcRuntimes();
-                        RefreshDriversAndScripts();
+                        RefreshScripts();
 
                         DriveAuditSummaryText = summary.TotalCreatedFolders > 0
                             ? $"Подключена папка {externalCandidate.ProgramsPath}. Автоматически создано недостающих подпапок: {summary.TotalCreatedFolders}."
@@ -238,7 +238,7 @@ public sealed partial class MainViewModel
             {
                 RefreshDriveStatus(checkAvailabilityOnReconnect: false);
                 RefreshVcRuntimes();
-                RefreshDriversAndScripts();
+                RefreshScripts();
                 ShowToast($"На дисках с Programs/ автоматически создано недостающих папок: {summary.TotalCreatedFolders}.", "#10B981");
             }
             else if (showToast)
@@ -289,7 +289,7 @@ public sealed partial class MainViewModel
 
         RunMultiDriveProgramsAudit(autoCreate: false, showToast: false);
         RefreshVcRuntimes();
-        RefreshDriversAndScripts();
+        RefreshScripts();
         ShowToast(result.Summary, result.FailedCount > 0 ? "#F59E0B" : "#10B981");
     }
 
@@ -312,7 +312,7 @@ public sealed partial class MainViewModel
         ReinspectAllCards(reloadIcons: true);
         SyncSourcesLinkedCards();
         RefreshVcRuntimes();
-        RefreshDriversAndScripts();
+        RefreshScripts();
         ShowToast($"Активное хранилище: {_paths.ProgramsDirectory}", "#22D3EE");
     }
 
@@ -325,7 +325,7 @@ public sealed partial class MainViewModel
         ReinspectAllCards(reloadIcons: true);
         SyncSourcesLinkedCards();
         RefreshVcRuntimes();
-        RefreshDriversAndScripts();
+        RefreshScripts();
         ShowToast($"Возвращено хранилище USB рядом с Luma-ToolKit.exe: {_paths.ProgramsDirectory}", "#22D3EE");
     }
 

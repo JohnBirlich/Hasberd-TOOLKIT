@@ -1483,7 +1483,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         // Recommended apps for Overview page
-        var recIds = new HashSet<string>(ActiveProfileDefinition.RecommendedAppIds, StringComparer.OrdinalIgnoreCase);
+        var recIds = new HashSet<string>(
+            ActiveProfileDefinition?.RecommendedAppIds
+            ?? _profilesConfig.Profiles.SelectMany(p => p.RecommendedAppIds),
+            StringComparer.OrdinalIgnoreCase);
         RecommendedApps.Clear();
         foreach (var card in profileCards
             .Where(c => c.IsRecommended || recIds.Contains(c.Id))
@@ -2288,7 +2291,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void SelectRecommendedAppsForInstall()
     {
-        var recIds = new HashSet<string>(ActiveProfileDefinition.RecommendedAppIds, StringComparer.OrdinalIgnoreCase);
+        var recIds = new HashSet<string>(
+            ActiveProfileDefinition?.RecommendedAppIds
+            ?? _profilesConfig.Profiles.SelectMany(p => p.RecommendedAppIds),
+            StringComparer.OrdinalIgnoreCase);
         _suppressSelectionPersist = true;
         foreach (var card in InstallableApps)
         {
@@ -2296,7 +2302,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
         _suppressSelectionPersist = false;
         OnCardInstallSelectionChanged(InstallableApps.FirstOrDefault()!);
-        ShowToast($"Отмечены рекомендуемые программы профиля {ActiveProfileShortLabel} ({SelectedInstallCount}).", ActiveProfileAccentHex);
+        ShowToast($"Отмечены рекомендуемые программы ({SelectedInstallCount}).", ActiveProfileAccentHex);
     }
 
     private void SelectAvailableAppsForInstall()

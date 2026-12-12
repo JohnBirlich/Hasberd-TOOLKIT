@@ -42,7 +42,6 @@ public sealed class TrayIconManager : IDisposable
     public event EventHandler? OpenRequested;
     public event EventHandler? RefreshRequested;
     public event EventHandler? OpenProgramsRequested;
-    public event EventHandler? OpenDriversRequested;
     public event EventHandler? OpenLogsRequested;
     public event EventHandler? ExitRequested;
 

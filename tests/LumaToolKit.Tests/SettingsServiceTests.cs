@@ -84,8 +84,7 @@ public sealed class SettingsServiceTests : IDisposable
             AllowAlternativeSources = false,
             FolderPaths = new FolderPathOverrides
             {
-                Programs = "Apps",
-                Drivers = "Drv"
+                Programs = "Apps"
             }
         };
 
