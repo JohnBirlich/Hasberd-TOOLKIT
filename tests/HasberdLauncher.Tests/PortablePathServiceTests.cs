@@ -95,7 +95,7 @@ public sealed class PortablePathServiceTests : IDisposable
     }
 
     [Fact]
-    public void GetExpectedUsbRelativeFolders_ContainsV2ProgramsRuntimesDriversAndScriptsHierarchy()
+    public void GetExpectedUsbRelativeFolders_ContainsV2ProgramsRuntimesAndScriptsHierarchy_WithoutDriversAutoCreate()
     {
         var service = new PortablePathService(_launcherDir);
         var folders = service.GetExpectedUsbRelativeFolders();
@@ -113,12 +113,12 @@ public sealed class PortablePathServiceTests : IDisposable
         Assert.Contains("Programs/Advanced/Diagnostics", folders);
         Assert.Contains("Programs/Advanced/Other", folders);
         Assert.Contains("Runtimes/Visual-C-Runtimes-All-in-One-Jul-2025", folders);
-        Assert.Contains("Drivers/WiFi", folders);
-        Assert.Contains("Drivers/Bluetooth", folders);
-        Assert.Contains("Drivers/Chipset", folders);
-        Assert.Contains("Drivers/Audio", folders);
-        Assert.Contains("Drivers/GPU", folders);
-        Assert.Contains("Drivers/Other", folders);
+        Assert.DoesNotContain("Drivers/WiFi", folders);
+        Assert.DoesNotContain("Drivers/Bluetooth", folders);
+        Assert.DoesNotContain("Drivers/Chipset", folders);
+        Assert.DoesNotContain("Drivers/Audio", folders);
+        Assert.DoesNotContain("Drivers/GPU", folders);
+        Assert.DoesNotContain("Drivers/Other", folders);
         Assert.Contains("Scripts", folders);
     }
 

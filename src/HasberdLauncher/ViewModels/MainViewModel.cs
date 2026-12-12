@@ -3168,7 +3168,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         if (System.Windows.Application.Current?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
         {
-            dispatcher.BeginInvoke(ApplyUi);
+            _ = dispatcher.BeginInvoke(ApplyUi);
         }
         else
         {
