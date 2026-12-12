@@ -76,7 +76,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Margin="0,0,0,4" Padding="10,6" CornerRadius="7"
-                                            Background="#0B0F17" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1">
+                                            Background="{DynamicResource BrushSurface}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="190" />
@@ -157,7 +157,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Margin="0,0,0,7" Padding="12,9" CornerRadius="9"
-                                            Background="#101521" BorderBrush="#338B5CF6" BorderThickness="1">
+                                            Background="{DynamicResource BrushSurface}" BorderBrush="{DynamicResource BrushBorderDefault}" BorderThickness="1">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />

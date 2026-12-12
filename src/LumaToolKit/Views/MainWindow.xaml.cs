@@ -60,7 +60,12 @@ public partial class MainWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        WindowDwmHelper.ApplyModernDarkFrame(this);
+        // Apply theme-appropriate DWM frame/backdrop (startup ThemeService.Apply may run before HWND exists).
+        bool isMacLight = string.Equals(_viewModel.CurrentSettings.Theme, "MacOS", StringComparison.OrdinalIgnoreCase);
+        if (isMacLight)
+            WindowBackdropHelper.Apply(this, true);
+        else
+            WindowDwmHelper.ApplyModernDarkFrame(this);
 
         IntPtr hwnd = new WindowInteropHelper(this).Handle;
         _hwndSource = HwndSource.FromHwnd(hwnd);

@@ -40,7 +40,7 @@
                     <RadioButton GroupName="TypeFilter" Content="Package" Style="{StaticResource ProfileSegmentRadioStyle}" Margin="0,0,4,0"
                                  IsChecked="{Binding SelectedTypeFilter, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=Package, Mode=OneWay}"
                                  Command="{Binding SetTypeFilterCommand}" CommandParameter="Package" />
-                    <RadioButton GroupName="TypeFilter" Content="System" Style="{StaticResource ProfileSegmentRadioStyle}" Margin="0,0,4,0"
+                    <RadioButton GroupName="TypeFilter" Content="Системная" Style="{StaticResource ProfileSegmentRadioStyle}" Margin="0,0,4,0"
                                  IsChecked="{Binding SelectedTypeFilter, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=System, Mode=OneWay}"
                                  Command="{Binding SetTypeFilterCommand}" CommandParameter="System" />
                     <RadioButton GroupName="TypeFilter" Content="Отсутствуют" Style="{StaticResource ProfileSegmentRadioStyle}"
@@ -201,7 +201,7 @@
                                             <TextBlock Text="{Binding StateDisplayName}" FontSize="10" FontWeight="SemiBold"
                                                        Foreground="{Binding StateAccentHex, Converter={StaticResource HexToBrushConverter}}" />
                                         </Border>
-                                        <Border CornerRadius="5" Padding="5,2" Margin="0,0,0,3" Background="#1D2436"
+                                        <Border CornerRadius="5" Padding="5,2" Margin="0,0,0,3" Background="{DynamicResource BrushSurfacePressed}"
                                                 Visibility="{Binding FileSizeText, Converter={StaticResource StringToVisibilityConverter}}">
                                             <TextBlock Text="{Binding FileSizeText}" FontSize="9.5" Foreground="{DynamicResource BrushTextMuted}" />
                                         </Border>

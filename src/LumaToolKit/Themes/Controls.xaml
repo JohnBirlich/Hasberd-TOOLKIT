@@ -3,9 +3,9 @@
 
     <!-- Global ToolTip Style -->
     <Style TargetType="ToolTip">
-        <Setter Property="Background" Value="#1C2233" />
+        <Setter Property="Background" Value="{DynamicResource BrushSurfaceElevated}" />
         <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}" />
-        <Setter Property="BorderBrush" Value="#343F5E" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderDefault}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="10,6" />
         <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
@@ -69,9 +69,9 @@
                             <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource BrushPrimaryButtonPressed}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="RootBorder" Property="Background" Value="#252A3A" />
-                            <Setter TargetName="RootBorder" Property="BorderBrush" Value="#2E3548" />
-                            <Setter Property="Foreground" Value="#64748B" />
+                            <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource BrushSurfacePressed}" />
+                            <Setter TargetName="RootBorder" Property="BorderBrush" Value="{DynamicResource BrushBorderSubtle}" />
+                            <Setter Property="Foreground" Value="{DynamicResource BrushTextSubtle}" />
                             <Setter Property="Cursor" Value="Arrow" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -82,7 +82,7 @@
 
     <!-- Secondary Dark Elevated Button -->
     <Style x:Key="SecondaryButtonStyle" TargetType="Button">
-        <Setter Property="Background" Value="#181D2B" />
+        <Setter Property="Background" Value="{DynamicResource BrushSurface}" />
         <Setter Property="Foreground" Value="{DynamicResource BrushTextSecondary}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderDefault}" />
         <Setter Property="BorderThickness" Value="1" />
@@ -107,12 +107,12 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="RootBorder" Property="Background" Value="#22293D" />
-                            <Setter TargetName="RootBorder" Property="BorderBrush" Value="#3E4B6B" />
+                            <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                            <Setter TargetName="RootBorder" Property="BorderBrush" Value="{DynamicResource BrushBorderStrong}" />
                             <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="RootBorder" Property="Background" Value="#28314A" />
+                            <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource BrushSurfacePressed}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45" />
@@ -184,12 +184,12 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="RootBorder" Property="Background" Value="#242C42" />
-                            <Setter TargetName="RootBorder" Property="BorderBrush" Value="#343F5E" />
+                            <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                            <Setter TargetName="RootBorder" Property="BorderBrush" Value="{DynamicResource BrushBorderDefault}" />
                             <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="RootBorder" Property="Background" Value="#2D3752" />
+                            <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource BrushSurfacePressed}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.35" />
@@ -245,11 +245,11 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="RootBorder" Property="Background" Value="#252C40" />
+                            <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
                             <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="RootBorder" Property="Background" Value="#303952" />
+                            <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource BrushSurfacePressed}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -304,8 +304,8 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="RootBorder" Property="Background" Value="#1C2233" />
-                            <Setter TargetName="RootBorder" Property="BorderBrush" Value="#29324A" />
+                            <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                            <Setter TargetName="RootBorder" Property="BorderBrush" Value="{DynamicResource BrushBorderDefault}" />
                             <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -319,7 +319,7 @@
         <Setter Property="Background" Value="{DynamicResource BrushInputBg}" />
         <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}" />
         <Setter Property="CaretBrush" Value="{DynamicResource BrushCyanSoft}" />
-        <Setter Property="SelectionBrush" Value="#7C3AED" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource BrushPurple}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderDefault}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
@@ -361,8 +361,8 @@
                             <Setter TargetName="RootBorder" Property="BorderBrush" Value="{DynamicResource BrushBorderStrong}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="RootBorder" Property="BorderBrush" Value="{DynamicResource BrushPurpleHover}" />
-                            <Setter TargetName="RootBorder" Property="Background" Value="#121724" />
+                            <Setter TargetName="RootBorder" Property="BorderBrush" Value="{DynamicResource BrushBorderFocus}" />
+                            <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource BrushSurfaceElevated}" />
                         </Trigger>
                         <Trigger Property="IsReadOnly" Value="True">
                             <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}" />
@@ -391,12 +391,12 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="ItemBorder" Property="Background" Value="#242C42" />
+                            <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
                             <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="ItemBorder" Property="Background" Value="#337C3AED" />
-                            <Setter Property="Foreground" Value="#FFFFFF" />
+                            <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource BrushNavActive}" />
+                            <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -478,8 +478,8 @@
                             <Border x:Name="DropDownBorder"
                                     MinWidth="{TemplateBinding ActualWidth}"
                                     MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                                    Background="#151A27"
-                                    BorderBrush="#333E5C"
+                                    Background="{DynamicResource BrushSurfaceElevated}"
+                                    BorderBrush="{DynamicResource BrushBorderDefault}"
                                     BorderThickness="1"
                                     CornerRadius="9"
                                     Padding="2,4">
@@ -514,15 +514,15 @@
                                 Width="40"
                                 Height="22"
                                 CornerRadius="11"
-                                Background="#232A3E"
-                                BorderBrush="#333D58"
+                                Background="{DynamicResource BrushSurfacePressed}"
+                                BorderBrush="{DynamicResource BrushBorderDefault}"
                                 BorderThickness="1"
                                 VerticalAlignment="Center">
                             <Border x:Name="Knob"
                                     Width="16"
                                     Height="16"
                                     CornerRadius="8"
-                                    Background="#94A3B8"
+                                    Background="{DynamicResource BrushTextMuted}"
                                     HorizontalAlignment="Left"
                                     VerticalAlignment="Center"
                                     Margin="2,0,0,0" />
@@ -566,7 +566,7 @@
                                 Height="18"
                                 CornerRadius="5"
                                 Background="{DynamicResource BrushInputBg}"
-                                BorderBrush="#3A4563"
+                                BorderBrush="{DynamicResource BrushBorderDefault}"
                                 BorderThickness="1.5">
                             <Path x:Name="CheckMark"
                                   Data="{StaticResource IconCheck}"
@@ -602,8 +602,8 @@
 
     <!-- Dark Floating ContextMenu & MenuItem -->
     <Style x:Key="ModernContextMenuStyle" TargetType="ContextMenu">
-        <Setter Property="Background" Value="#161C2B" />
-        <Setter Property="BorderBrush" Value="#313B57" />
+        <Setter Property="Background" Value="{DynamicResource BrushSurfaceElevated}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderDefault}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="5" />
         <Setter Property="HasDropShadow" Value="True" />
@@ -654,8 +654,8 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="ItemBorder" Property="Background" Value="#2A324B" />
-                            <Setter Property="Foreground" Value="#FFFFFF" />
+                            <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                            <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4" />
@@ -672,7 +672,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Separator">
-                    <Border Height="1" Background="#262F45" />
+                    <Border Height="1" Background="{DynamicResource BrushBorderSubtle}" />
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -694,7 +694,7 @@
                                 Height="17"
                                 CornerRadius="8.5"
                                 Background="{DynamicResource BrushInputBg}"
-                                BorderBrush="#3A4563"
+                                BorderBrush="{DynamicResource BrushBorderDefault}"
                                 BorderThickness="1.5">
                             <Ellipse x:Name="InnerDot"
                                      Width="7"
@@ -817,12 +817,12 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="NavBorder" Property="Background" Value="#1A2234" />
+                            <Setter TargetName="NavBorder" Property="Background" Value="{DynamicResource BrushNavHover}" />
                             <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="NavBorder" Property="Background" Value="#257C3AED" />
-                            <Setter TargetName="NavBorder" Property="BorderBrush" Value="#558B5CF6" />
+                            <Setter TargetName="NavBorder" Property="Background" Value="{DynamicResource BrushNavActive}" />
+                            <Setter TargetName="NavBorder" Property="BorderBrush" Value="{DynamicResource BrushBorderSubtle}" />
                             <Setter TargetName="ActiveBar" Property="Visibility" Value="Visible" />
                             <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}" />
                             <Setter Property="FontWeight" Value="SemiBold" />
@@ -859,7 +859,7 @@
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Pill" Property="Background" Value="{DynamicResource BrushPrimaryButton}" />
-                            <Setter TargetName="Pill" Property="BorderBrush" Value="#66A78BFA" />
+                            <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource BrushBorderFocus}" />
                             <Setter Property="Foreground" Value="#FFFFFF" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -870,11 +870,12 @@
 
     <!-- v2.0 Dashboard / Metric Card Container -->
     <Style x:Key="StatCardBorderStyle" TargetType="Border">
-        <Setter Property="Background" Value="{StaticResource BrushCardBackground}" />
+        <Setter Property="Background" Value="{DynamicResource BrushSurface}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderSubtle}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="CornerRadius" Value="14" />
         <Setter Property="Padding" Value="16,14" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
     </Style>
 
     <!-- v2.0 Modern Progress Bar -->
@@ -883,7 +884,7 @@
         <Setter Property="Minimum" Value="0" />
         <Setter Property="Maximum" Value="100" />
         <Setter Property="Foreground" Value="{DynamicResource BrushAccentGradient}" />
-        <Setter Property="Background" Value="#1B2131" />
+        <Setter Property="Background" Value="{DynamicResource BrushSurfacePressed}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ProgressBar">

@@ -50,6 +50,8 @@
     <SolidColorBrush x:Key="BrushBgDeep" Color="{StaticResource ColorBgDeep}" />
     <SolidColorBrush x:Key="BrushBgBase" Color="{StaticResource ColorBgBase}" />
     <SolidColorBrush x:Key="BrushBgShell" Color="{StaticResource ColorBgShell}" />
+    <SolidColorBrush x:Key="BrushBgCard" Color="{StaticResource ColorBgCard}" />
+    <SolidColorBrush x:Key="BrushBgSurface" Color="{StaticResource ColorBgSurface}" />
     <SolidColorBrush x:Key="BrushSurface" Color="{StaticResource ColorSurface}" />
     <SolidColorBrush x:Key="BrushSurfaceElevated" Color="{StaticResource ColorSurfaceElevated}" />
     <SolidColorBrush x:Key="BrushSurfaceHover" Color="{StaticResource ColorSurfaceHover}" />
@@ -154,6 +156,35 @@
         <GradientStop Color="#1E1721" Offset="0.0" />
         <GradientStop Color="#16121A" Offset="1.0" />
     </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="BrushWindowBackground" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#090C12" Offset="0.0" />
+        <GradientStop Color="#0E1220" Offset="0.5" />
+        <GradientStop Color="#0B0F18" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="BrushSidebarGlass" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#121827" Offset="0.0" />
+        <GradientStop Color="#101521" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <SolidColorBrush x:Key="BrushNavHover" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="BrushNavActive" Color="#227C3AED" />
+    <SolidColorBrush x:Key="BrushNavActiveIndicator" Color="#8B5CF6" />
+
+    <SolidColorBrush x:Key="BrushScrollThumb" Color="#3A4560" />
+    <SolidColorBrush x:Key="BrushScrollThumbHover" Color="#566380" />
+
+    <SolidColorBrush x:Key="BrushSelection" Color="#C8402A68" />
+    <SolidColorBrush x:Key="BrushSelectionHover" Color="#A84C3578" />
+    <SolidColorBrush x:Key="BrushSelectionBorder" Color="#8B5CF6" />
+    <SolidColorBrush x:Key="BrushListRowHover" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="BrushListRowSelected" Color="#1E7C3AED" />
+
+    <SolidColorBrush x:Key="BrushBadgeBasicBg" Color="#243B82F6" />
+    <SolidColorBrush x:Key="BrushBadgeBasicFg" Color="#60A5FA" />
+    <SolidColorBrush x:Key="BrushBadgeAdvancedBg" Color="#24A855F7" />
+    <SolidColorBrush x:Key="BrushBadgeAdvancedFg" Color="#C084FC" />
 
     <!-- Font Families -->
     <FontFamily x:Key="AppFontFamily">Segoe UI Variable Text, Segoe UI, Arial</FontFamily>

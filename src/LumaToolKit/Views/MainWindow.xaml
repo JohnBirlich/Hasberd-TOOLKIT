@@ -8,7 +8,7 @@
         Height="820"
         MinWidth="960"
         MinHeight="620"
-        Background="{DynamicResource BrushBgDeep}"
+        Background="{DynamicResource BrushWindowBackground}"
         Foreground="{DynamicResource BrushTextPrimary}"
         FontFamily="{StaticResource AppFontFamily}"
         WindowStyle="None"
@@ -38,7 +38,7 @@
         </Style>
     </Window.Style>
 
-    <Grid Background="{DynamicResource BrushBgDeep}">
+    <Grid Background="{DynamicResource BrushWindowBackground}">
         <Grid.RowDefinitions>
             <RowDefinition Height="42" />
             <RowDefinition Height="1" />
@@ -46,7 +46,7 @@
         </Grid.RowDefinitions>
 
         <!-- Custom Modern Title Bar -->
-        <Grid Grid.Row="0" Background="{DynamicResource BrushBgDeep}">
+        <Grid Grid.Row="0" Background="Transparent">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -57,10 +57,10 @@
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
                 <Image Source="pack://application:,,,/Assets/luma-256.png" Width="21" Height="21" Margin="0,0,9,0" RenderOptions.BitmapScalingMode="HighQuality" />
                 <TextBlock Text="Luma-ToolKit" FontFamily="{StaticResource AppDisplayFontFamily}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource BrushTextPrimary}" VerticalAlignment="Center" />
-                <Border CornerRadius="4" Padding="5,1" Margin="8,0,0,0" Background="#247C3AED" VerticalAlignment="Center">
+                <Border CornerRadius="4" Padding="5,1" Margin="8,0,0,0" Background="{DynamicResource BrushPurpleDim}" VerticalAlignment="Center">
                     <TextBlock Text="{Binding AppVersion}" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource BrushPurpleSoft}" />
                 </Border>
-                <TextBlock Text="Portable Launcher &amp; Install Manager" FontSize="11" Foreground="{DynamicResource BrushTextSubtle}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                <TextBlock Text="Портативный лаунчер и менеджер установки" FontSize="11" Foreground="{DynamicResource BrushTextSubtle}" VerticalAlignment="Center" Margin="10,0,0,0" />
             </StackPanel>
 
             <!-- Live Profile Switcher + USB Pill (interactive in chrome) -->
@@ -121,7 +121,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- LEFT SIDEBAR -->
-            <Grid Grid.Column="0" Background="{DynamicResource BrushBgShell}">
+            <Grid Grid.Column="0" Background="{DynamicResource BrushSidebarGlass}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
@@ -130,7 +130,7 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="4,6,4,10">
                     <StackPanel>
                         <!-- OVERVIEW -->
-                        <TextBlock Text="OVERVIEW" Style="{StaticResource SidebarSectionLabelStyle}" Margin="12,6,12,4" />
+                        <TextBlock Text="ОБЗОР" Style="{StaticResource SidebarSectionLabelStyle}" Margin="12,6,12,4" />
                         <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavRadioStyle}"
                                      IsChecked="{Binding ActiveSection, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=Overview, Mode=OneWay}"
                                      Command="{Binding NavigateCommand}" CommandParameter="Overview">
@@ -142,7 +142,7 @@
 
 
                         <!-- APPLICATIONS -->
-                        <TextBlock Text="APPLICATIONS" Style="{StaticResource SidebarSectionLabelStyle}" />
+                        <TextBlock Text="ПРИЛОЖЕНИЯ" Style="{StaticResource SidebarSectionLabelStyle}" />
                         <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavRadioStyle}"
                                      IsChecked="{Binding ActiveSection, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=Catalog, Mode=OneWay}"
                                      Command="{Binding NavigateCommand}" CommandParameter="Catalog">
@@ -197,8 +197,31 @@
                         </RadioButton>
 
 
+                        <!-- Категории профиля (как было) -->
+                        <Expander Header="Категории приложений" IsExpanded="False" Margin="8,4,8,2" Foreground="{DynamicResource BrushTextMuted}" FontSize="11">
+                            <ItemsControl ItemsSource="{Binding Categories}" Margin="0,2,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource SidebarUtilityButtonStyle}" Padding="8,5" Margin="0,1"
+                                                Command="{Binding DataContext.SelectCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}}"
+                                                CommandParameter="{Binding}">
+                                            <Grid>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Data="{Binding IconKey, Converter={StaticResource ResourceKeyToGeometryConverter}}"
+                                                          Fill="{Binding AccentHex, Converter={StaticResource HexToBrushConverter}}"
+                                                          Width="12" Height="12" Stretch="Uniform" Margin="0,0,8,0" />
+                                                    <TextBlock Text="{Binding DisplayName}" FontSize="11.5" />
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding Count}" HorizontalAlignment="Right" FontSize="10" Foreground="{DynamicResource BrushTextSubtle}" />
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Expander>
+
                         <!-- INSTALLATION -->
-                        <TextBlock Text="INSTALLATION" Style="{StaticResource SidebarSectionLabelStyle}" />
+                        <TextBlock Text="УСТАНОВКА" Style="{StaticResource SidebarSectionLabelStyle}" />
                         <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavRadioStyle}"
                                      IsChecked="{Binding ActiveSection, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=InstallCenter, Mode=OneWay}"
                                      Command="{Binding NavigateCommand}" CommandParameter="InstallCenter">
@@ -215,7 +238,7 @@
                                     <Path Data="{StaticResource IconQueue}" Fill="{DynamicResource BrushCyanSoft}" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0" />
                                     <TextBlock Text="Очередь установки" />
                                 </StackPanel>
-                                <Border HorizontalAlignment="Right" CornerRadius="8" Padding="5,0" Background="#267C3AED"
+                                <Border HorizontalAlignment="Right" CornerRadius="8" Padding="5,0" Background="{DynamicResource BrushPurpleDim}"
                                         Visibility="{Binding QueueCount, Converter={StaticResource PositiveIntToVisibilityConverter}}">
                                     <TextBlock Text="{Binding QueueCount}" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource BrushPurpleSoft}" />
                                 </Border>
@@ -231,13 +254,13 @@
                         </RadioButton>
 
                         <!-- MANAGEMENT -->
-                        <TextBlock Text="MANAGEMENT" Style="{StaticResource SidebarSectionLabelStyle}" />
+                        <TextBlock Text="УПРАВЛЕНИЕ" Style="{StaticResource SidebarSectionLabelStyle}" />
                         <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavRadioStyle}"
                                      IsChecked="{Binding ActiveSection, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=Sources, Mode=OneWay}"
                                      Command="{Binding NavigateCommand}" CommandParameter="Sources">
                             <StackPanel Orientation="Horizontal">
                                 <Path Data="{StaticResource IconLink}" Fill="#34D399" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0" />
-                                <TextBlock Text="Источники (sources)" />
+                                <TextBlock Text="Источники" />
                             </StackPanel>
                         </RadioButton>
                         <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavRadioStyle}"
@@ -259,12 +282,12 @@
                                 Command="{Binding OpenAddAppsGuideCommand}">
                             <StackPanel Orientation="Horizontal">
                                 <Path Data="{StaticResource IconLog}" Fill="#34D399" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0" />
-                                <TextBlock Text="Как добавить свои apps" FontSize="12.5" />
+                                <TextBlock Text="Как добавить программы" FontSize="12.5" />
                             </StackPanel>
                         </Button>
 
                         <!-- SYSTEM -->
-                        <TextBlock Text="SYSTEM" Style="{StaticResource SidebarSectionLabelStyle}" />
+                        <TextBlock Text="СИСТЕМА" Style="{StaticResource SidebarSectionLabelStyle}" />
                         <Button Style="{StaticResource SidebarUtilityButtonStyle}" Margin="6,1" Padding="10,7"
                                 Command="{Binding AuditAllDrivesCommand}">
                             <StackPanel Orientation="Horizontal">
@@ -284,7 +307,7 @@
                             <Grid>
                                 <StackPanel Orientation="Horizontal">
                                     <Path Data="{StaticResource IconLog}" Fill="#94A3B8" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0" />
-                                    <TextBlock Text="Логи (Data/Logs)" FontSize="12.5" />
+                                    <TextBlock Text="Логи" FontSize="12.5" />
                                 </StackPanel>
                                 <Border HorizontalAlignment="Right" CornerRadius="8" Padding="5,0" Background="#36EF4444"
                                         Visibility="{Binding SessionErrorCount, Converter={StaticResource PositiveIntToVisibilityConverter}}">
@@ -377,12 +400,12 @@
                         Visibility="{Binding HasWarningBanner, Converter={StaticResource BoolToVisibilityConverter}}">
                     <Grid>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Path Data="{StaticResource IconWarning}" Fill="#FBBF24" Width="14" Height="14" Stretch="Uniform" Margin="0,0,8,0" />
-                            <TextBlock Text="{Binding WarningBanner}" Foreground="#FEF3C7" FontSize="11.5" TextWrapping="Wrap" />
+                            <Path Data="{StaticResource IconWarning}" Fill="#F59E0B" Width="14" Height="14" Stretch="Uniform" Margin="0,0,8,0" />
+                            <TextBlock Text="{Binding WarningBanner}" Foreground="{DynamicResource BrushTextPrimary}" FontSize="11.5" TextWrapping="Wrap" />
                         </StackPanel>
                         <Button HorizontalAlignment="Right" Style="{StaticResource GhostIconButtonStyle}" Width="24" Height="24"
                                 Command="{Binding DismissWarningCommand}" ToolTip="Скрыть">
-                            <Path Data="{StaticResource IconClose}" Fill="#FDE68A" Width="9" Height="9" Stretch="Uniform" />
+                            <Path Data="{StaticResource IconClose}" Fill="{DynamicResource BrushTextSecondary}" Width="9" Height="9" Stretch="Uniform" />
                         </Button>
                     </Grid>
                 </Border>
