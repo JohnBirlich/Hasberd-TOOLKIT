@@ -295,4 +295,11 @@
         M16,14 H18 V12 H20 V14 H22 V16 H20 V18 H18 V16 H16 Z
     </StreamGeometry>
 
+    <!-- Tweaker / tuning sliders -->
+    <StreamGeometry x:Key="IconTweaker">
+        M3,6 H7 V4 H9 V8 H7 V6 H3 Z M13,5 H21 V7 H13 Z
+        M3,11 H15 V9 H17 V13 H15 V11 H3 Z M19,11 H21 V13 H19 Z
+        M3,18 H7 V16 H9 V20 H7 V18 H3 Z M13,17 H21 V19 H13 Z
+    </StreamGeometry>
+
 </ResourceDictionary>
