@@ -151,8 +151,9 @@ public static class UsbHierarchyCatalog
 
     /// <summary>
     /// Returns the complete ordered list of relative directories under a drive root (e.g. G:\ or C:\),
-    /// including base folders, all 52 built-in program leaf folders (Installer/Portable/Package), Runtimes, Drivers,
+    /// including base folders, all 52 built-in program leaf folders (Installer/Portable/Package), Runtimes,
     /// Scripts, and any extra folders referenced by custom applications in apps.json.
+    /// Drivers are intentionally excluded from auto-creation (manual only).
     /// </summary>
     public static IReadOnlyList<string> GetExpectedRelativeFolders(
         FolderPathOverrides? overrides = null,
@@ -221,8 +222,8 @@ public static class UsbHierarchyCatalog
             Add(r);
             Add($"{r}/{cfg.VcRuntimesSubfolder}");
 
-            Add(d);
-            foreach (string sub in DriverSubfolders) Add($"{d}/{sub}");
+            // Drivers are NOT auto-created (user requested manual-only).
+            // The Drivers page still browses/opens them if the user creates them manually.
 
             Add(s);
         }

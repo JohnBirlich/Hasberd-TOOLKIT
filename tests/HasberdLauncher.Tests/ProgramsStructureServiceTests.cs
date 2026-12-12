@@ -77,7 +77,7 @@ public sealed class ProgramsStructureServiceTests : IDisposable
         Assert.True(Directory.Exists(Path.Combine(driveC, "Programs", "Advanced", "Development", "VSCode", "Installer")));
         Assert.True(Directory.Exists(Path.Combine(driveC, "Programs", "Advanced", "Utilities", "MyCustomTool", "Portable")));
         Assert.True(Directory.Exists(Path.Combine(driveC, "Runtimes", "Visual-C-Runtimes-All-in-One-Jul-2025")));
-        Assert.True(Directory.Exists(Path.Combine(driveC, "Drivers", "WiFi")));
+        Assert.False(Directory.Exists(Path.Combine(driveC, "Drivers")));
         Assert.True(Directory.Exists(Path.Combine(driveC, "Scripts")));
         Assert.True(File.Exists(Path.Combine(driveC, "Programs", "HOW_TO_ADD_APPS.txt")));
 
