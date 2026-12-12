@@ -1,0 +1,99 @@
+<UserControl x:Class="HasberdLauncher.Views.Pages.TweakerPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,18,24,24">
+        <StackPanel>
+            <!-- Script Status Card -->
+            <Border Style="{StaticResource StatCardBorderStyle}" BorderBrush="#44F59E0B" Margin="0,0,0,16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,18,0">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                            <TextBlock Text="Win10Tweaker — настройки Windows 10/11" FontSize="17" FontWeight="Bold" Foreground="{StaticResource BrushTextPrimary}" />
+                            <Border CornerRadius="6" Padding="8,2" Margin="10,0,0,0" Background="#22F59E0B" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding TweakerStatusBadgeText}" FontSize="10.5" FontWeight="Bold"
+                                           Foreground="{Binding TweakerStatusAccentHex, Converter={StaticResource HexToBrushConverter}}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{Binding TweakerStatusSummary}" FontSize="12.5" Foreground="{StaticResource BrushTextSecondary}" TextWrapping="Wrap" />
+                        <TextBlock FontFamily="{StaticResource AppMonoFontFamily}" FontSize="11" Foreground="{StaticResource BrushTextSubtle}" Margin="0,5,0,0" TextWrapping="Wrap">
+                            <Run Text="Скрипт: " />
+                            <Run Text="{Binding TweakerScriptRelativePath, Mode=OneWay}" />
+                            <Run Text=" · Размер: " />
+                            <Run Text="{Binding TweakerScriptSizeText, Mode=OneWay}" />
+                        </TextBlock>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource PrimaryButtonStyle}" Padding="14,8" Margin="0,0,6,0"
+                                    Command="{Binding RunTweakerCommand}" Content="Запустить твикер" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,8" Margin="0,0,6,0"
+                                    Command="{Binding RefreshTweakerCommand}" Content="Проверить" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,8"
+                                    Command="{Binding OpenScriptsFolderCommand}" Content="Папка Scripts/" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11" Margin="0,0,6,0"
+                                    Command="{Binding OpenTweakerScriptCommand}" Content="Открыть скрипт" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11" Margin="0,0,6,0"
+                                    Command="{Binding OpenTweakerScriptFolderCommand}" Content="Показать в проводнике" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11"
+                                    Command="{Binding DeployTweakerScriptCommand}" Content="Развернуть в Scripts/" />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Safety Notice -->
+            <Border Style="{StaticResource StatCardBorderStyle}" BorderBrush="#66F59E0B" Background="#14F59E0B" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Перед запуском" FontSize="13.5" FontWeight="SemiBold" Foreground="#FBBF24" Margin="0,0,0,6" />
+                    <TextBlock FontSize="11.5" Foreground="#FDE68A" TextWrapping="Wrap" Margin="0,0,0,2"
+                               Text="• Скрипт изменяет настройки Windows (реестр, службы, параметры питания/загрузки). Запускайте только если понимаете последствия." />
+                    <TextBlock FontSize="11.5" Foreground="#FDE68A" TextWrapping="Wrap" Margin="0,0,0,2"
+                               Text="• Win10Tweaker сам запрашивает права администратора, ведёт резервную копию в %LOCALAPPDATA%\Win10Tweaker и умеет откатывать обычные твики (пункт [R] внутри твикера)." />
+                    <TextBlock FontSize="11.5" Foreground="#FDE68A" TextWrapping="Wrap" Margin="0,0,0,2"
+                               Text="• Опасные пункты (Defender/SmartScreen/UAC/подписи драйверов/Windows Update) вынесены в отдельный раздел и не применяются массово." />
+                    <TextBlock FontSize="11.5" Foreground="#FDE68A" TextWrapping="Wrap"
+                               Text="• Рекомендуется создать точку восстановления Windows перед массовыми изменениями. Скрипт запускается на целевом ПК и работает автономно." />
+                </StackPanel>
+            </Border>
+
+            <!-- Last run note -->
+            <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,16"
+                    Visibility="{Binding HasTweakerLastResult, Converter={StaticResource BoolToVisibilityConverter}}">
+                <StackPanel>
+                    <TextBlock Text="Последнее действие" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource BrushTextPrimary}" Margin="0,0,0,4" />
+                    <TextBlock Text="{Binding TweakerLastResultSummary}" FontSize="11.5" Foreground="{StaticResource BrushTextSecondary}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- Script Preview -->
+            <Border Style="{StaticResource StatCardBorderStyle}">
+                <StackPanel>
+                    <TextBlock Text="Предпросмотр скрипта (только чтение)" FontSize="13.5" FontWeight="SemiBold"
+                               Foreground="{StaticResource BrushTextPrimary}" Margin="0,0,0,4" />
+                    <TextBlock Text="Скрипт поставляется вместе с инструментарием. Перед запуском можно ознакомиться с содержимым или открыть его в редакторе."
+                               FontSize="11" Foreground="{StaticResource BrushTextMuted}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <TextBox Text="{Binding TweakerScriptPreview, Mode=OneWay}"
+                             IsReadOnly="True"
+                             AcceptsReturn="True"
+                             TextWrapping="NoWrap"
+                             HorizontalScrollBarVisibility="Auto"
+                             VerticalScrollBarVisibility="Auto"
+                             Height="420"
+                             FontFamily="{StaticResource AppMonoFontFamily}"
+                             FontSize="11"
+                             Background="#0B0E15"
+                             Foreground="#CBD5E1"
+                             BorderBrush="{StaticResource BrushBorderSubtle}"
+                             Padding="10" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

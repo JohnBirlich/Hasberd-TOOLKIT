@@ -128,7 +128,7 @@ $CanonicalFolders = @(
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $PropsFile = Join-Path $RepoRoot "Directory.Build.props"
-$ToolkitVersion = "2.2.1"
+$ToolkitVersion = "2.3.0"
 if (Test-Path $PropsFile) {
     [xml]$propsXml = Get-Content -Path $PropsFile -Encoding UTF8
     $parsedVer = ($propsXml.Project.PropertyGroup.HasberdVersion | Select-Object -First 1)

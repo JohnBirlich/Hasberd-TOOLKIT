@@ -14,5 +14,6 @@ public enum AppSection
     Sources = 6,
     ManageApps = 7,
     Drivers = 8,
-    VcRuntimes = 9
+    VcRuntimes = 9,
+    Tweaker = 10
 }

@@ -90,6 +90,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private string _vcLastResultSummary = string.Empty;
     private string? _vcLastSavedLogPath;
 
+    // Tweaker
+    private const string TweakerScriptFileName = "Win10Tweaker.cmd";
+    private string _tweakerScriptPath = string.Empty;
+    private string _tweakerScriptRelativePath = "../Scripts/" + TweakerScriptFileName;
+    private bool _tweakerScriptExists;
+    private string _tweakerScriptSizeText = "—";
+    private string _tweakerScriptPreview = string.Empty;
+    private string _tweakerStatusBadgeText = "Не найден";
+    private string _tweakerStatusAccentHex = "#F59E0B";
+    private string _tweakerStatusSummary = "Скрипт Win10Tweaker.cmd не найден в папке Scripts/.";
+    private string _tweakerLastResultSummary = string.Empty;
+
     // Dashboard / USB status
     private bool _isDriveAvailable = true;
     private string _driveBadgeText = "USB";
@@ -290,6 +302,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OpenDriverItemFolderCommand = new RelayCommand<DriverFileInfo>(OpenDriverItemFolder);
         OpenScriptsFolderCommand = new RelayCommand(() => OpenFolderOrCreate(_paths.ScriptsDirectory, "Scripts"));
 
+        // Tweaker
+        RefreshTweakerCommand = new RelayCommand(RefreshTweaker);
+        RunTweakerCommand = new RelayCommand(RunTweaker);
+        OpenTweakerScriptCommand = new RelayCommand(OpenTweakerScript);
+        OpenTweakerScriptFolderCommand = new RelayCommand(OpenTweakerScriptFolder);
+        DeployTweakerScriptCommand = new RelayCommand(DeployTweakerScript);
+
         // System / Utilities / Dialogs
         RefreshCommand = new RelayCommand(() => RefreshAll(showToast: true, reloadIcons: true));
         OpenSettingsCommand = new RelayCommand(OpenSettings);
@@ -369,6 +388,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         AppSection.ManageApps => "Управление каталогом apps.json",
         AppSection.Drivers => "Драйверы и скрипты",
         AppSection.VcRuntimes => "Visual C++ Runtimes All-in-One",
+        AppSection.Tweaker => "Твикер Windows 10/11",
         _ => "HASBERD TOOLKIT"
     };
 
@@ -384,6 +404,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         AppSection.ManageApps => $"Полный каталог: {_allCards.Count} записей (Shared, Basic, Advanced) · относительные пути",
         AppSection.Drivers => $"Папки ../Drivers/ ({DriverFilesCount} файлов) и ../Scripts/ ({ScriptFilesCount} файлов)",
         AppSection.VcRuntimes => "Инспекция и безопасный запуск Runtimes/Visual-C-Runtimes-All-in-One-Jul-2025/install_all.bat",
+        AppSection.Tweaker => "Win10Tweaker.cmd — интерактивный твикер с резервным копированием и откатом",
         _ => string.Empty
     };
 
@@ -803,6 +824,69 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    // Tweaker
+    public string TweakerScriptPath
+    {
+        get => _tweakerScriptPath;
+        private set => SetProperty(ref _tweakerScriptPath, value);
+    }
+
+    public string TweakerScriptRelativePath
+    {
+        get => _tweakerScriptRelativePath;
+        private set => SetProperty(ref _tweakerScriptRelativePath, value);
+    }
+
+    public bool TweakerScriptExists
+    {
+        get => _tweakerScriptExists;
+        private set => SetProperty(ref _tweakerScriptExists, value);
+    }
+
+    public string TweakerScriptSizeText
+    {
+        get => _tweakerScriptSizeText;
+        private set => SetProperty(ref _tweakerScriptSizeText, value);
+    }
+
+    public string TweakerScriptPreview
+    {
+        get => _tweakerScriptPreview;
+        private set => SetProperty(ref _tweakerScriptPreview, value);
+    }
+
+    public string TweakerStatusBadgeText
+    {
+        get => _tweakerStatusBadgeText;
+        private set => SetProperty(ref _tweakerStatusBadgeText, value);
+    }
+
+    public string TweakerStatusAccentHex
+    {
+        get => _tweakerStatusAccentHex;
+        private set => SetProperty(ref _tweakerStatusAccentHex, value);
+    }
+
+    public string TweakerStatusSummary
+    {
+        get => _tweakerStatusSummary;
+        private set => SetProperty(ref _tweakerStatusSummary, value);
+    }
+
+    public string TweakerLastResultSummary
+    {
+        get => _tweakerLastResultSummary;
+        private set
+        {
+            if (SetProperty(ref _tweakerLastResultSummary, value))
+            {
+                OnPropertyChanged(nameof(HasTweakerLastResult));
+            }
+        }
+    }
+
+    public bool HasTweakerLastResult => !string.IsNullOrWhiteSpace(TweakerLastResultSummary);
+
     // Dashboard / Profile statistics
     public int TotalCatalogCount => _allCards.Count;
 
@@ -1068,6 +1152,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public ICommand OpenDriverItemFolderCommand { get; }
     public ICommand OpenScriptsFolderCommand { get; }
 
+    public ICommand RefreshTweakerCommand { get; }
+    public ICommand RunTweakerCommand { get; }
+    public ICommand OpenTweakerScriptCommand { get; }
+    public ICommand OpenTweakerScriptFolderCommand { get; }
+    public ICommand DeployTweakerScriptCommand { get; }
+
     public ICommand RefreshCommand { get; }
     public ICommand OpenSettingsCommand { get; }
     public ICommand OpenLogsCommand { get; }
@@ -1147,6 +1237,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             RefreshHistory();
             RefreshVcRuntimes();
             RefreshDriversAndScripts();
+            RefreshTweaker();
             RefreshDriveStatus(checkAvailabilityOnReconnect: false);
             OnPropertyChanged(nameof(TotalCatalogCount));
 
@@ -1242,6 +1333,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             if (section == AppSection.InstallHistory) RefreshHistory();
             else if (section == AppSection.VcRuntimes) RefreshVcRuntimes();
             else if (section == AppSection.Drivers) RefreshDriversAndScripts();
+            else if (section == AppSection.Tweaker) RefreshTweaker();
             else if (section == AppSection.Sources) { SyncSourcesLinkedCards(); ApplySourcesFilter(); }
             else if (section == AppSection.ManageApps) ApplyManageFilter();
         }
@@ -2843,6 +2935,226 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    // --- Tweaker ---
+
+    private string ResolveTweakerScriptPath()
+    {
+        string primary = Path.Combine(_paths.ScriptsDirectory, TweakerScriptFileName);
+        if (File.Exists(primary))
+        {
+            return primary;
+        }
+
+        // Fallbacks for alternate names users may place in Scripts/.
+        string bat = Path.Combine(_paths.ScriptsDirectory, "Win10Tweaker.bat");
+        if (File.Exists(bat))
+        {
+            return bat;
+        }
+
+        return primary;
+    }
+
+    private void RefreshTweaker()
+    {
+        string path = ResolveTweakerScriptPath();
+        TweakerScriptPath = path;
+        TweakerScriptRelativePath = _paths.ToPortablePath(path).Path;
+        TweakerScriptExists = File.Exists(path);
+
+        if (!TweakerScriptExists)
+        {
+            TweakerScriptSizeText = "—";
+            TweakerStatusBadgeText = "Не найден";
+            TweakerStatusAccentHex = "#F59E0B";
+            TweakerStatusSummary = "Скрипт Win10Tweaker.cmd не найден в папке Scripts/. Разверните встроенный скрипт или скопируйте файл вручную в ../Scripts/.";
+            TweakerScriptPreview = "Скрипт не найден." + Environment.NewLine + Environment.NewLine +
+                "Ожидаемый путь: " + TweakerScriptRelativePath + Environment.NewLine + Environment.NewLine +
+                "Нажмите «Развернуть в Scripts/», чтобы создать Win10Tweaker.cmd из встроенного шаблона инструментария.";
+            return;
+        }
+
+        try
+        {
+            var fileInfo = new FileInfo(path);
+            TweakerScriptSizeText = ByteSizeFormatter.Format(fileInfo.Length);
+            TweakerStatusBadgeText = "Готов";
+            TweakerStatusAccentHex = "#10B981";
+            TweakerStatusSummary =
+                "Интерактивный твикер для Windows 10/11. Сам запрашивает права администратора, сохраняет резервную копию настроек и поддерживает откат.";
+
+            string content = File.ReadAllText(path, Encoding.UTF8);
+            const int maxPreviewChars = 60_000;
+            TweakerScriptPreview = content.Length > maxPreviewChars
+                ? content[..maxPreviewChars] + Environment.NewLine + "... (предпросмотр обрезан)"
+                : content;
+        }
+        catch (Exception ex)
+        {
+            TweakerScriptSizeText = "—";
+            TweakerStatusBadgeText = "Ошибка чтения";
+            TweakerStatusAccentHex = "#EF4444";
+            TweakerStatusSummary = "Не удалось прочитать скрипт: " + ex.Message;
+            TweakerScriptPreview = string.Empty;
+        }
+    }
+
+    private void RunTweaker()
+    {
+        string path = ResolveTweakerScriptPath();
+        if (!File.Exists(path))
+        {
+            _dialogs.ShowMessage(
+                "Скрипт твикера не найден",
+                "Win10Tweaker.cmd отсутствует в папке Scripts/.",
+                "Ожидаемый путь:\n" + path + "\n\nНажмите «Развернуть в Scripts/», чтобы создать скрипт из встроенного шаблона, или скопируйте файл вручную.",
+                DialogTone.Warning);
+            RefreshTweaker();
+            return;
+        }
+
+        bool confirmed = _dialogs.ShowConfirm(
+            "Запустить Win10Tweaker?",
+            "Скрипт будет запущен на этом ПК и запросит права администратора.",
+            "Файл: " + path + "\n\n" +
+            "Win10Tweaker изменяет настройки Windows (реестр, службы, питание/загрузка, политики). " +
+            "Перед массовыми изменениями рекомендуется создать точку восстановления. " +
+            "Сам скрипт ведёт резервную копию и содержит пункт отката [R].\n\n" +
+            "Запуск выполняется только по вашему подтверждению.",
+            "Запустить твикер",
+            "Отмена");
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = path,
+                WorkingDirectory = Path.GetDirectoryName(path) ?? _paths.ScriptsDirectory,
+                UseShellExecute = true
+            };
+
+            Process.Start(psi);
+            TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] Запущен {Path.GetFileName(path)}.";
+            _logger.Info("Tweaker", $"Запущен скрипт твикера: {path}");
+            ShowToast("Win10Tweaker запущен.", "#10B981");
+        }
+        catch (Exception ex)
+        {
+            TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] Ошибка запуска: {ex.Message}";
+            _logger.Error("Tweaker", $"Не удалось запустить Win10Tweaker: {ex.Message}", ex);
+            _dialogs.ShowMessage(
+                "Не удалось запустить твикер",
+                "Ошибка при запуске Win10Tweaker.cmd.",
+                ex.Message,
+                DialogTone.Error);
+        }
+    }
+
+    private void OpenTweakerScript()
+    {
+        string path = ResolveTweakerScriptPath();
+        if (!File.Exists(path))
+        {
+            ShowToast("Скрипт Win10Tweaker.cmd не найден.", "#F59E0B");
+            return;
+        }
+
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = "notepad.exe",
+                Arguments = "\"" + path + "\"",
+                UseShellExecute = true
+            };
+            Process.Start(psi);
+        }
+        catch (Exception ex)
+        {
+            _logger.Warn("Tweaker", $"Не удалось открыть скрипт в редакторе: {ex.Message}");
+            _launcher.OpenFolderInExplorer(Path.GetDirectoryName(path) ?? _paths.ScriptsDirectory, path, out _);
+        }
+    }
+
+    private void OpenTweakerScriptFolder()
+    {
+        string path = ResolveTweakerScriptPath();
+        if (File.Exists(path))
+        {
+            _launcher.OpenFolderInExplorer(Path.GetDirectoryName(path) ?? _paths.ScriptsDirectory, path, out _);
+            return;
+        }
+
+        OpenFolderOrCreate(_paths.ScriptsDirectory, "Scripts");
+    }
+
+    private void DeployTweakerScript()
+    {
+        string targetPath = Path.Combine(_paths.ScriptsDirectory, TweakerScriptFileName);
+        if (File.Exists(targetPath))
+        {
+            bool overwrite = _dialogs.ShowConfirm(
+                "Скрипт уже существует",
+                "Win10Tweaker.cmd уже есть в папке Scripts/.",
+                "Файл: " + targetPath + "\n\nПерезаписать его встроенной версией из HASBERD TOOLKIT? Текущий файл будет заменён.",
+                "Перезаписать",
+                "Отмена");
+            if (!overwrite)
+            {
+                return;
+            }
+        }
+
+        try
+        {
+            Directory.CreateDirectory(_paths.ScriptsDirectory);
+
+            var assembly = typeof(MainViewModel).Assembly;
+            string? resourceName = assembly.GetManifestResourceNames()
+                .FirstOrDefault(n => n.EndsWith("Win10Tweaker.cmd", StringComparison.OrdinalIgnoreCase));
+            using Stream? stream = resourceName is null ? null : assembly.GetManifestResourceStream(resourceName);
+            if (stream is null)
+            {
+                // Fallback: try to copy from Defaults folder next to the launcher.
+                string defaultsPath = Path.Combine(_paths.BaseDirectory, "Defaults", TweakerScriptFileName);
+                if (File.Exists(defaultsPath))
+                {
+                    File.Copy(defaultsPath, targetPath, overwrite: true);
+                }
+                else
+                {
+                    throw new FileNotFoundException(
+                        "Встроенный ресурс Win10Tweaker.cmd не найден. " +
+                        "Обновите HASBERD.exe или скопируйте скрипт в Scripts/ вручную.");
+                }
+            }
+            else
+            {
+                using var fileStream = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None);
+                stream.CopyTo(fileStream);
+            }
+
+            _logger.Info("Tweaker", $"Скрипт твикера развернут: {targetPath}");
+            RefreshTweaker();
+            RefreshDriversAndScripts();
+            ShowToast("Win10Tweaker.cmd развернут в папке Scripts/.", "#10B981");
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Tweaker", $"Не удалось развернуть Win10Tweaker.cmd: {ex.Message}", ex);
+            _dialogs.ShowMessage(
+                "Не удалось развернуть скрипт",
+                "Ошибка при копировании Win10Tweaker.cmd в папку Scripts/.",
+                ex.Message,
+                DialogTone.Error);
+        }
+    }
+
     // --- Drivers & Scripts ---
 
     private void RefreshDriversAndScripts()
@@ -3016,6 +3328,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RefreshDriveStatus(checkAvailabilityOnReconnect: false);
         RefreshVcRuntimes();
         RefreshDriversAndScripts();
+        RefreshTweaker();
         ShowToast(result.CreatedCount > 0
             ? $"Создано недостающих папок ({UsbHierarchyCatalog.BuiltInProgramFolders.Count} программ + Runtimes/Drivers/Scripts): {result.CreatedCount}."
             : $"Все стандартные папки v2.2 ({result.ExpectedFolderCount}) уже существуют.", "#10B981");
@@ -3046,6 +3359,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 RefreshDriveStatus(checkAvailabilityOnReconnect: false);
                 RefreshVcRuntimes();
                 RefreshDriversAndScripts();
+                RefreshTweaker();
             }
             catch (Exception ex)
             {

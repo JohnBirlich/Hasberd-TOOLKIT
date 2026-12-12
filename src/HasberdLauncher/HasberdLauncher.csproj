@@ -44,6 +44,7 @@
     <None Remove="Defaults\profiles.json" />
     <None Remove="Defaults\sources.json" />
     <None Remove="Defaults\README.txt" />
+    <None Remove="Defaults\Win10Tweaker.cmd" />
     <!-- Default template files copied next to HASBERD.exe on build/publish without bundling inside single-file -->
     <Content Include="Defaults\apps.json" Link="apps.json">
       <TargetPath>apps.json</TargetPath>
@@ -69,6 +70,8 @@
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
       <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
     </Content>
+    <!-- Embedded default tweaker script for on-demand deployment to ../Scripts/ -->
+    <EmbeddedResource Include="Defaults\Win10Tweaker.cmd" />
   </ItemGroup>
 
 </Project>

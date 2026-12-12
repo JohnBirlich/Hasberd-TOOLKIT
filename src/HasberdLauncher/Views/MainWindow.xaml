@@ -222,6 +222,14 @@
                                 <TextBlock Text="{Binding DriverFilesCount}" HorizontalAlignment="Right" FontSize="10.5" Foreground="{StaticResource BrushTextSubtle}" />
                             </Grid>
                         </RadioButton>
+                        <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavRadioStyle}"
+                                     IsChecked="{Binding ActiveSection, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=Tweaker, Mode=OneWay}"
+                                     Command="{Binding NavigateCommand}" CommandParameter="Tweaker">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconTweaker}" Fill="#F59E0B" Width="14" Height="14" Stretch="Uniform" Margin="0,0,9,0" />
+                                <TextBlock Text="Твикер Windows" />
+                            </StackPanel>
+                        </RadioButton>
 
                         <!-- Dynamic Category Quick Filters (for active profile) -->
                         <Expander Header="Категории профиля" IsExpanded="False" Margin="8,4,8,2" Foreground="{StaticResource BrushTextMuted}" FontSize="11">
@@ -448,6 +456,7 @@
                     <pages:ManageAppsPage Visibility="{Binding ActiveSection, Converter={StaticResource EqualsToVisibilityConverter}, ConverterParameter=ManageApps}" />
                     <pages:DriversPage Visibility="{Binding ActiveSection, Converter={StaticResource EqualsToVisibilityConverter}, ConverterParameter=Drivers}" />
                     <pages:VcRuntimesPage Visibility="{Binding ActiveSection, Converter={StaticResource EqualsToVisibilityConverter}, ConverterParameter=VcRuntimes}" />
+                    <pages:TweakerPage Visibility="{Binding ActiveSection, Converter={StaticResource EqualsToVisibilityConverter}, ConverterParameter=Tweaker}" />
 
                     <!-- Floating Toast Notification -->
                     <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,18" MaxWidth="480"

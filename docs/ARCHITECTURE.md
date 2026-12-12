@@ -1,6 +1,6 @@
-# Архитектура HASBERD TOOLKIT v2.2.1
+# Архитектура HASBERD TOOLKIT v2.3.0
 
-**HASBERD TOOLKIT v2.2.1** — полностью портативный **Launcher & Install Manager** для USB-накопителя **Ventoy** (Windows 10/11 x64, `exFAT`), написанный на **C# / .NET 10 / WPF** с нулевыми сторонними NuGet-зависимостями в `HasberdLauncher.Core` и публикацией в единый self-contained файл `HASBERD.exe`. Единый источник версии — корневой файл `Directory.Build.props` (`<HasberdVersion>`).
+**HASBERD TOOLKIT v2.3.0** — полностью портативный **Launcher & Install Manager** для USB-накопителя **Ventoy** (Windows 10/11 x64, `exFAT`), написанный на **C# / .NET 10 / WPF** с нулевыми сторонними NuGet-зависимостями в `HasberdLauncher.Core` и публикацией в единый self-contained файл `HASBERD.exe`. Единый источник версии — корневой файл `Directory.Build.props` (`<HasberdVersion>`).
 
 ---
 
@@ -35,7 +35,7 @@ Hasberd-TOOLKIT/
 │       │                            # SettingsViewModel, UsbInfoViewModel, LogsViewModel
 │       └── Views/
 │           ├── MainWindow.xaml(.cs) # Тёмная оболочка, сайдбар (6 групп), живой переключатель профилей
-│           ├── Pages/               # 10 модульных UserControl-страниц (вкл. панель дисков и онлайн-поиск)
+│           ├── Pages/               # 11 модульных UserControl-страниц (каталог, драйверы, твикер, онлайн-поиск и др.)
 │           └── Dialogs/             # AddAppsGuide, AppEditor, SourceEditor, ScanPrograms, Settings,
 │                                    # UsbInfo, Logs, Confirm, Message
 ├── tests/HasberdLauncher.Tests/     # net10.0 xUnit (безопасность, HTTPS/редиректы, ZIP, конфиги, очередь, USB)
