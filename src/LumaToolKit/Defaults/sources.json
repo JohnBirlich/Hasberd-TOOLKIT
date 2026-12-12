@@ -1096,20 +1096,14 @@
     {
       "id": "ventoy-official",
       "appId": "ventoy",
-      "displayName": "Ventoy (официальный сайт/GitHub)",
-      "kind": "OfficialDownloadPage",
       "officialPageUrl": "https://www.ventoy.net/en/download.html",
-      "downloadUrl": "https://github.com/ventoy/Ventoy/releases/latest",
-      "allowedDomains": [
-        "ventoy.net",
-        "www.ventoy.net",
-        "github.com",
-        "githubusercontent.com",
-        "objects.githubusercontent.com"
-      ],
-      "enabled": true,
       "isUserAdded": false,
-      "notes": "Официальная страница Ventoy. Скачивание — Windows-пакет (zip) с Ventoy2Disk.exe."
+      "name": "Ventoy",
+      "officialWebsite": "https://www.ventoy.net/en/download.html",
+      "directDownloadUrl": "",
+      "githubRepo": "ventoy/Ventoy",
+      "gitHubAssetPattern": "ventoy-*-windows.zip",
+      "isUserFile": false
     }
   ],
   "updatedBy": "Luma-ToolKit v2.2.1"

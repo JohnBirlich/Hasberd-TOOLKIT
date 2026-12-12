@@ -28,8 +28,8 @@ public sealed class DefaultsCatalogTests
         "browser-yandex", "browser-firefox", "browser-duckduckgo", "browser-tor", "browser-brave", "browser-chrome", "browser-edge",
         // Basic-only (3)
         "winrar", "happ", "vc-runtimes",
-        // Advanced-only v2.0/v2.1 (25)
-        "rufus", "tinytask", "vscode", "happ-setup", "adb-appcontrol", "ddu", "msi-afterburner",
+        // Advanced (utilities / diagnostics / dev / etc.)
+        "rufus", "ventoy", "tinytask", "vscode", "happ-setup", "adb-appcontrol", "ddu", "msi-afterburner",
         "process-hacker", "winscp", "nvidia-profile-inspector", "crystaldiskinfo", "revo-uninstaller-pro",
         "total-commander", "speccy", "validrive", "h2testw", "heaven-benchmark", "gpu-z", "cpu-z",
         "hwinfo", "recuva", "3dmark-11", "drweb-online", "obsidian", "filezilla",
