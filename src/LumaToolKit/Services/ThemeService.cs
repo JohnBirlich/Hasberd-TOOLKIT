@@ -70,14 +70,14 @@ public static class ThemeService
             false),
 
         // macOS / iOS "Liquid Glass" inspired light theme
-        new ThemePalette("MacOS", "macOS Glass (светлая)",
-            C("#E8EDF3"), C("#F2F4F8"), C("#EEF1F6"),
-            C("#F9FAFC"), C("#FFFFFF"), C("#EDF2F8"), C("#E3EAF2"), C("#F4F6FA"),
-            C("#D7DEE8"), C("#C8D3E0"), C("#AEBBCD"),
-            C("#007AFF"), C("#3395FF"), C("#0062CC"), C("#5AA9FF"), C("#22007AFF"),
+        new ThemePalette("MacOS", "macOS Liquid Glass (светлая)",
+            C("#F0F3F8"), C("#F5F7FA"), C("#EEF2F7"),
+            C("#FAFBFD"), C("#FFFFFF"), C("#F0F4F9"), C("#E8EDF3"), C("#F7F9FC"),
+            C("#D5DCE6"), C("#C6D1DD"), C("#AEBBCD"),
+            C("#007AFF"), C("#3395FF"), C("#0062CC"), C("#5AA9FF"), C("#1A007AFF"),
             C("#5AC8FA"), C("#7DD8FC"), C("#34AADC"), C("#64D2FF"), C("#30D158"),
             C("#1C1C1E"), C("#3A3A3C"), C("#636366"), C("#8E8E93"),
-            C("#14007AFF"), C("#22007AFF"), C("#007AFF"),
+            C("#12007AFF"), C("#1E007AFF"), C("#007AFF"),
             true),
     ];
 
@@ -127,11 +127,41 @@ public static class ThemeService
         SetBrush(r, "BrushBgDeep", p.BgDeep);
         SetBrush(r, "BrushBgBase", p.BgBase);
         SetBrush(r, "BrushBgShell", p.BgShell);
-        SetBrush(r, "BrushSurface", p.Surface);
-        SetBrush(r, "BrushSurfaceElevated", p.SurfaceElevated);
-        SetBrush(r, "BrushSurfaceHover", p.SurfaceHover);
-        SetBrush(r, "BrushSurfacePressed", p.SurfacePressed);
-        SetBrush(r, "BrushInputBg", p.InputBg);
+        // For the light "glass" theme, make surfaces slightly translucent so the
+        // acrylic/gradient backdrop reads through (liquid-glass feel).
+        if (p.IsLight)
+        {
+            r["BrushSurface"] = new SolidColorBrush(Color.FromArgb(0xCC, p.Surface.R, p.Surface.G, p.Surface.B));
+            r["BrushSurfaceElevated"] = new SolidColorBrush(Color.FromArgb(0xE8, p.SurfaceElevated.R, p.SurfaceElevated.G, p.SurfaceElevated.B));
+            r["BrushSurfaceHover"] = new SolidColorBrush(Color.FromArgb(0xD8, p.SurfaceHover.R, p.SurfaceHover.G, p.SurfaceHover.B));
+            r["BrushSurfacePressed"] = new SolidColorBrush(Color.FromArgb(0xE0, p.SurfacePressed.R, p.SurfacePressed.G, p.SurfacePressed.B));
+            r["BrushInputBg"] = new SolidColorBrush(Color.FromArgb(0xD0, p.InputBg.R, p.InputBg.G, p.InputBg.B));
+            r["BrushBgCard"] = new SolidColorBrush(Color.FromArgb(0xC0, p.Surface.R, p.Surface.G, p.Surface.B));
+            r["BrushBgSurface"] = new SolidColorBrush(Color.FromArgb(0xC8, p.BgBase.R, p.BgBase.G, p.BgBase.B));
+            r["BrushBgShell"] = new SolidColorBrush(Color.FromArgb(0xB8, p.BgShell.R, p.BgShell.G, p.BgShell.B));
+            r["BrushSidebarGlass"] = new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new GradientStop(Color.FromArgb(0xB5, 0xF4, 0xF7, 0xFB), 0.0),
+                    new GradientStop(Color.FromArgb(0xA0, 0xEA, 0xEF, 0xF6), 1.0)
+                }, new Point(0, 0), new Point(0, 1));
+        }
+        else
+        {
+            SetBrush(r, "BrushSurface", p.Surface);
+            SetBrush(r, "BrushSurfaceElevated", p.SurfaceElevated);
+            SetBrush(r, "BrushSurfaceHover", p.SurfaceHover);
+            SetBrush(r, "BrushSurfacePressed", p.SurfacePressed);
+            SetBrush(r, "BrushInputBg", p.InputBg);
+            SetBrush(r, "BrushBgCard", p.Surface);
+            SetBrush(r, "BrushBgSurface", p.BgBase);
+            r["BrushSidebarGlass"] = new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new GradientStop(p.BgShell, 0.0),
+                    new GradientStop(p.BgDeep, 1.0)
+                }, new Point(0, 0), new Point(0, 1));
+        }
 
         SetBrush(r, "BrushBorderSubtle", p.BorderSubtle);
         SetBrush(r, "BrushBorderDefault", p.BorderDefault);
@@ -194,14 +224,14 @@ public static class ThemeService
                 new GradientStop(Darken(p.PurplePressed, 0.15), 1.0)
             }, new Point(0, 0), new Point(1, 1));
 
-        // Window/shell background: for light "glass" theme use a soft airy gradient
+        // Window/shell background: for light "glass" theme use a soft airy translucent gradient
         r["BrushWindowBackground"] = p.IsLight
             ? new LinearGradientBrush(
                 new GradientStopCollection
                 {
-                    new GradientStop(C("#EEF3F9"), 0.0),
-                    new GradientStop(C("#F7F9FC"), 0.45),
-                    new GradientStop(C("#EDF2F8"), 1.0)
+                    new GradientStop(Color.FromArgb(0xD8, 0xF3, 0xF6, 0xFA), 0.0),
+                    new GradientStop(Color.FromArgb(0xCC, 0xFA, 0xFB, 0xFD), 0.45),
+                    new GradientStop(Color.FromArgb(0xD8, 0xEE, 0xF2, 0xF8), 1.0)
                 }, new Point(0, 0), new Point(1, 1))
             : new LinearGradientBrush(
                 new GradientStopCollection

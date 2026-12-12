@@ -153,16 +153,16 @@
                             <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,8,4"
                                     Command="{Binding EnsureUsbFoldersCommand}" Content="Создать все папки v2.2" />
                             <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,8,4"
-                                    Command="{Binding ScanProgramsCommand}" Content="Сканировать Programs/" />
+                                    Command="{Binding ScanProgramsCommand}" Content="Сканировать папку Programs" />
                             <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,8,4"
-                                    Command="{Binding OpenAddAppsGuideCommand}" Content="Инструкция: свои apps" />
+                                    Command="{Binding OpenAddAppsGuideCommand}" Content="Как добавить программы" />
                             <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,0,4"
-                                    Command="{Binding BackupConfigCommand}" Content="Бэкап JSON" />
+                                    Command="{Binding BackupConfigCommand}" Content="Резервная копия JSON" />
                         </WrapPanel>
                     </StackPanel>
                 </Border>
 
-                <!-- Runtimes / Drivers / Queue Status -->
+                <!-- Runtimes / Scripts / Queue Status -->
                 <Border Grid.Column="2" Style="{StaticResource StatCardBorderStyle}">
                     <StackPanel>
                         <TextBlock Text="Состояние модулей" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" Margin="0,0,0,12" />
@@ -226,7 +226,7 @@
                                     Visibility="{Binding HasExternalStorageActive, Converter={StaticResource BoolToVisibilityConverter}}"
                                     Command="{Binding ResetToLauncherStorageCommand}" Content="Вернуть диск USB" />
                             <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,5" FontSize="11" Margin="0,0,6,0"
-                                    Command="{Binding OpenAddAppsGuideCommand}" Content="Инструкция (52 пути)" />
+                                    Command="{Binding OpenAddAppsGuideCommand}" Content="Инструкция (пути)" />
                             <Button Style="{StaticResource PrimaryButtonStyle}" Padding="11,5" FontSize="11"
                                     Command="{Binding AuditAllDrivesCommand}" Content="Проверить диски" />
                         </StackPanel>
@@ -236,7 +236,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Border Margin="0,0,0,6" Padding="11,8" CornerRadius="8"
-                                        Background="#111622" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1">
+                                        Background="{DynamicResource BrushSurface}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="1.2*" />
@@ -323,7 +323,7 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border Width="290" Margin="0,0,12,12" Padding="14,12" CornerRadius="12"
-                                Background="{StaticResource BrushCardBackground}"
+                                Background="{DynamicResource BrushSurface}"
                                 BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1">
                             <Grid>
                                 <Grid.RowDefinitions>

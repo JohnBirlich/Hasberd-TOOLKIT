@@ -47,7 +47,7 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border Margin="0,0,0,7" Padding="13,9" CornerRadius="9"
-                                Background="{StaticResource BrushCardBackground}"
+                                Background="{DynamicResource BrushSurface}"
                                 BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1">
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -114,7 +114,7 @@
                                             ToolTip="Удалить карточку (файлы на USB сохраняются)"
                                             Command="{Binding DataContext.DeleteAppCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}">
-                                        <Path Data="{StaticResource IconTrash}" Fill="{StaticResource BrushDangerSoft}" Width="12" Height="12" Stretch="Uniform" />
+                                        <Path Data="{StaticResource IconTrash}" Fill="{DynamicResource BrushDangerSoft}" Width="12" Height="12" Stretch="Uniform" />
                                     </Button>
                                 </StackPanel>
                             </Grid>

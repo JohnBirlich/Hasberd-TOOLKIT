@@ -151,7 +151,7 @@
                                  Text="{Binding PathText, UpdateSourceTrigger=PropertyChanged}" />
                     </StackPanel>
                     <StackPanel Grid.Column="2">
-                        <TextBlock Text="WorkingDirectory (пусто = папка EXE)" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBlock Text="Рабочая папка (пусто = папка EXE)" Style="{StaticResource FieldLabelStyle}" />
                         <TextBox Style="{StaticResource ModernTextBoxStyle}" FontFamily="{StaticResource AppMonoFontFamily}" FontSize="11"
                                  Text="{Binding WorkingDirectoryText, UpdateSourceTrigger=PropertyChanged}" />
                     </StackPanel>
@@ -200,7 +200,7 @@
                         <ColumnDefinition Width="1.3*" />
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock Text="Source ID (из sources.json)" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBlock Text="ID источника (из sources.json)" Style="{StaticResource FieldLabelStyle}" />
                         <TextBox Style="{StaticResource ModernTextBoxStyle}" FontFamily="{StaticResource AppMonoFontFamily}" FontSize="11"
                                  Text="{Binding SourceId, UpdateSourceTrigger=PropertyChanged}" />
                     </StackPanel>

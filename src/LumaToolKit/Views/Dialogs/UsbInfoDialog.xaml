@@ -85,13 +85,13 @@
                     <Border Margin="0,0,0,14"
                             Padding="12,10"
                             CornerRadius="8"
-                            Background="{StaticResource BrushDangerDim}"
+                            Background="{DynamicResource BrushDangerDim}"
                             BorderBrush="#66EF4444"
                             BorderThickness="1"
                             Visibility="{Binding HasError, Converter={StaticResource BoolToVisibilityConverter}}">
                         <TextBlock Text="{Binding ErrorMessage}"
                                    FontSize="12.5"
-                                   Foreground="{StaticResource BrushDangerSoft}"
+                                   Foreground="{DynamicResource BrushDangerSoft}"
                                    TextWrapping="Wrap" />
                     </Border>
 
@@ -158,7 +158,7 @@
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <DataTrigger Binding="{Binding IsLowSpace}" Value="True">
-                                                <Setter TargetName="PART_Indicator" Property="Background" Value="{StaticResource BrushStorageBarWarning}" />
+                                                <Setter TargetName="PART_Indicator" Property="Background" Value="{DynamicResource BrushStorageBarWarning}" />
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding IsCriticalSpace}" Value="True">
                                                 <Setter TargetName="PART_Indicator" Property="Background" Value="{DynamicResource BrushStorageBarCritical}" />
@@ -327,10 +327,10 @@
                                             <Ellipse Width="7" Height="7" Margin="0,0,8,0" VerticalAlignment="Center">
                                                 <Ellipse.Style>
                                                     <Style TargetType="Ellipse">
-                                                        <Setter Property="Fill" Value="{StaticResource BrushWarning}" />
+                                                        <Setter Property="Fill" Value="{DynamicResource BrushWarning}" />
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding Exists}" Value="True">
-                                                                <Setter Property="Fill" Value="{StaticResource BrushSuccess}" />
+                                                                <Setter Property="Fill" Value="{DynamicResource BrushSuccess}" />
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
@@ -351,7 +351,7 @@
 
                     <TextBlock Text="{Binding FeedbackText}"
                                FontSize="12"
-                               Foreground="{StaticResource BrushSuccess}"
+                               Foreground="{DynamicResource BrushSuccess}"
                                Margin="0,10,0,0"
                                Visibility="{Binding HasFeedback, Converter={StaticResource BoolToVisibilityConverter}}" />
                 </StackPanel>

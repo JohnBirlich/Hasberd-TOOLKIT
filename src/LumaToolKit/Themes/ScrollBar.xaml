@@ -9,15 +9,15 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
                     <Border x:Name="ThumbBorder"
-                            Background="#323C56"
+                            Background="{DynamicResource BrushScrollThumb}"
                             CornerRadius="4"
                             Margin="2" />
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="ThumbBorder" Property="Background" Value="#5B678A" />
+                            <Setter TargetName="ThumbBorder" Property="Background" Value="{DynamicResource BrushScrollThumbHover}" />
                         </Trigger>
                         <Trigger Property="IsDragging" Value="True">
-                            <Setter TargetName="ThumbBorder" Property="Background" Value="#8B5CF6" />
+                            <Setter TargetName="ThumbBorder" Property="Background" Value="{DynamicResource BrushPurple}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

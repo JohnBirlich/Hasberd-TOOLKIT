@@ -81,13 +81,13 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock Text="GitHub repo (owner/repo)" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBlock Text="Репозиторий GitHub (owner/repo)" Style="{StaticResource FieldLabelStyle}" />
                         <TextBox Style="{StaticResource ModernTextBoxStyle}" FontFamily="{StaticResource AppMonoFontFamily}" FontSize="11"
                                  Tag="например pbatard/rufus"
                                  Text="{Binding GitHubRepo, UpdateSourceTrigger=PropertyChanged}" />
                     </StackPanel>
                     <StackPanel Grid.Column="2">
-                        <TextBlock Text="Microsoft Winget ID" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBlock Text="ID в Microsoft Winget" Style="{StaticResource FieldLabelStyle}" />
                         <TextBox Style="{StaticResource ModernTextBoxStyle}" FontFamily="{StaticResource AppMonoFontFamily}" FontSize="11"
                                  Tag="например Valve.Steam"
                                  Text="{Binding WingetId, UpdateSourceTrigger=PropertyChanged}" />
