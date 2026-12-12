@@ -130,7 +130,7 @@
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsFilterError}" Value="True">
                                             <Setter Property="Background" Value="#33EF4444" />
-                                            <Setter Property="BorderBrush" Value="{StaticResource BrushDangerSoft}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource BrushDangerSoft}" />
                                             <Setter Property="Foreground" Value="#FCA5A5" />
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -144,7 +144,7 @@
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsFilterWarning}" Value="True">
                                             <Setter Property="Background" Value="#33F59E0B" />
-                                            <Setter Property="BorderBrush" Value="{StaticResource BrushWarningSoft}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource BrushWarningSoft}" />
                                             <Setter Property="Foreground" Value="#FDE68A" />
                                         </DataTrigger>
                                     </Style.Triggers>

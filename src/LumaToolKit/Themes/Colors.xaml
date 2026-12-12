@@ -50,8 +50,8 @@
     <SolidColorBrush x:Key="BrushBgDeep" Color="{StaticResource ColorBgDeep}" />
     <SolidColorBrush x:Key="BrushBgBase" Color="{StaticResource ColorBgBase}" />
     <SolidColorBrush x:Key="BrushBgShell" Color="{StaticResource ColorBgShell}" />
-    <SolidColorBrush x:Key="BrushBgCard" Color="{StaticResource ColorBgCard}" />
-    <SolidColorBrush x:Key="BrushBgSurface" Color="{StaticResource ColorBgSurface}" />
+    <SolidColorBrush x:Key="BrushBgCard" Color="{StaticResource ColorSurface}" />
+    <SolidColorBrush x:Key="BrushBgSurface" Color="{StaticResource ColorBgBase}" />
     <SolidColorBrush x:Key="BrushSurface" Color="{StaticResource ColorSurface}" />
     <SolidColorBrush x:Key="BrushSurfaceElevated" Color="{StaticResource ColorSurfaceElevated}" />
     <SolidColorBrush x:Key="BrushSurfaceHover" Color="{StaticResource ColorSurfaceHover}" />

@@ -136,8 +136,8 @@ public static class ThemeService
             r["BrushSurfaceHover"] = new SolidColorBrush(Color.FromArgb(0xD8, p.SurfaceHover.R, p.SurfaceHover.G, p.SurfaceHover.B));
             r["BrushSurfacePressed"] = new SolidColorBrush(Color.FromArgb(0xE0, p.SurfacePressed.R, p.SurfacePressed.G, p.SurfacePressed.B));
             r["BrushInputBg"] = new SolidColorBrush(Color.FromArgb(0xD0, p.InputBg.R, p.InputBg.G, p.InputBg.B));
-            r["BrushBgCard"] = new SolidColorBrush(Color.FromArgb(0xC0, p.BgCard.R, p.BgCard.G, p.BgCard.B));
-            r["BrushBgSurface"] = new SolidColorBrush(Color.FromArgb(0xC8, p.BgSurface.R, p.BgSurface.G, p.BgSurface.B));
+            r["BrushBgCard"] = new SolidColorBrush(Color.FromArgb(0xC0, p.Surface.R, p.Surface.G, p.Surface.B));
+            r["BrushBgSurface"] = new SolidColorBrush(Color.FromArgb(0xC8, p.BgBase.R, p.BgBase.G, p.BgBase.B));
             r["BrushBgShell"] = new SolidColorBrush(Color.FromArgb(0xB8, p.BgShell.R, p.BgShell.G, p.BgShell.B));
             r["BrushSidebarGlass"] = new LinearGradientBrush(
                 new GradientStopCollection
@@ -153,13 +153,13 @@ public static class ThemeService
             SetBrush(r, "BrushSurfaceHover", p.SurfaceHover);
             SetBrush(r, "BrushSurfacePressed", p.SurfacePressed);
             SetBrush(r, "BrushInputBg", p.InputBg);
-            SetBrush(r, "BrushBgCard", p.BgCard);
-            SetBrush(r, "BrushBgSurface", p.BgSurface);
+            SetBrush(r, "BrushBgCard", p.Surface);
+            SetBrush(r, "BrushBgSurface", p.BgBase);
             r["BrushSidebarGlass"] = new LinearGradientBrush(
                 new GradientStopCollection
                 {
-                    new GradientStop(p.BgSurface, 0.0),
-                    new GradientStop(p.BgCard, 1.0)
+                    new GradientStop(p.BgShell, 0.0),
+                    new GradientStop(p.BgDeep, 1.0)
                 }, new Point(0, 0), new Point(0, 1));
         }
 

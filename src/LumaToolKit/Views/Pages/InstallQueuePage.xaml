@@ -88,7 +88,7 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border Margin="0,0,0,9" Padding="14,11" CornerRadius="10"
-                                    Background="{StaticResource BrushCardBackground}"
+                                    Background="{DynamicResource BrushSurface}"
                                     BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -147,7 +147,7 @@
                                         <Button Style="{StaticResource DangerIconButtonStyle}" Width="26" Height="26" Margin="2,0,0,0"
                                                 Command="{Binding DataContext.RemoveQueueItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}" ToolTip="Удалить из очереди">
-                                            <Path Data="{StaticResource IconClose}" Fill="{StaticResource BrushDangerSoft}" Width="10" Height="10" Stretch="Uniform" />
+                                            <Path Data="{StaticResource IconClose}" Fill="{DynamicResource BrushDangerSoft}" Width="10" Height="10" Stretch="Uniform" />
                                         </Button>
                                     </StackPanel>
                                 </Grid>
