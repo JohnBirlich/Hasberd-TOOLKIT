@@ -115,14 +115,8 @@ $CanonicalFolders = @(
     "Programs\Advanced\Multimedia\OBSStudio\Installer",
     "Programs\Advanced\Multimedia\HandBrake\Installer",
 
-    # Runtimes / Drivers / Scripts
+    # Runtimes / Scripts (Drivers are manual-only; not auto-created)
     "Runtimes\Visual-C-Runtimes-All-in-One-Jul-2025",
-    "Drivers\WiFi",
-    "Drivers\Bluetooth",
-    "Drivers\Chipset",
-    "Drivers\Audio",
-    "Drivers\GPU",
-    "Drivers\Other",
     "Scripts"
 )
 

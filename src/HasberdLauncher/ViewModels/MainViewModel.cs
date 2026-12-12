@@ -11,6 +11,7 @@ using HasberdLauncher.Core.Models;
 using HasberdLauncher.Core.Services;
 using HasberdLauncher.Core.Utilities;
 using HasberdLauncher.Services;
+using HasberdLauncher.Services.Tweaker;
 
 namespace HasberdLauncher.ViewModels;
 
@@ -93,6 +94,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // Tweaker
     private const string TweakerScriptFileName = "Win10Tweaker.cmd";
+    private readonly Services.Tweaker.TweakerService _tweakerService;
+    private readonly ObservableCollection<TweakerItemViewModel> _tweakerPrivacyItems = new();
+    private readonly ObservableCollection<TweakerItemViewModel> _tweakerSystemItems = new();
+    private readonly ObservableCollection<TweakerItemViewModel> _tweakerContextItems = new();
+    private readonly ObservableCollection<TweakerItemViewModel> _tweakerAppearanceItems = new();
+    private readonly ObservableCollection<TweakerItemViewModel> _tweakerDangerousItems = new();
     private string _tweakerScriptPath = string.Empty;
     private string _tweakerScriptRelativePath = "../Scripts/" + TweakerScriptFileName;
     private bool _tweakerScriptExists;
@@ -102,6 +109,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private string _tweakerStatusAccentHex = "#F59E0B";
     private string _tweakerStatusSummary = "Скрипт Win10Tweaker.cmd не найден в папке Scripts/.";
     private string _tweakerLastResultSummary = string.Empty;
+    private bool _isTweakerBusy;
+    private bool _isTweakerDangerZoneVisible;
+    private string _tweakerDiagnosticsOutput = "Диагностика ещё не запускалась.";
+    private string _tweakerOperationSummary = string.Empty;
+    private string _tweakerBackupCountText = "Резервная копия: нет";
 
     // Dashboard / USB status
     private bool _isDriveAvailable = true;
@@ -186,6 +198,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _driverCatalog = driverCatalog;
         _iconExtractor = iconExtractor;
         _dialogs = dialogs;
+        _tweakerService = new Services.Tweaker.TweakerService(_paths, _logger);
+
+        BuildTweakerItems();
 
         _settings = initialSettings.Clone();
         _settings.Normalize();
@@ -309,6 +324,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OpenTweakerScriptCommand = new RelayCommand(OpenTweakerScript);
         OpenTweakerScriptFolderCommand = new RelayCommand(OpenTweakerScriptFolder);
         DeployTweakerScriptCommand = new RelayCommand(DeployTweakerScript);
+        ApplyRecommendedTweaksCommand = new AsyncRelayCommand(ApplyRecommendedTweaksAsync, () => !IsTweakerBusy);
+        ApplyAllSafeTweaksCommand = new AsyncRelayCommand(ApplyAllSafeTweaksAsync, () => !IsTweakerBusy);
+        RestoreAllTweaksCommand = new AsyncRelayCommand(RestoreAllTweaksAsync, () => !IsTweakerBusy);
+        RunTweakerDiagnosticsCommand = new AsyncRelayCommand(() => RunTweakerDiagnosticsAsync(false), () => !IsTweakerBusy);
+        RunTweakerDiagnosticsDeepCommand = new AsyncRelayCommand(() => RunTweakerDiagnosticsAsync(true), () => !IsTweakerBusy);
+        CreateTweakerRestorePointCommand = new AsyncRelayCommand(CreateTweakerRestorePointAsync, () => !IsTweakerBusy);
+        EnableFirewallCommand = new AsyncRelayCommand(EnableFirewallAsync, () => !IsTweakerBusy);
+        RunTweakerNetworkCheckCommand = new AsyncRelayCommand(RunTweakerNetworkCheckAsync, () => !IsTweakerBusy);
+        OpenTweakerQuickSettingCommand = new RelayCommand<object>(OpenTweakerQuickSetting);
+        RevealTweakerDangerZoneCommand = new RelayCommand(RevealTweakerDangerZone);
+        HideTweakerDangerZoneCommand = new RelayCommand(() => IsTweakerDangerZoneVisible = false);
 
         // System / Utilities / Dialogs
         RefreshCommand = new RelayCommand(() => RefreshAll(showToast: true, reloadIcons: true));
@@ -888,6 +914,57 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public bool HasTweakerLastResult => !string.IsNullOrWhiteSpace(TweakerLastResultSummary);
 
+    public bool IsTweakerBusy
+    {
+        get => _isTweakerBusy;
+        private set
+        {
+            if (SetProperty(ref _isTweakerBusy, value))
+            {
+                (ApplyRecommendedTweaksCommand as CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)?.NotifyCanExecuteChanged();
+                (ApplyAllSafeTweaksCommand as CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)?.NotifyCanExecuteChanged();
+                (RestoreAllTweaksCommand as CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)?.NotifyCanExecuteChanged();
+                (RunTweakerDiagnosticsCommand as CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)?.NotifyCanExecuteChanged();
+                (RunTweakerDiagnosticsDeepCommand as CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)?.NotifyCanExecuteChanged();
+                (CreateTweakerRestorePointCommand as CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)?.NotifyCanExecuteChanged();
+                (EnableFirewallCommand as CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)?.NotifyCanExecuteChanged();
+                (RunTweakerNetworkCheckCommand as CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)?.NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool IsTweakerDangerZoneVisible
+    {
+        get => _isTweakerDangerZoneVisible;
+        private set => SetProperty(ref _isTweakerDangerZoneVisible, value);
+    }
+
+    public string TweakerDiagnosticsOutput
+    {
+        get => _tweakerDiagnosticsOutput;
+        private set => SetProperty(ref _tweakerDiagnosticsOutput, value);
+    }
+
+    public string TweakerOperationSummary
+    {
+        get => _tweakerOperationSummary;
+        private set => SetProperty(ref _tweakerOperationSummary, value);
+    }
+
+    public string TweakerBackupCountText
+    {
+        get => _tweakerBackupCountText;
+        private set => SetProperty(ref _tweakerBackupCountText, value);
+    }
+
+    public ObservableCollection<TweakerItemViewModel> TweakerPrivacyItems => _tweakerPrivacyItems;
+    public ObservableCollection<TweakerItemViewModel> TweakerSystemItems => _tweakerSystemItems;
+    public ObservableCollection<TweakerItemViewModel> TweakerContextItems => _tweakerContextItems;
+    public ObservableCollection<TweakerItemViewModel> TweakerAppearanceItems => _tweakerAppearanceItems;
+    public ObservableCollection<TweakerItemViewModel> TweakerDangerousItems => _tweakerDangerousItems;
+
+    public IReadOnlyList<Services.Tweaker.TweakerService.TweakerQuickSetting> TweakerQuickSettings => Services.Tweaker.TweakerService.QuickSettingsPages;
+
     // Dashboard / Profile statistics
     public int TotalCatalogCount => _allCards.Count;
 
@@ -1158,6 +1235,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public ICommand OpenTweakerScriptCommand { get; }
     public ICommand OpenTweakerScriptFolderCommand { get; }
     public ICommand DeployTweakerScriptCommand { get; }
+    public ICommand ApplyRecommendedTweaksCommand { get; }
+    public ICommand ApplyAllSafeTweaksCommand { get; }
+    public ICommand RestoreAllTweaksCommand { get; }
+    public ICommand RunTweakerDiagnosticsCommand { get; }
+    public ICommand RunTweakerDiagnosticsDeepCommand { get; }
+    public ICommand CreateTweakerRestorePointCommand { get; }
+    public ICommand EnableFirewallCommand { get; }
+    public ICommand RunTweakerNetworkCheckCommand { get; }
+    public ICommand OpenTweakerQuickSettingCommand { get; }
+    public ICommand RevealTweakerDangerZoneCommand { get; }
+    public ICommand HideTweakerDangerZoneCommand { get; }
 
     public ICommand RefreshCommand { get; }
     public ICommand OpenSettingsCommand { get; }
@@ -2938,6 +3026,52 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // --- Tweaker ---
 
+    private void BuildTweakerItems()
+    {
+        _tweakerPrivacyItems.Clear();
+        _tweakerSystemItems.Clear();
+        _tweakerContextItems.Clear();
+        _tweakerAppearanceItems.Clear();
+        _tweakerDangerousItems.Clear();
+
+        foreach (TweakerDefinition def in TweakerCatalog.Tweaks)
+        {
+            var vm = new TweakerItemViewModel(def, ApplyTweakerItemAsync, RestoreTweakerItemAsync);
+            switch (def.CategoryId)
+            {
+                case "privacy": _tweakerPrivacyItems.Add(vm); break;
+                case "system": _tweakerSystemItems.Add(vm); break;
+                case "context": _tweakerContextItems.Add(vm); break;
+                case "appearance": _tweakerAppearanceItems.Add(vm); break;
+                case "dangerous": _tweakerDangerousItems.Add(vm); break;
+                default: _tweakerSystemItems.Add(vm); break;
+            }
+        }
+    }
+
+    private IEnumerable<TweakerItemViewModel> AllTweakerItems()
+        => _tweakerPrivacyItems
+            .Concat(_tweakerSystemItems)
+            .Concat(_tweakerContextItems)
+            .Concat(_tweakerAppearanceItems)
+            .Concat(_tweakerDangerousItems);
+
+    private void UpdateTweakerBackupInfo()
+    {
+        try
+        {
+            int count = _tweakerService.BackupCount;
+            int adv = _tweakerService.AdvancedStateCount;
+            TweakerBackupCountText = (count == 0 && adv == 0)
+                ? "Резервная копия: нет сохранённых записей"
+                : $"Резервная копия: {count} значений, {adv} доп. состояний";
+        }
+        catch
+        {
+            TweakerBackupCountText = "Резервная копия: не удалось прочитать";
+        }
+    }
+
     private string ResolveTweakerScriptPath()
     {
         string primary = Path.Combine(_paths.ScriptsDirectory, TweakerScriptFileName);
@@ -2966,196 +3100,475 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (!TweakerScriptExists)
         {
             TweakerScriptSizeText = "—";
-            TweakerStatusBadgeText = "Не найден";
-            TweakerStatusAccentHex = "#F59E0B";
-            TweakerStatusSummary = "Скрипт Win10Tweaker.cmd не найден в папке Scripts/. Разверните встроенный скрипт или скопируйте файл вручную в ../Scripts/.";
-            TweakerScriptPreview = "Скрипт не найден." + Environment.NewLine + Environment.NewLine +
+            TweakerScriptPreview = "Скрипт Win10Tweaker.cmd не найден." + Environment.NewLine + Environment.NewLine +
                 "Ожидаемый путь: " + TweakerScriptRelativePath + Environment.NewLine + Environment.NewLine +
-                "Нажмите «Развернуть в Scripts/», чтобы создать Win10Tweaker.cmd из встроенного шаблона инструментария.";
-            return;
+                "Нативные твики доступны без скрипта. Скрипт можно развернуть как резервный/справочный вариант.";
+        }
+        else
+        {
+            try
+            {
+                var fileInfo = new FileInfo(path);
+                TweakerScriptSizeText = ByteSizeFormatter.Format(fileInfo.Length);
+                string content = File.ReadAllText(path, Encoding.UTF8);
+                const int maxPreviewChars = 60_000;
+                TweakerScriptPreview = content.Length > maxPreviewChars
+                    ? content[..maxPreviewChars] + Environment.NewLine + "... (предпросмотр обрезан)"
+                    : content;
+            }
+            catch (Exception ex)
+            {
+                TweakerScriptSizeText = "—";
+                TweakerScriptPreview = "Не удалось прочитать скрипт: " + ex.Message;
+            }
         }
 
+        _ = RefreshTweakerStatesAsync();
+    }
+
+    private async Task RefreshTweakerStatesAsync()
+    {
+        List<(TweakerItemViewModel item, TweakerState state)> results = new();
         try
         {
-            var fileInfo = new FileInfo(path);
-            TweakerScriptSizeText = ByteSizeFormatter.Format(fileInfo.Length);
-            TweakerStatusBadgeText = "Готов";
-            TweakerStatusAccentHex = "#10B981";
-            TweakerStatusSummary =
-                "Интерактивный твикер для Windows 10/11. Сам запрашивает права администратора, сохраняет резервную копию настроек и поддерживает откат.";
-
-            string content = File.ReadAllText(path, Encoding.UTF8);
-            const int maxPreviewChars = 60_000;
-            TweakerScriptPreview = content.Length > maxPreviewChars
-                ? content[..maxPreviewChars] + Environment.NewLine + "... (предпросмотр обрезан)"
-                : content;
+            var snapshot = AllTweakerItems().ToList();
+            results = await Task.Run(() =>
+            {
+                try { _tweakerService.LoadStore(); } catch { }
+                var list = new List<(TweakerItemViewModel item, TweakerState state)>(snapshot.Count);
+                foreach (TweakerItemViewModel item in snapshot)
+                {
+                    TweakerState state = _tweakerService.GetState(item.Definition);
+                    list.Add((item, state));
+                }
+                return list;
+            });
         }
         catch (Exception ex)
         {
-            TweakerScriptSizeText = "—";
-            TweakerStatusBadgeText = "Ошибка чтения";
-            TweakerStatusAccentHex = "#EF4444";
-            TweakerStatusSummary = "Не удалось прочитать скрипт: " + ex.Message;
-            TweakerScriptPreview = string.Empty;
+            _logger.Warn("Tweaker", $"Не удалось обновить состояния твиков: {ex.Message}");
+            return;
+        }
+
+        void ApplyUi()
+        {
+            int applied = 0;
+            int available = 0;
+            int total = 0;
+            foreach (var (item, state) in results)
+            {
+                total++;
+                item.UpdateState(state);
+                if (state.IsAvailable) available++;
+                if (state.IsApplied == true) applied++;
+            }
+
+            TweakerStatusBadgeText = $"{applied} активных";
+            TweakerStatusAccentHex = applied > 0 ? "#10B981" : "#64748B";
+            TweakerStatusSummary =
+                $"Нативные твики: {applied} из {total} активны (доступно для проверки: {available}). " +
+                "Изменения применяются только по явному действию. Для отката используется резервная копия в Data/Tweaker/backup.json.";
+            UpdateTweakerBackupInfo();
+        }
+
+        if (System.Windows.Application.Current?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(ApplyUi);
+        }
+        else
+        {
+            ApplyUi();
         }
     }
 
-    private void RunTweaker()
+    private async Task ApplyTweakerItemAsync(TweakerItemViewModel item)
     {
-        string path = ResolveTweakerScriptPath();
-        if (!File.Exists(path))
+        if (IsTweakerBusy) return;
+        if (!ConfirmTweakerAction(item.Definition, apply: true)) return;
+
+        IsTweakerBusy = true;
+        item.IsBusy = true;
+        try
         {
-            _dialogs.ShowMessage(
-                "Скрипт твикера не найден",
-                "Win10Tweaker.cmd отсутствует в папке Scripts/.",
-                "Ожидаемый путь:\n" + path + "\n\nНажмите «Развернуть в Scripts/», чтобы создать скрипт из встроенного шаблона, или скопируйте файл вручную.",
-                DialogTone.Warning);
-            RefreshTweaker();
-            return;
+            TweakerApplyResult result = await Task.Run(() => _tweakerService.Apply(item.Definition));
+            string msg = FormatTweakerResult(item.Definition, result);
+            TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] {msg}";
+            TweakerOperationSummary = msg;
+            _logger.Info("Tweaker", msg);
+            if (result.Status == TweakerApplyResultStatus.Error)
+                ShowToast($"Ошибка: {item.Name}", "#EF4444");
+            else
+                ShowToast($"Применено: {item.Name}", "#10B981");
         }
+        catch (Exception ex)
+        {
+            TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] Ошибка применения {item.Name}: {ex.Message}";
+            TweakerOperationSummary = TweakerLastResultSummary;
+            _logger.Error("Tweaker", $"Ошибка применения {item.Id}: {ex.Message}", ex);
+            ShowToast("Ошибка применения твика.", "#EF4444");
+        }
+        finally
+        {
+            item.IsBusy = false;
+            await RefreshTweakerStatesAsync();
+            IsTweakerBusy = false;
+        }
+    }
+
+    private async Task RestoreTweakerItemAsync(TweakerItemViewModel item)
+    {
+        if (IsTweakerBusy) return;
+        if (!ConfirmTweakerAction(item.Definition, apply: false)) return;
+
+        IsTweakerBusy = true;
+        item.IsBusy = true;
+        try
+        {
+            TweakerApplyResult result = await Task.Run(() => _tweakerService.Restore(item.Definition));
+            string msg = FormatTweakerResult(item.Definition, result);
+            TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] {msg}";
+            TweakerOperationSummary = msg;
+            _logger.Info("Tweaker", msg);
+            if (result.Status == TweakerApplyResultStatus.Error)
+                ShowToast($"Ошибка отката: {item.Name}", "#EF4444");
+            else
+                ShowToast($"Восстановлено: {item.Name}", "#10B981");
+        }
+        catch (Exception ex)
+        {
+            TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] Ошибка отката {item.Name}: {ex.Message}";
+            TweakerOperationSummary = TweakerLastResultSummary;
+            _logger.Error("Tweaker", $"Ошибка отката {item.Id}: {ex.Message}", ex);
+            ShowToast("Ошибка отката твика.", "#EF4444");
+        }
+        finally
+        {
+            item.IsBusy = false;
+            await RefreshTweakerStatesAsync();
+            IsTweakerBusy = false;
+        }
+    }
+
+    private static string FormatTweakerResult(TweakerDefinition def, TweakerApplyResult result)
+    {
+        string action = result.Status switch
+        {
+            TweakerApplyResultStatus.Applied => "Применено",
+            TweakerApplyResultStatus.Restored => "Восстановлено",
+            TweakerApplyResultStatus.AlreadyApplied => "Уже применено",
+            TweakerApplyResultStatus.AlreadyRestored => "Уже восстановлено",
+            TweakerApplyResultStatus.Unavailable => "Недоступно",
+            _ => "Ошибка"
+        };
+        string restart = result.RequiresRestart ? " (требуется перезагрузка/выход из системы)" : string.Empty;
+        return $"{action}: {def.Name}. {result.Message}{restart}";
+    }
+
+    private bool ConfirmTweakerAction(TweakerDefinition def, bool apply)
+    {
+        string action = apply ? "Применить" : "Восстановить";
+        string title = apply ? "Применить твик?" : "Восстановить твик?";
+        string subtitle = $"{action}: {def.Name}";
+
+        var sb = new StringBuilder();
+        sb.AppendLine(def.Hint);
+        sb.AppendLine();
+        sb.AppendLine($"Категория: {def.CategoryId}");
+        sb.AppendLine($"Профиль: {(def.Scope == TweakerProfileScope.Common ? "Общий" : "Продвинутый")}");
+        sb.AppendLine($"Опасность: {(def.DangerLevel == TweakerDangerLevel.Dangerous ? "ОПАСНО / влияет на защиту" : "Обычный")}");
+        if (def.RequiresRestart) sb.AppendLine("Требуется перезагрузка / выход из системы.");
+        sb.AppendLine();
+        if (apply)
+        {
+            sb.AppendLine("Будет сделана резервная копия исходного значения (если ещё не сохранена).");
+            if (def.DangerLevel == TweakerDangerLevel.Dangerous)
+            {
+                sb.AppendLine();
+                sb.AppendLine("ВНИМАНИЕ: это изменение может снизить безопасность системы или стабильность. Применяйте только осознанно и при необходимости.");
+            }
+        }
+        else
+        {
+            sb.AppendLine("Будет выполнена попытка восстановить исходное значение из резервной копии.");
+        }
+
+        return _dialogs.ShowConfirm(
+            title,
+            subtitle,
+            sb.ToString().TrimEnd(),
+            action,
+            "Отмена");
+    }
+
+    private async Task ApplyRecommendedTweaksAsync()
+    {
+        if (IsTweakerBusy) return;
 
         bool confirmed = _dialogs.ShowConfirm(
-            "Запустить Win10Tweaker?",
-            "Скрипт будет запущен на этом ПК и запросит права администратора.",
-            "Файл: " + path + "\n\n" +
-            "Win10Tweaker изменяет настройки Windows (реестр, службы, питание/загрузка, политики). " +
-            "Перед массовыми изменениями рекомендуется создать точку восстановления. " +
-            "Сам скрипт ведёт резервную копию и содержит пункт отката [R].\n\n" +
-            "Запуск выполняется только по вашему подтверждению.",
-            "Запустить твикер",
+            "Применить рекомендуемый профиль?",
+            "Будут применены только безопасные рекомендуемые твики (безопасный набор).",
+            "Рекомендуемый набор: реклама/рекомендации, Delivery Optimization P2P, Xbox Game DVR, Bing в поиске, расширения файлов.\n\n" +
+            "Опасные твики, твики с ручным подтверждением и требующие особой осторожности не включаются.\n" +
+            "Перед применением будет создана резервная копия исходных значений.",
+            "Применить рекомендуемые",
             "Отмена");
+        if (!confirmed) return;
 
-        if (!confirmed)
-        {
-            return;
-        }
-
+        IsTweakerBusy = true;
         try
         {
-            var psi = new ProcessStartInfo
-            {
-                FileName = path,
-                WorkingDirectory = Path.GetDirectoryName(path) ?? _paths.ScriptsDirectory,
-                UseShellExecute = true
-            };
-
-            Process.Start(psi);
-            TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] Запущен {Path.GetFileName(path)}.";
-            _logger.Info("Tweaker", $"Запущен скрипт твикера: {path}");
-            ShowToast("Win10Tweaker запущен.", "#10B981");
+            var (applied, already, failed, skipped) = await Task.Run(() => _tweakerService.ApplyRecommendedProfile());
+            await RefreshTweakerStatesAsync();
+            string msg = $"Рекомендуемый профиль: применено {applied}, уже было {already}, ошибок {failed}, пропущено {skipped}.";
+            TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] {msg}";
+            TweakerOperationSummary = msg;
+            _logger.Info("Tweaker", msg);
+            ShowToast(msg, failed > 0 ? "#F59E0B" : "#10B981");
         }
         catch (Exception ex)
         {
-            TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] Ошибка запуска: {ex.Message}";
-            _logger.Error("Tweaker", $"Не удалось запустить Win10Tweaker: {ex.Message}", ex);
-            _dialogs.ShowMessage(
-                "Не удалось запустить твикер",
-                "Ошибка при запуске Win10Tweaker.cmd.",
-                ex.Message,
-                DialogTone.Error);
+            _logger.Error("Tweaker", $"Ошибка применения рекомендуемого профиля: {ex.Message}", ex);
+            _dialogs.ShowMessage("Ошибка", "Не удалось применить рекомендуемый профиль.", ex.Message, DialogTone.Error);
+        }
+        finally
+        {
+            IsTweakerBusy = false;
         }
     }
 
-    private void OpenTweakerScript()
+    private async Task ApplyAllSafeTweaksAsync()
     {
-        string path = ResolveTweakerScriptPath();
-        if (!File.Exists(path))
-        {
-            ShowToast("Скрипт Win10Tweaker.cmd не найден.", "#F59E0B");
-            return;
-        }
+        if (IsTweakerBusy) return;
 
+        bool confirmed = _dialogs.ShowConfirm(
+            "Применить все безопасные твики?",
+            "Будут применены все твики, помеченные как безопасные для массового применения.",
+            "В набор НЕ входят опасные твики (Defender/UAC/SmartScreen/обновления/BCD/защита системы) и твики, требующие ручного выбора.\n\n" +
+            "Некоторые твики могут требовать перезагрузку. Резервная копия исходных значений сохраняется автоматически.",
+            "Применить безопасные",
+            "Отмена");
+        if (!confirmed) return;
+
+        IsTweakerBusy = true;
         try
         {
-            var psi = new ProcessStartInfo
-            {
-                FileName = "notepad.exe",
-                Arguments = "\"" + path + "\"",
-                UseShellExecute = true
-            };
-            Process.Start(psi);
+            var (applied, already, failed, skipped) = await Task.Run(() => _tweakerService.ApplyAllSafe());
+            await RefreshTweakerStatesAsync();
+            string msg = $"Безопасные твики: применено {applied}, уже было {already}, ошибок {failed}, пропущено {skipped}.";
+            TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] {msg}";
+            TweakerOperationSummary = msg;
+            _logger.Info("Tweaker", msg);
+            ShowToast(msg, failed > 0 ? "#F59E0B" : "#10B981");
         }
         catch (Exception ex)
         {
-            _logger.Warn("Tweaker", $"Не удалось открыть скрипт в редакторе: {ex.Message}");
-            _launcher.OpenFolderInExplorer(Path.GetDirectoryName(path) ?? _paths.ScriptsDirectory, path, out _);
+            _logger.Error("Tweaker", $"Ошибка массового применения твиков: {ex.Message}", ex);
+            _dialogs.ShowMessage("Ошибка", "Не удалось применить безопасные твики.", ex.Message, DialogTone.Error);
+        }
+        finally
+        {
+            IsTweakerBusy = false;
         }
     }
 
-    private void OpenTweakerScriptFolder()
+    private async Task RestoreAllTweaksAsync()
     {
-        string path = ResolveTweakerScriptPath();
-        if (File.Exists(path))
-        {
-            _launcher.OpenFolderInExplorer(Path.GetDirectoryName(path) ?? _paths.ScriptsDirectory, path, out _);
-            return;
-        }
+        if (IsTweakerBusy) return;
 
-        OpenFolderOrCreate(_paths.ScriptsDirectory, "Scripts");
+        bool confirmed = _dialogs.ShowConfirm(
+            "Восстановить все изменения твикера?",
+            "Будет выполнена попытка отката по сохранённой резервной копии.",
+            "Откат использует Data/Tweaker/backup.json. Если резервная копия неполная, часть значений может потребовать ручной проверки.\n\n" +
+            "Также будут восстановлены состояния служб/питания/Defender/BCD, если они сохранялись этим лаунчером.",
+            "Восстановить всё",
+            "Отмена");
+        if (!confirmed) return;
+
+        IsTweakerBusy = true;
+        try
+        {
+            var (restored, failed) = await Task.Run(() => _tweakerService.RestoreAll());
+            await RefreshTweakerStatesAsync();
+            string msg = $"Откат завершён: восстановлено записей {restored}, ошибок {failed}.";
+            TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] {msg}";
+            TweakerOperationSummary = msg;
+            _logger.Info("Tweaker", msg);
+            ShowToast(msg, failed > 0 ? "#F59E0B" : "#10B981");
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Tweaker", $"Ошибка отката твиков: {ex.Message}", ex);
+            _dialogs.ShowMessage("Ошибка", "Не удалось выполнить откат.", ex.Message, DialogTone.Error);
+        }
+        finally
+        {
+            IsTweakerBusy = false;
+        }
     }
 
-    private void DeployTweakerScript()
+    private async Task RunTweakerDiagnosticsAsync(bool deep)
     {
-        string targetPath = Path.Combine(_paths.ScriptsDirectory, TweakerScriptFileName);
-        if (File.Exists(targetPath))
+        if (IsTweakerBusy) return;
+
+        if (deep)
         {
-            bool overwrite = _dialogs.ShowConfirm(
-                "Скрипт уже существует",
-                "Win10Tweaker.cmd уже есть в папке Scripts/.",
-                "Файл: " + targetPath + "\n\nПерезаписать его встроенной версией из HASBERD TOOLKIT? Текущий файл будет заменён.",
-                "Перезаписать",
+            bool confirmed = _dialogs.ShowConfirm(
+                "Запустить глубокую диагностику (DISM + SFC)?",
+                "DISM/SFC могут выполняться долго (десятки минут) и требуют прав администратора.",
+                "Будут выполнены проверки DISM /RestoreHealth и SFC /scannow. Окно может выглядеть занятым до завершения.\n\n" +
+                "Запускать только если вы понимаете, что это системные проверки Windows.",
+                "Запустить DISM/SFC",
                 "Отмена");
-            if (!overwrite)
-            {
-                return;
-            }
+            if (!confirmed) return;
         }
+
+        IsTweakerBusy = true;
+        TweakerDiagnosticsOutput = deep
+            ? "Выполняется диагностика (включая DISM/SFC)... это может занять много времени."
+            : "Выполняется диагностика...";
 
         try
         {
-            Directory.CreateDirectory(_paths.ScriptsDirectory);
-
-            var assembly = typeof(MainViewModel).Assembly;
-            string? resourceName = assembly.GetManifestResourceNames()
-                .FirstOrDefault(n => n.EndsWith("Win10Tweaker.cmd", StringComparison.OrdinalIgnoreCase));
-            using Stream? stream = resourceName is null ? null : assembly.GetManifestResourceStream(resourceName);
-            if (stream is null)
+            List<Services.Tweaker.TweakerService.DiagnosticLine> lines = await Task.Run(() => _tweakerService.RunDiagnostics(deep));
+            var sb = new StringBuilder();
+            foreach (var line in lines)
             {
-                // Fallback: try to copy from Defaults folder next to the launcher.
-                string defaultsPath = Path.Combine(_paths.BaseDirectory, "Defaults", TweakerScriptFileName);
-                if (File.Exists(defaultsPath))
-                {
-                    File.Copy(defaultsPath, targetPath, overwrite: true);
-                }
-                else
-                {
-                    throw new FileNotFoundException(
-                        "Встроенный ресурс Win10Tweaker.cmd не найден. " +
-                        "Обновите HASBERD.exe или скопируйте скрипт в Scripts/ вручную.");
-                }
+                sb.AppendLine(line.Text);
             }
-            else
-            {
-                using var fileStream = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None);
-                stream.CopyTo(fileStream);
-            }
-
-            _logger.Info("Tweaker", $"Скрипт твикера развернут: {targetPath}");
-            RefreshTweaker();
-            RefreshDriversAndScripts();
-            ShowToast("Win10Tweaker.cmd развернут в папке Scripts/.", "#10B981");
+            TweakerDiagnosticsOutput = sb.ToString().TrimEnd();
+            TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] Диагностика завершена ({(deep ? "глубокая" : "быстрая")}).";
+            _logger.Info("Tweaker", $"Diagnostics completed (deep={deep}).");
         }
         catch (Exception ex)
         {
-            _logger.Error("Tweaker", $"Не удалось развернуть Win10Tweaker.cmd: {ex.Message}", ex);
-            _dialogs.ShowMessage(
-                "Не удалось развернуть скрипт",
-                "Ошибка при копировании Win10Tweaker.cmd в папку Scripts/.",
-                ex.Message,
-                DialogTone.Error);
+            TweakerDiagnosticsOutput = "Ошибка диагностики: " + ex.Message;
+            _logger.Error("Tweaker", $"Diagnostics error: {ex.Message}", ex);
+        }
+        finally
+        {
+            IsTweakerBusy = false;
         }
     }
 
+    private async Task RunTweakerNetworkCheckAsync()
+    {
+        if (IsTweakerBusy) return;
+        IsTweakerBusy = true;
+        TweakerDiagnosticsOutput = "Выполняется сетевая диагностика...";
+        try
+        {
+            List<Services.Tweaker.TweakerService.DiagnosticLine> lines = await Task.Run(() => _tweakerService.RunNetworkCheck());
+            var sb = new StringBuilder();
+            foreach (var line in lines) sb.AppendLine(line.Text);
+            TweakerDiagnosticsOutput = sb.ToString().TrimEnd();
+            TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] Сетевая диагностика завершена.";
+        }
+        catch (Exception ex)
+        {
+            TweakerDiagnosticsOutput = "Ошибка сетевой диагностики: " + ex.Message;
+            _logger.Error("Tweaker", $"Network check error: {ex.Message}", ex);
+        }
+        finally
+        {
+            IsTweakerBusy = false;
+        }
+    }
+
+    private async Task CreateTweakerRestorePointAsync()
+    {
+        if (IsTweakerBusy) return;
+        bool confirmed = _dialogs.ShowConfirm(
+            "Создать точку восстановления?",
+            "Будет запрошено создание точки восстановления Windows (MODIFY_SETTINGS).",
+            "Создание точки восстановления может занять время и требует включённой защиты системы. В некоторых редакциях/политиках Windows команда может быть недоступна.",
+            "Создать точку",
+            "Отмена");
+        if (!confirmed) return;
+
+        IsTweakerBusy = true;
+        try
+        {
+            var (ok, message) = await Task.Run(() => _tweakerService.CreateRestorePoint("HASBERD Tweaker restore point"));
+            TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] Точка восстановления: {(ok ? "успешно" : "ошибка")} — {message}";
+            _logger.Info("Tweaker", $"Restore point: ok={ok} msg={message}");
+            if (ok) ShowToast("Точка восстановления создана.", "#10B981");
+            else _dialogs.ShowMessage("Точка восстановления", "Не удалось создать точку восстановления.", message, DialogTone.Warning);
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Tweaker", $"Restore point error: {ex.Message}", ex);
+            _dialogs.ShowMessage("Точка восстановления", "Ошибка при создании точки восстановления.", ex.Message, DialogTone.Error);
+        }
+        finally
+        {
+            IsTweakerBusy = false;
+        }
+    }
+
+    private async Task EnableFirewallAsync()
+    {
+        if (IsTweakerBusy) return;
+        bool confirmed = _dialogs.ShowConfirm(
+            "Включить брандмауэр Windows?",
+            "Будет включён брандмауэр для профилей Domain, Private, Public.",
+            "Это безопасное действие восстановления. Используйте, если диагностика показала отключённый брандмауэр.",
+            "Включить брандмауэр",
+            "Отмена");
+        if (!confirmed) return;
+
+        IsTweakerBusy = true;
+        try
+        {
+            var (ok, message) = await Task.Run(() => _tweakerService.EnableFirewallAllProfiles());
+            TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] Брандмауэр: {(ok ? "включён" : "ошибка")} — {message}";
+            _logger.Info("Tweaker", $"Firewall enable: ok={ok} msg={message}");
+            if (ok) ShowToast("Брандмауэр включён.", "#10B981");
+            else _dialogs.ShowMessage("Брандмауэр", "Не удалось включить брандмауэр.", message, DialogTone.Warning);
+            await RefreshTweakerStatesAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Tweaker", $"Firewall enable error: {ex.Message}", ex);
+            _dialogs.ShowMessage("Брандмауэр", "Ошибка при включении брандмауэра.", ex.Message, DialogTone.Error);
+        }
+        finally
+        {
+            IsTweakerBusy = false;
+        }
+    }
+
+    private void OpenTweakerQuickSetting(object? parameter)
+    {
+        string? target = parameter as string;
+        if (string.IsNullOrWhiteSpace(target)) return;
+        var (ok, message) = _tweakerService.OpenQuickSetting(target);
+        if (ok)
+        {
+            _logger.Info("Tweaker", $"Opened quick setting: {target}");
+        }
+        else
+        {
+            _logger.Warn("Tweaker", $"Failed to open quick setting {target}: {message}");
+            ShowToast("Не удалось открыть настройку.", "#F59E0B");
+        }
+    }
+
+    private void RevealTweakerDangerZone()
+    {
+        if (IsTweakerDangerZoneVisible) return;
+        bool confirmed = _dialogs.ShowConfirm(
+            "Показать опасную зону?",
+            "Опасные твики могут снизить безопасность Windows или стабильность системы.",
+            "Сюда входят: отключение UAC, SmartScreen, защиты в реальном времени Defender, блокировка Windows Update, отключение защиты системы, тестовый режим/проверка подписи BCD.\n\n" +
+            "Эти действия не выполняются автоматически. Каждый твик потребует отдельного подтверждения. Используйте только если понимаете последствия и умеете откатить изменения.",
+            "Показать опасную зону",
+            "Отмена");
+        if (confirmed)
+        {
+            IsTweakerDangerZoneVisible = true;
+            _logger.Info("Tweaker", "Danger zone revealed by user.");
+        }
+    }
     // --- Drivers & Scripts ---
 
     private void RefreshDriversAndScripts()
@@ -3331,8 +3744,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RefreshDriversAndScripts();
         RefreshTweaker();
         ShowToast(result.CreatedCount > 0
-            ? $"Создано недостающих папок ({UsbHierarchyCatalog.BuiltInProgramFolders.Count} программ + Runtimes/Drivers/Scripts): {result.CreatedCount}."
-            : $"Все стандартные папки v2.2 ({result.ExpectedFolderCount}) уже существуют.", "#10B981");
+            ? $"Создано недостающих папок ({UsbHierarchyCatalog.BuiltInProgramFolders.Count} программ + Runtimes/Scripts): {result.CreatedCount}."
+            : $"Все стандартные папки ({result.ExpectedFolderCount}) уже существуют.", "#10B981");
     }
 
     private void OpenFolderOrCreate(string folderPath, string label)
