@@ -3116,7 +3116,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
         }
 
-        _ = RefreshTweakerStatesAsync();
+#pragma warning disable CS4014
+        RefreshTweakerStatesAsync(); // fire-and-forget: UI will update when probing completes
+#pragma warning restore CS4014
     }
 
     private async Task RefreshTweakerStatesAsync()
@@ -3562,6 +3564,162 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _logger.Info("Tweaker", "Danger zone revealed by user.");
         }
     }
+    private void RunTweaker()
+    {
+        string path = ResolveTweakerScriptPath();
+        if (!File.Exists(path))
+        {
+            _dialogs.ShowMessage(
+                "Скрипт твикера не найден",
+                "Win10Tweaker.cmd отсутствует в папке Scripts/.",
+                "Ожидаемый путь:\n" + path + "\n\nНажмите «Развернуть в Scripts/», чтобы создать скрипт из встроенного шаблона, или скопируйте файл вручную.",
+                DialogTone.Warning);
+            RefreshTweaker();
+            return;
+        }
+
+        bool confirmed = _dialogs.ShowConfirm(
+            "Запустить Win10Tweaker?",
+            "Скрипт будет запущен на этом ПК и запросит права администратора.",
+            "Файл: " + path + "\n\n" +
+            "Win10Tweaker изменяет настройки Windows (реестр, службы, питание/загрузка, политики). " +
+            "Перед массовыми изменениями рекомендуется создать точку восстановления. " +
+            "Сам скрипт ведёт резервную копию и содержит пункт отката [R].\n\n" +
+            "Запуск выполняется только по вашему подтверждению.",
+            "Запустить твикер",
+            "Отмена");
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = path,
+                WorkingDirectory = Path.GetDirectoryName(path) ?? _paths.ScriptsDirectory,
+                UseShellExecute = true
+            };
+
+            Process.Start(psi);
+            TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] Запущен {Path.GetFileName(path)}.";
+            _logger.Info("Tweaker", $"Запущен скрипт твикера: {path}");
+            ShowToast("Win10Tweaker запущен.", "#10B981");
+        }
+        catch (Exception ex)
+        {
+            TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] Ошибка запуска: {ex.Message}";
+            _logger.Error("Tweaker", $"Не удалось запустить Win10Tweaker: {ex.Message}", ex);
+            _dialogs.ShowMessage(
+                "Не удалось запустить твикер",
+                "Ошибка при запуске Win10Tweaker.cmd.",
+                ex.Message,
+                DialogTone.Error);
+        }
+    }
+
+    private void OpenTweakerScript()
+    {
+        string path = ResolveTweakerScriptPath();
+        if (!File.Exists(path))
+        {
+            ShowToast("Скрипт Win10Tweaker.cmd не найден.", "#F59E0B");
+            return;
+        }
+
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = "notepad.exe",
+                Arguments = "\"" + path + "\"",
+                UseShellExecute = true
+            };
+            Process.Start(psi);
+        }
+        catch (Exception ex)
+        {
+            _logger.Warn("Tweaker", $"Не удалось открыть скрипт в редакторе: {ex.Message}");
+            _launcher.OpenFolderInExplorer(Path.GetDirectoryName(path) ?? _paths.ScriptsDirectory, path, out _);
+        }
+    }
+
+    private void OpenTweakerScriptFolder()
+    {
+        string path = ResolveTweakerScriptPath();
+        if (File.Exists(path))
+        {
+            _launcher.OpenFolderInExplorer(Path.GetDirectoryName(path) ?? _paths.ScriptsDirectory, path, out _);
+            return;
+        }
+
+        OpenFolderOrCreate(_paths.ScriptsDirectory, "Scripts");
+    }
+
+    private void DeployTweakerScript()
+    {
+        string targetPath = Path.Combine(_paths.ScriptsDirectory, TweakerScriptFileName);
+        if (File.Exists(targetPath))
+        {
+            bool overwrite = _dialogs.ShowConfirm(
+                "Скрипт уже существует",
+                "Win10Tweaker.cmd уже есть в папке Scripts/.",
+                "Файл: " + targetPath + "\n\nПерезаписать его встроенной версией из HASBERD TOOLKIT? Текущий файл будет заменён.",
+                "Перезаписать",
+                "Отмена");
+            if (!overwrite)
+            {
+                return;
+            }
+        }
+
+        try
+        {
+            Directory.CreateDirectory(_paths.ScriptsDirectory);
+
+            var assembly = typeof(MainViewModel).Assembly;
+            string? resourceName = assembly.GetManifestResourceNames()
+                .FirstOrDefault(n => n.EndsWith("Win10Tweaker.cmd", StringComparison.OrdinalIgnoreCase));
+            using Stream? stream = resourceName is null ? null : assembly.GetManifestResourceStream(resourceName);
+            if (stream is null)
+            {
+                // Fallback: try to copy from Defaults folder next to the launcher.
+                string defaultsPath = Path.Combine(_paths.BaseDirectory, "Defaults", TweakerScriptFileName);
+                if (File.Exists(defaultsPath))
+                {
+                    File.Copy(defaultsPath, targetPath, overwrite: true);
+                }
+                else
+                {
+                    throw new FileNotFoundException(
+                        "Встроенный ресурс Win10Tweaker.cmd не найден. " +
+                        "Обновите HASBERD.exe или скопируйте скрипт в Scripts/ вручную.");
+                }
+            }
+            else
+            {
+                using var fileStream = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None);
+                stream.CopyTo(fileStream);
+            }
+
+            _logger.Info("Tweaker", $"Скрипт твикера развернут: {targetPath}");
+            RefreshTweaker();
+            RefreshDriversAndScripts();
+            ShowToast("Win10Tweaker.cmd развернут в папке Scripts/.", "#10B981");
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Tweaker", $"Не удалось развернуть Win10Tweaker.cmd: {ex.Message}", ex);
+            _dialogs.ShowMessage(
+                "Не удалось развернуть скрипт",
+                "Ошибка при копировании Win10Tweaker.cmd в папку Scripts/.",
+                ex.Message,
+                DialogTone.Error);
+        }
+    }
+
     // --- Drivers & Scripts ---
 
     private void RefreshDriversAndScripts()

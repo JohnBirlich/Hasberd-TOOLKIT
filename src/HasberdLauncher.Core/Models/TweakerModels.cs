@@ -135,7 +135,7 @@ public enum TweakerApplyResultStatus
 public sealed record TweakerApplyResult(
     TweakerApplyResultStatus Status,
     string Message,
-    bool RestartRecommended = false);
+    bool RequiresRestart = false);
 
 public sealed class TweakerState
 {
