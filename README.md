@@ -1,9 +1,9 @@
 # Luma-ToolKit v2.4.0 — Portable Launcher & Install Manager
 
 Портативный лаунчер и менеджер установки программ для USB-флешки (Windows 10 / Windows 11 x64, `exFAT`).  
-Построен на **.NET 10 / WPF / C#**, собирается в **один автономный файл `LumaToolKit.exe`** (не требует установки `.NET Runtime` на целевом ПК), хранит все настройки, бэкапы, кэш и логи строго рядом с собой на USB и **не трогает реестр Windows / AppData**.
+Построен на **.NET 10 / WPF / C#**, собирается в **один автономный файл `Luma-ToolKit.exe`** (не требует установки `.NET Runtime` на целевом ПК), хранит все настройки, бэкапы, кэш и логи строго рядом с собой на USB и **не трогает реестр Windows / AppData**.
 
-> **Важно:** В релизные архивы и репозиторий включён **только** сам лаунчер (`LumaToolKit.exe`), JSON-конфигурации и документация. Коммерческие, триальные и сторонние портативные программы **не** распространяются вместе с проектом — пользователь наполняет папку `Programs/` самостоятельно или докачивает недостающие файлы с официальных сайтов (с явным подтверждением) прямо из лаунчера.
+> **Важно:** В релизные архивы и репозиторий включён **только** сам лаунчер (`Luma-ToolKit.exe`), JSON-конфигурации и документация. Коммерческие, триальные и сторонние портативные программы **не** распространяются вместе с проектом — пользователь наполняет папку `Programs/` самостоятельно или докачивает недостающие файлы с официальных сайтов (с явным подтверждением) прямо из лаунчера.
 
 ---
 
@@ -72,9 +72,9 @@
   - Для **`Tor Browser`** каноническое имя файла — `tor-browser-windows-x86_64.exe` (также явно поддерживается legacy-алиас `torbrowser-install-win64.exe` для совместимости с существующими флешками).
 - **Обновление Process Hacker → System Informer**:
   - Отмечено официальное переименование в **System Informer** (`https://systeminformer.com/downloads`, GitHub `winsiderss/systeminformer`).
-- **Расширенный каталог: 41 → 54 приложения (52 канонические папки в `Programs/`)**:
-  - Добавлено **13 новых программ**: `Windhawk`, `Oracle VirtualBox`, `Victoria`, `AIDA64 Extreme`, `OCCT`, `Accent PDF Password Recovery`, `Accent ZIP Password Recovery`, `Passcovery Suite`, `MuMu Player`, `TgWsProxy`, `OBS Studio`, `HandBrake`, `Cinebench` (+ папка категории `Programs/Advanced/Multimedia/`).
-  - Охват онлайн-докачки: **44 / 54** автоматически, **3** пользовательских файла, **7** официальных сайтов вручную (`TinyTask`, `3DMark 11`, `Dr.Web`, `FileZilla`, `Accent PDF PR`, `Accent ZIP PR`, `MuMu Player`).
+- **Расширенный каталог: 41 → 55 приложений (53 канонические папки в `Programs/`)**:
+  - Добавлено **13+ новых программ**: `Windhawk`, `Oracle VirtualBox`, `Victoria`, `AIDA64 Extreme`, `OCCT`, `Accent PDF Password Recovery`, `Accent ZIP Password Recovery`, `Passcovery Suite`, `MuMu Player`, `TgWsProxy`, `OBS Studio`, `HandBrake`, `Cinebench` (+ папка категории `Programs/Advanced/Multimedia/`).
+  - Охват онлайн-докачки: **45 / 55** автоматически, **3** пользовательских файла, **7** официальных сайтов вручную (`TinyTask`, `3DMark 11`, `Dr.Web`, `FileZilla`, `Accent PDF PR`, `Accent ZIP PR`, `MuMu Player`).
   - Фильтр GitHub Releases исключает архивы отладочных символов (`-PDBs.zip`, как у OBS Studio) и отдаёт приоритет современным x64-сборкам (например `TgWsProxy_windows.exe` вместо `windows_7_32bit.exe`).
 
 ---
