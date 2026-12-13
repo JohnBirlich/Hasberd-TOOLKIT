@@ -1434,7 +1434,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         try
         {
-            _profilesService.Save(updated);
+            if (!_profilesService.Save(updated, out string? saveErr))
+            {
+                _dialogs.ShowMessage("Профили", "Не удалось сохранить profiles.json.", saveErr, DialogTone.Error);
+                return;
+            }
             _profilesConfig = _profilesService.Load();
 
             string current = ActiveProfileKey;
@@ -1756,6 +1760,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         OnPropertyChanged(nameof(IsCatalogEmpty));
         OnPropertyChanged(nameof(ActiveSectionSubtitle));
+    }
+
+    private void SetManageProfileFilter(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            key = "All";
+        }
+
+        if (string.Equals(ManageProfileFilter, key, StringComparison.OrdinalIgnoreCase))
+        {
+            ApplyManageFilter();
+            return;
+        }
+
+        ManageProfileFilter = key; // setter syncs selections
+        ApplyManageFilter();
     }
 
     private void ApplyManageFilter()

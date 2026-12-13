@@ -189,8 +189,8 @@ public sealed class ProgramsStructureServiceTests : IDisposable
     public void UsbHierarchyCatalog_SanitizesInvalidFolderSegmentsAndListsBuiltInApps()
     {
         Assert.True(UsbHierarchyCatalog.BuiltInProgramFolders.Count >= 53);
-        Assert.Contains(UsbHierarchyCatalog.BuiltInProgramFolders, f => f.Id == "chrome" && f.CategoryFolder == "Browsers");
-        Assert.Contains(UsbHierarchyCatalog.BuiltInProgramFolders, f => f.Id == "firefox" && f.CategoryFolder == "Browsers");
+        Assert.Contains(UsbHierarchyCatalog.BuiltInProgramFolders, f => f.AppId == "chrome" && f.CategoryFolder == "Browsers");
+        Assert.Contains(UsbHierarchyCatalog.BuiltInProgramFolders, f => f.AppId == "firefox" && f.CategoryFolder == "Browsers");
         string sanitized = UsbHierarchyCatalog.SanitizeFolderSegment("foo/bar\\baz");
         Assert.DoesNotContain('/', sanitized);
         Assert.DoesNotContain('\\', sanitized);
