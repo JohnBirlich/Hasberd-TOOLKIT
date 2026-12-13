@@ -82,9 +82,9 @@ public sealed class ProgramsStructureServiceTests : IDisposable
 
         // Removable USB drive got flat canonical hierarchy + custom app folder + guide.
         Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Browsers", "Firefox", "Installer")));
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Network", "Telegram", "Portable")));
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Communication", "Telegram", "Portable")));
         Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Archives", "WinRAR", "Installer")));
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Utilities", "Rufus", "Portable")));
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "BootTools", "Rufus", "Portable")));
         Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Diagnostics", "HWiNFO", "Portable")));
         Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Development", "VSCode", "Installer")));
         Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Utilities", "MyCustomTool", "Portable")));
@@ -189,8 +189,8 @@ public sealed class ProgramsStructureServiceTests : IDisposable
     public void UsbHierarchyCatalog_SanitizesInvalidFolderSegmentsAndListsBuiltInApps()
     {
         Assert.True(UsbHierarchyCatalog.BuiltInProgramFolders.Count >= 53);
-        Assert.Contains(UsbHierarchyCatalog.BuiltInProgramFolders, f => f.AppId == "chrome" && f.CategoryFolder == "Browsers");
-        Assert.Contains(UsbHierarchyCatalog.BuiltInProgramFolders, f => f.AppId == "firefox" && f.CategoryFolder == "Browsers");
+        Assert.Contains(UsbHierarchyCatalog.BuiltInProgramFolders, f => f.AppId == "browser-chrome" && f.CategoryFolder == "Browsers");
+        Assert.Contains(UsbHierarchyCatalog.BuiltInProgramFolders, f => f.AppId == "browser-firefox" && f.CategoryFolder == "Browsers");
         string sanitized = UsbHierarchyCatalog.SanitizeFolderSegment("foo/bar\\baz");
         Assert.DoesNotContain('/', sanitized);
         Assert.DoesNotContain('\\', sanitized);
