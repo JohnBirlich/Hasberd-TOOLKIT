@@ -468,8 +468,8 @@ public sealed class DefaultsCatalogTests
                 Id = "stardesk",
                 Name = "StarDesk",
                 ProgramType = "Installer",
-                Path = "../Programs/Shared/Network/StarDesk",
-                MainExecutable = "../Programs/Shared/Network/StarDesk/Installer/StarDeskSetup.exe"
+                Path = "../Programs/Network/StarDesk",
+                MainExecutable = "../Programs/Network/StarDesk/Installer/StarDeskSetup.exe"
             };
             var inspected = new AppAvailabilityService(paths).Inspect(missingEntry);
             Assert.False(inspected.IsPrimaryAvailable);

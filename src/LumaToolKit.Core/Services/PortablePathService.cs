@@ -301,13 +301,10 @@ public sealed class PortablePathService : IPathService
             }
         }
 
-        if (parentMatch is not null)
-        {
-            return parentMatch;
-        }
-
         // Compat for category renames/moves in the flat layout:
         // if the same filename (or a known legacy alias) exists under Programs/*/*/<Installer|Portable|Package>/, use it.
+        // This runs before parentMatch because parentMatch may point to a non-existent canonical filename
+        // inside an existing legacy folder while the actual file has a legacy alias name.
         try
         {
             string fileName = Path.GetFileName(resolved);
@@ -342,6 +339,7 @@ public sealed class PortablePathService : IPathService
                         allMatches.AddRange(Directory.EnumerateFiles(programsRoot, name, SearchOption.AllDirectories).Select(Path.GetFullPath));
                     }
 
+                    // Prefer the actual resolved path's category/app context when possible (same leaf type).
                     string? sameLeaf = allMatches.FirstOrDefault(f =>
                         string.Equals(Path.GetFileName(Path.GetDirectoryName(f)), leaf, StringComparison.OrdinalIgnoreCase));
                     if (!string.IsNullOrWhiteSpace(sameLeaf)) return sameLeaf;
@@ -361,6 +359,11 @@ public sealed class PortablePathService : IPathService
         catch
         {
             // best-effort compat only
+        }
+
+        if (parentMatch is not null)
+        {
+            return parentMatch;
         }
 
         return null;

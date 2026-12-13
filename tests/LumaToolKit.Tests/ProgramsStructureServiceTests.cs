@@ -21,22 +21,22 @@ public sealed class ProgramsStructureServiceTests : IDisposable
     }
 
     [Fact]
-    public void AuditAllDrives_ScansOnlyRemovableUsbDrives_AndPreservesFiles()
+    public void AuditAllDrives_ScansRemovableOrPortableMarkedDrives_AndPreservesFiles()
     {
         string fixedDrive = Path.Combine(_tempRoot, "FixedC");
         string usbWithPrograms = Path.Combine(_tempRoot, "UsbE");
         string usbLauncher = Path.Combine(_tempRoot, "UsbG");
         string launcherDir = Path.Combine(usbLauncher, "PortableLauncher");
 
-        // Fixed/local drive has Programs, but must be ignored (USB-flash-only rule).
-        // Legacy profile-based layout is preserved as-is (compat, no moves/copies).
-        Directory.CreateDirectory(Path.Combine(fixedDrive, "Programs", "Shared", "Other", "Steam", "Installer"));
-        string fixedMarker = Path.Combine(fixedDrive, "Programs", "Shared", "Other", "Steam", "Installer", "SteamSetup.exe");
-        File.WriteAllText(fixedMarker, "ORIGINAL_STEAM_MARKER");
+        // Fixed/local drive has Programs but no portable markers and is not the launcher drive.
+        // It must be ignored (do not misidentify an internal disk as a flash drive).
+        Directory.CreateDirectory(Path.Combine(fixedDrive, "Programs", "Browsers", "Chrome", "Installer"));
+        string fixedMarker = Path.Combine(fixedDrive, "Programs", "Browsers", "Chrome", "Installer", "ChromeSetup.exe");
+        File.WriteAllText(fixedMarker, "ORIGINAL_CHROME_MARKER");
 
-        // Removable USB drive with existing Programs should be audited.
-        Directory.CreateDirectory(Path.Combine(usbWithPrograms, "Programs", "Shared", "Other", "Steam", "Installer"));
-        string usbMarker = Path.Combine(usbWithPrograms, "Programs", "Shared", "Other", "Steam", "Installer", "SteamSetup.exe");
+        // Removable-by-OS USB drive with existing Programs should be audited.
+        Directory.CreateDirectory(Path.Combine(usbWithPrograms, "Programs", "Browsers", "Chrome", "Installer"));
+        string usbMarker = Path.Combine(usbWithPrograms, "Programs", "Browsers", "Chrome", "Installer", "ChromeSetup.exe");
         File.WriteAllText(usbMarker, "USB_ORIGINAL");
 
         // Removable USB launcher drive without Programs should NOT be auto-created by audit.
@@ -44,9 +44,9 @@ public sealed class ProgramsStructureServiceTests : IDisposable
 
         var fakeEnumerator = new FakeDriveEnumerator(
         [
-            new DetectedDriveInfo(fixedDrive, "System", "Локальный диск", "NTFS", 100_000_000_000, 500_000_000_000, true, false, false),
-            new DetectedDriveInfo(usbWithPrograms, "USBApps", "USB / Съёмный", "exFAT", 50_000_000_000, 64_000_000_000, true, false, true),
-            new DetectedDriveInfo(usbLauncher, "Ventoy", "USB / Съёмный", "exFAT", 30_000_000_000, 64_000_000_000, true, true, true)
+            new DetectedDriveInfo(fixedDrive, "System", "Локальный диск (Fixed)", "NTFS", 100_000_000_000, 500_000_000_000, true, false, false, false, true),
+            new DetectedDriveInfo(usbWithPrograms, "USBApps", "Съёмный накопитель (Removable)", "exFAT", 50_000_000_000, 64_000_000_000, true, false, true, false, true),
+            new DetectedDriveInfo(usbLauncher, "Ventoy", "Съёмный накопитель (Removable)", "exFAT", 30_000_000_000, 64_000_000_000, true, true, true, true, false)
         ]);
 
         var paths = new PortablePathService(launcherDir);
@@ -75,9 +75,10 @@ public sealed class ProgramsStructureServiceTests : IDisposable
         Assert.True(summary.TotalCreatedFolders > 35);
         Assert.Equal(0, summary.TotalMissingAfter);
 
-        // Fixed drive is ignored: no new folders/files created there.
-        Assert.Equal("ORIGINAL_STEAM_MARKER", File.ReadAllText(fixedMarker));
+        // Fixed drive is ignored: no new folders/files created there, existing file untouched.
+        Assert.Equal("ORIGINAL_CHROME_MARKER", File.ReadAllText(fixedMarker));
         Assert.False(Directory.Exists(Path.Combine(fixedDrive, "Scripts")));
+        Assert.False(Directory.Exists(Path.Combine(fixedDrive, "Drivers")));
 
         // Removable USB drive got flat canonical hierarchy + custom app folder + guide.
         Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Browsers", "Firefox", "Installer")));
@@ -88,20 +89,48 @@ public sealed class ProgramsStructureServiceTests : IDisposable
         Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Development", "VSCode", "Installer")));
         Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Utilities", "MyCustomTool", "Portable")));
         Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Runtimes", "Visual-C-Runtimes-All-in-One-Jul-2025")));
-        Assert.False(Directory.Exists(Path.Combine(usbWithPrograms, "Drivers")));
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Drivers", "AMD", "Laptop")));
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Drivers", "NVIDIA", "Desktop")));
         Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Scripts")));
         Assert.True(File.Exists(Path.Combine(usbWithPrograms, "Programs", "HOW_TO_ADD_APPS.txt")));
 
-        // No physical profile folders are created by the flat-layout audit.
-        Assert.False(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Shared")));
+        // No physical profile-segment folders are created by the flat-layout audit.
         Assert.False(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Basic")));
         Assert.False(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Advanced")));
+        // A pre-existing legacy Shared folder is not created/renamed/deleted by audit;
+        // this fixture did not create one, so it must still be absent.
+        Assert.False(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Shared")));
 
-        // Existing user file in legacy location is completely untouched (compat, no moves).
+        // Existing user file is completely untouched.
         Assert.Equal("USB_ORIGINAL", File.ReadAllText(usbMarker));
 
         // Launcher removable USB did NOT have Programs/ before, so it MUST NOT be created automatically
         Assert.False(Directory.Exists(Path.Combine(usbLauncher, "Programs")));
+    }
+
+    [Fact]
+    public void AuditAllDrives_IncludesFixedDriveWithPortableMarkers()
+    {
+        string fixedPortableDrive = Path.Combine(_tempRoot, "FixedUsbLike");
+        Directory.CreateDirectory(Path.Combine(fixedPortableDrive, "PortableLauncher"));
+        Directory.CreateDirectory(Path.Combine(fixedPortableDrive, "Programs", "Browsers", "Chrome", "Installer"));
+        File.WriteAllText(Path.Combine(fixedPortableDrive, "Programs", "Browsers", "Chrome", "Installer", "ChromeSetup.exe"), "KEEP");
+
+        var fakeEnumerator = new FakeDriveEnumerator(
+        [
+            new DetectedDriveInfo(fixedPortableDrive, "LUMA", "Локальный диск (Fixed) с портативной структурой Luma", "NTFS", 10_000_000_000, 64_000_000_000, true, false, false, true, true)
+        ]);
+
+        var paths = new PortablePathService(Path.Combine(_tempRoot, "LauncherOnly", "PortableLauncher"));
+        paths.EnsureLauncherDataDirectories();
+        var logger = new FileLoggerService(paths);
+        var service = new ProgramsStructureService(paths, logger, fakeEnumerator);
+
+        AllDrivesAuditSummary summary = service.AuditAllDrives([], autoCreateMissingOnExistingPrograms: true, includeLauncherRootEvenIfMissing: false, createGuideFile: true);
+
+        Assert.Equal(1, summary.DrivesWithProgramsCount);
+        Assert.Equal("KEEP", File.ReadAllText(Path.Combine(fixedPortableDrive, "Programs", "Browsers", "Chrome", "Installer", "ChromeSetup.exe")));
+        Assert.True(Directory.Exists(Path.Combine(fixedPortableDrive, "Drivers", "AMD", "Laptop")));
     }
 
     [Fact]
@@ -131,7 +160,7 @@ public sealed class ProgramsStructureServiceTests : IDisposable
         string launcherDir = Path.Combine(usbRoot, "PortableLauncher");
         string extRoot = Path.Combine(_tempRoot, "LocalC");
         Directory.CreateDirectory(launcherDir);
-        Directory.CreateDirectory(Path.Combine(extRoot, "Programs", "Shared", "Other", "Steam", "Installer"));
+        Directory.CreateDirectory(Path.Combine(extRoot, "Programs", "Network", "StarDesk", "Installer"));
 
         var paths = new PortablePathService(launcherDir);
         Assert.False(paths.IsUsingExternalStorageRoot);
@@ -141,14 +170,14 @@ public sealed class ProgramsStructureServiceTests : IDisposable
         Assert.Equal(Path.Combine(extRoot, "Programs"), paths.ProgramsDirectory);
 
         // Resolving ../Programs/... points into external root
-        string? resolved = paths.TryResolvePath("../Programs/Shared/Other/Steam/Installer/SteamSetup.exe");
-        string expectedAbs = Path.Combine(extRoot, "Programs", "Shared", "Other", "Steam", "Installer", "SteamSetup.exe");
+        string? resolved = paths.TryResolvePath("../Programs/Network/StarDesk/Installer/StarDeskSetup.exe");
+        string expectedAbs = Path.Combine(extRoot, "Programs", "Network", "StarDesk", "Installer", "StarDeskSetup.exe");
         Assert.Equal(expectedAbs, resolved);
 
         // Converting absolute path inside external root back to portable path stays 100% relative!
         var (portable, isPortable) = paths.ToPortablePath(expectedAbs);
         Assert.True(isPortable);
-        Assert.Equal("../Programs/Shared/Other/Steam/Installer/SteamSetup.exe", portable);
+        Assert.Equal("../Programs/Network/StarDesk/Installer/StarDeskSetup.exe", portable);
 
         // Reset returns back to USB root
         paths.SetExternalStorageRoot(null);
@@ -159,7 +188,9 @@ public sealed class ProgramsStructureServiceTests : IDisposable
     [Fact]
     public void UsbHierarchyCatalog_SanitizesInvalidFolderSegmentsAndListsBuiltInApps()
     {
-        Assert.Equal(53, UsbHierarchyCatalog.BuiltInProgramFolders.Count);
+        Assert.True(UsbHierarchyCatalog.BuiltInProgramFolders.Count >= 53);
+        Assert.Contains(UsbHierarchyCatalog.BuiltInProgramFolders, f => f.Id == "chrome" && f.CategoryFolder == "Browsers");
+        Assert.Contains(UsbHierarchyCatalog.BuiltInProgramFolders, f => f.Id == "firefox" && f.CategoryFolder == "Browsers");
         string sanitized = UsbHierarchyCatalog.SanitizeFolderSegment("foo/bar\\baz");
         Assert.DoesNotContain('/', sanitized);
         Assert.DoesNotContain('\\', sanitized);

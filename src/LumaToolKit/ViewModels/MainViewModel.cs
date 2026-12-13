@@ -1429,7 +1429,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void ManageProfiles()
     {
-        ProfilesConfig? updated = _dialogService.ShowProfileManager(_profilesConfig);
+        ProfilesConfig? updated = _dialogs.ShowProfileManager(_profilesConfig);
         if (updated is null) return;
 
         try
@@ -1458,7 +1458,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             _logger.Error("Profiles", "Не удалось сохранить профили.", ex);
-            _dialogService.ShowMessage("Профили", "Не удалось сохранить профили.", ex.Message, DialogTone.Error);
+            _dialogs.ShowMessage("Профили", "Не удалось сохранить профили.", ex.Message, DialogTone.Error);
         }
     }
 

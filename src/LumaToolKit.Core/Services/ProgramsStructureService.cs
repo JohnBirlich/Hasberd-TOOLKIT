@@ -49,14 +49,12 @@ public sealed class SystemDriveEnumerator : IDriveEnumerator
                     || File.Exists(Path.Combine(root, "PortableLauncher", "apps.json"))
                     || File.Exists(Path.Combine(root, "PortableLauncher", "Luma-ToolKit.exe"));
 
-                // Include removable drives always. Include fixed drives only when they are the launcher
-                // drive or show portable/Programs markers (covers USB devices reported as Fixed, while
-                // keeping local disks out unless they actually contain a Luma/Programs layout).
-                bool isConfirmedRemovable = d.DriveType == DriveType.Removable;
-                bool include = isConfirmedRemovable
-                    || isLauncher
-                    || hasProgramsFolder
-                    || hasPortableMarkers;
+                // Include removable-by-OS drives. Include fixed drives only when they are the launcher
+                // drive or show explicit portable-launcher markers (covers USB devices reported as Fixed
+                // without misidentifying a random internal disk that merely happens to have a Programs folder).
+                // Programs-folder presence alone is NOT treated as a USB/portable proof.
+                bool isRemovableByOs = d.DriveType == DriveType.Removable;
+                bool include = isRemovableByOs || isLauncher || hasPortableMarkers;
                 if (!include)
                 {
                     continue;
@@ -69,8 +67,9 @@ public sealed class SystemDriveEnumerator : IDriveEnumerator
 
                 string typeLabel = d.DriveType switch
                 {
-                    DriveType.Removable => "Съёмный (Removable)",
-                    DriveType.Fixed when hasPortableMarkers || hasProgramsFolder => "Диск (Fixed) с портативной структурой",
+                    DriveType.Removable => "Съёмный накопитель (Removable)",
+                    DriveType.Fixed when hasPortableMarkers => "Локальный диск (Fixed) с портативной структурой Luma",
+                    DriveType.Fixed when hasProgramsFolder => "Локальный диск (Fixed) с папкой Programs",
                     DriveType.Fixed => "Локальный диск (Fixed)",
                     DriveType.Network => "Сетевой диск",
                     DriveType.Ram => "RAM-диск",
@@ -86,7 +85,7 @@ public sealed class SystemDriveEnumerator : IDriveEnumerator
                     total,
                     true,
                     isLauncher,
-                    isConfirmedRemovable,
+                    isRemovableByOs,
                     hasPortableMarkers,
                     hasProgramsFolder));
             }
@@ -175,6 +174,7 @@ public sealed class ProgramsStructureService : IProgramsStructureService
         }
 
         // Audit other ready removable/portable-layout drives for an existing X:\Programs folder.
+        // Do NOT include a plain fixed local disk just because it happens to contain a Programs folder.
         foreach (DetectedDriveInfo drive in detected)
         {
             if (!drive.IsReady || string.IsNullOrWhiteSpace(drive.RootPath))
@@ -182,7 +182,7 @@ public sealed class ProgramsStructureService : IProgramsStructureService
                 continue;
             }
 
-            bool includeDrive = drive.IsRemovableByOs || drive.HasPortableMarkers || drive.HasProgramsFolder || drive.IsLauncherDrive;
+            bool includeDrive = drive.IsRemovableByOs || drive.HasPortableMarkers || drive.IsLauncherDrive;
             if (!includeDrive)
             {
                 continue;

@@ -89,10 +89,7 @@ public sealed class ProfileManagerViewModel : ObservableObject
         {
             if (SetProperty(ref _selectedProfile, value))
             {
-                RemoveSelectedCommand.RaiseCanExecuteChanged();
-                SetDefaultCommand.RaiseCanExecuteChanged();
-                MoveUpCommand.RaiseCanExecuteChanged();
-                MoveDownCommand.RaiseCanExecuteChanged();
+                RelayCommand.RaiseCanExecuteChanged();
             }
         }
     }
@@ -179,8 +176,7 @@ public sealed class ProfileManagerViewModel : ObservableObject
         int idx = Profiles.IndexOf(SelectedProfile);
         if (idx <= 0) return;
         Profiles.Move(idx, idx - 1);
-        MoveUpCommand.RaiseCanExecuteChanged();
-        MoveDownCommand.RaiseCanExecuteChanged();
+        RelayCommand.RaiseCanExecuteChanged();
     }
 
     private void MoveDown()
@@ -189,8 +185,7 @@ public sealed class ProfileManagerViewModel : ObservableObject
         int idx = Profiles.IndexOf(SelectedProfile);
         if (idx < 0 || idx >= Profiles.Count - 1) return;
         Profiles.Move(idx, idx + 1);
-        MoveUpCommand.RaiseCanExecuteChanged();
-        MoveDownCommand.RaiseCanExecuteChanged();
+        RelayCommand.RaiseCanExecuteChanged();
     }
 
     public bool TryBuildResult(out ProfilesConfig config, out string error)

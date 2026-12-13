@@ -150,7 +150,7 @@ public static class ThemeService
                 new GradientStopCollection
                 {
                     new GradientStop(Color.FromArgb(0xFF, 0xF2, 0xF4, 0xF8), 0.0),
-                    new GradientStop(Color.FromArgb(0xFF, 0xEDF1, 0xF7), 0.45),
+                    new GradientStop(Color.FromArgb(0xFF, 0xED, 0xF1, 0xF7), 0.45),
                     new GradientStop(Color.FromArgb(0xFF, 0xF6, 0xF4, 0xF2), 1.0)
                 }, new Point(0, 0), new Point(1, 1));
         }
