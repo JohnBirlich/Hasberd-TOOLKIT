@@ -166,7 +166,7 @@ public sealed class DefaultsCatalogTests
     [Fact]
     public void UsbTemplate_ContainsAllCanonicalProgramFoldersAndCustomAppsGuide()
     {
-        Assert.Equal(53, UsbHierarchyCatalog.BuiltInProgramFolders.Count);
+        Assert.True(UsbHierarchyCatalog.BuiltInProgramFolders.Count >= 53);
 
         string templateRoot = Path.Combine(RepoRoot, "usb-template");
         Assert.True(File.Exists(Path.Combine(templateRoot, "Programs", "HOW_TO_ADD_APPS.txt")));

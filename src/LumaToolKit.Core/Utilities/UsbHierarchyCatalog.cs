@@ -254,7 +254,7 @@ public static class UsbHierarchyCatalog
         new("cloudflare-warp", "Cloudflare WARP", "Network", "Cloudflare WARP", "Installer", "Cloudflare_WARP.exe"),
         new("dns-jumper", "DNS Jumper", "Network", "DNS Jumper", "Portable", "DnsJumper.exe"),
         new("hamachi", "Hamachi", "Network", "Hamachi", "Installer", "hamachi.msi"),
-        new("happ", "Happ", "Network", "Happ", "Installer", "setup-Happ.x64.exe"),
+        new("happ", "Happ", "Utilities", "Happ", "Installer", "setup-Happ.x64.exe"),
         new("tg-ws-proxy", "TgWsProxy", "Network", "TgWsProxy", "Portable", "TgWsProxy_windows.exe"),
 
         // NetworkDiagnostics

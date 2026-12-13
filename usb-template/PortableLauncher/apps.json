@@ -429,13 +429,13 @@
       "id": "happ",
       "name": "Happ",
       "description": "Сетевой прокси-клиент Happ для повседневной работы.",
-      "category": "Network",
+      "category": "Utilities",
       "profiles": [
         "Basic"
       ],
       "programType": "Installer",
-      "path": "../Programs/Network/Happ/Installer/setup-Happ.x64.exe",
-      "mainExecutable": "../Programs/Network/Happ/Installer/setup-Happ.x64.exe",
+      "path": "../Programs/Utilities/Happ/Installer/setup-Happ.x64.exe",
+      "mainExecutable": "../Programs/Utilities/Happ/Installer/setup-Happ.x64.exe",
       "additionalExecutables": [],
       "arguments": "",
       "silentArguments": "",

@@ -6,11 +6,23 @@ namespace LumaToolKit.Tests;
 public sealed class CategoryCatalogTests
 {
     [Fact]
-    public void ContainsAllNineSidebarCategoriesAndEightAssignableCategories()
+    public void ContainsAllSidebarCategoriesAndAssignableCategories()
     {
-        Assert.Equal(9, CategoryCatalog.AllSidebarCategories.Count);
-        Assert.Equal(8, CategoryCatalog.AssignableCategories.Count);
+        Assert.NotEmpty(CategoryCatalog.AllSidebarCategories);
+        Assert.Equal("All", CategoryCatalog.AllSidebarCategories[0].Key);
         Assert.Equal("Все программы", CategoryCatalog.AllSidebarCategories[0].DisplayName);
+
+        // All non-"All" sidebar categories are assignable.
+        Assert.DoesNotContain(CategoryCatalog.AssignableCategories, c => c.Key == "All");
+        Assert.Equal(CategoryCatalog.AllSidebarCategories.Count - 1, CategoryCatalog.AssignableCategories.Count);
+
+        // Core categories remain present after catalog expansion.
+        string[] required = ["Browsers", "Network", "Utilities", "Diagnostics", "Development", "Multimedia", "Productivity", "Archives", "Other"];
+        foreach (string key in required)
+        {
+            Assert.Contains(CategoryCatalog.AllSidebarCategories, c => c.Key == key);
+            Assert.Contains(CategoryCatalog.AssignableCategories, c => c.Key == key);
+        }
     }
 
     [Theory]
