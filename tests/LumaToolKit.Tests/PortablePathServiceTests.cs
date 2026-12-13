@@ -103,11 +103,11 @@ public sealed class PortablePathServiceTests : IDisposable
         Assert.Contains("Programs/Browsers", folders);
         Assert.Contains("Programs/Utilities", folders);
         Assert.Contains("Programs/Network", folders);
-        Assert.Contains("Programs/Other", folders);
         Assert.Contains("Programs/Archives", folders);
         Assert.Contains("Programs/Development", folders);
         Assert.Contains("Programs/Diagnostics", folders);
         Assert.Contains("Programs/Multimedia", folders);
+        Assert.Contains("Programs/BootTools", folders);
         Assert.Contains("Programs/Browsers/Firefox/Installer", folders);
         Assert.Contains("Programs/BootTools/Ventoy/Portable", folders);
         Assert.Contains("Programs/BootTools/Rufus/Portable", folders);
