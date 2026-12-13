@@ -71,6 +71,7 @@ public static class UsbHierarchyCatalog
         "SoftwareManagement",
         "Storage",
         "SystemTools",
+        "Utilities",
         "Virtualization"
     ];
 
