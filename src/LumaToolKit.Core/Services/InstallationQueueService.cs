@@ -158,6 +158,10 @@ public sealed class InstallationQueueService : IInstallationQueueService
                     if (dlRes.IsSuccess && !string.IsNullOrWhiteSpace(dlRes.ResolvedExecutablePath) && File.Exists(dlRes.ResolvedExecutablePath))
                     {
                         exePath = dlRes.ResolvedExecutablePath;
+                        if (!string.IsNullOrWhiteSpace(exePath))
+                        {
+                            ApplyVariantMetadataForResolvedPath(item, exePath);
+                        }
                         if (!string.IsNullOrWhiteSpace(dlRes.ExpectedSha256))
                         {
                             item.ExpectedSha256 = dlRes.ExpectedSha256;
@@ -310,9 +314,13 @@ public sealed class InstallationQueueService : IInstallationQueueService
                 }
 
                 string workingDir = ResolveWorkingDirectory(item.Entry, exePath);
+                string variantArgs = item.ResolvedVariantArguments ?? item.Entry.Arguments ?? string.Empty;
+                string variantSilentArgs = item.ResolvedVariantSilentArguments ?? item.Entry.SilentArguments ?? string.Empty;
+                bool variantSupportsSilent = item.ResolvedVariantSupportsSilentInstall ?? item.Entry.SupportsSilentInstall;
+                bool variantRunAsAdmin = item.ResolvedVariantRunAsAdmin ?? item.Entry.RunAsAdmin;
                 bool canSilent = (options.PreferSilentWhenSupported || item.UseSilentMode) &&
-                                 item.Entry.SupportsSilentInstall &&
-                                 !string.IsNullOrWhiteSpace(item.Entry.SilentArguments);
+                                 variantSupportsSilent &&
+                                 !string.IsNullOrWhiteSpace(variantSilentArgs);
 
                 bool isMsi = Path.GetExtension(exePath).Equals(".msi", StringComparison.OrdinalIgnoreCase);
                 bool isBatch = Path.GetExtension(exePath).Equals(".bat", StringComparison.OrdinalIgnoreCase) ||
@@ -326,8 +334,8 @@ public sealed class InstallationQueueService : IInstallationQueueService
                 {
                     launchFile = "msiexec.exe";
                     string msiExtra = canSilent
-                        ? item.Entry.SilentArguments.Trim()
-                        : item.Entry.Arguments.Trim();
+                        ? variantSilentArgs.Trim()
+                        : variantArgs.Trim();
                     launchArgs = string.IsNullOrWhiteSpace(msiExtra)
                         ? $"/i \"{exePath}\""
                         : $"/i \"{exePath}\" {msiExtra}";
@@ -337,7 +345,7 @@ public sealed class InstallationQueueService : IInstallationQueueService
                 {
                     // Never send blind Enter keypresses; run the batch file natively from its own folder.
                     launchFile = OperatingSystem.IsWindows() ? "cmd.exe" : exePath;
-                    string batExtra = item.Entry.Arguments.Trim();
+                    string batExtra = variantArgs.Trim();
                     launchArgs = OperatingSystem.IsWindows()
                         ? (string.IsNullOrWhiteSpace(batExtra)
                             ? $"/c \"\"{exePath}\"\""
@@ -349,8 +357,8 @@ public sealed class InstallationQueueService : IInstallationQueueService
                 {
                     launchFile = exePath;
                     launchArgs = canSilent
-                        ? item.Entry.SilentArguments.Trim()
-                        : item.Entry.Arguments.Trim();
+                        ? variantSilentArgs.Trim()
+                        : variantArgs.Trim();
                     modeLabel = canSilent ? "Silent" : "Interactive";
                 }
 
@@ -362,13 +370,13 @@ public sealed class InstallationQueueService : IInstallationQueueService
                 item.ExitCode = null;
                 item.Status = InstallItemStatus.Running;
                 item.StatusMessage = canSilent
-                    ? $"Выполняется тихая установка ({item.Entry.SilentArguments.Trim()})..."
+                    ? $"Выполняется тихая установка ({variantSilentArgs.Trim()})..."
                     : "Выполняется интерактивная установка...";
 
                 onItemUpdated?.Invoke(item);
                 ReportProgress(progress, i, total, succeeded, failed, skipped, item, isRunning: true);
 
-                bool elevate = item.RunAsAdmin || item.Entry.RunAsAdmin;
+                bool elevate = item.RunAsAdmin || variantRunAsAdmin;
                 string relDisplay = _paths.IsOnSameDrive(exePath) ? _paths.ToPortablePath(exePath).Path : exePath;
                 _logger.Info("InstallQueue", $"[{i + 1}/{total}] Запуск «{item.Entry.Name}» ({modeLabel}, Admin={elevate}): {relDisplay} | WD: {workingDir} | Args: {launchArgs}");
 
@@ -505,8 +513,15 @@ public sealed class InstallationQueueService : IInstallationQueueService
     {
         if (!string.IsNullOrWhiteSpace(item.OverrideExecutableRelativePath))
         {
-            return _paths.TryResolvePath(item.OverrideExecutableRelativePath);
+            string? overridden = _paths.TryResolvePath(item.OverrideExecutableRelativePath);
+            if (!string.IsNullOrWhiteSpace(overridden))
+            {
+                ApplyVariantMetadataForResolvedPath(item, overridden);
+            }
+            return overridden;
         }
+
+        bool preferInstaller = item.Entry.ParsedProgramType == ProgramType.Installer || item.Entry.IsBrowser;
 
         // Prefer the explicit canonical MainExecutable first so a stray/alphabetically-earlier EXE
         // inside the same Installer/ folder can never silently hijack execution.
@@ -515,6 +530,17 @@ public sealed class InstallationQueueService : IInstallationQueueService
             string? explicitMain = _paths.TryResolvePath(item.Entry.MainExecutable);
             if (!string.IsNullOrWhiteSpace(explicitMain) && File.Exists(explicitMain))
             {
+                ApplyVariantMetadataForResolvedPath(item, explicitMain);
+                // If primary is not the preferred type but a preferred-type variant exists, use it.
+                if (preferInstaller && item.Entry.ParsedProgramType != ProgramType.Installer)
+                {
+                    string? preferred = ResolvePreferredVariantExecutable(item, preferInstaller);
+                    if (!string.IsNullOrWhiteSpace(preferred))
+                    {
+                        ApplyVariantMetadataForResolvedPath(item, preferred);
+                        return preferred;
+                    }
+                }
                 return explicitMain;
             }
         }
@@ -526,17 +552,102 @@ public sealed class InstallationQueueService : IInstallationQueueService
             string? resolvedAlias = _paths.TryResolvePath(alias);
             if (!string.IsNullOrWhiteSpace(resolvedAlias) && File.Exists(resolvedAlias))
             {
+                ApplyVariantMetadataForResolvedPath(item, resolvedAlias);
                 return resolvedAlias;
             }
         }
 
-        var snap = _availability.Inspect(item.Entry);
-        if (item.Entry.ParsedProgramType == ProgramType.Installer || item.Entry.IsBrowser)
+        // Try variants (supports entries where primary is missing but an alternative exists).
+        string? fromVariant = ResolvePreferredVariantExecutable(item, preferInstaller);
+        if (!string.IsNullOrWhiteSpace(fromVariant))
         {
-            return snap.InstallerExecutablePath ?? snap.ResolvedPrimaryExecutable;
+            ApplyVariantMetadataForResolvedPath(item, fromVariant);
+            return fromVariant;
         }
 
-        return snap.ResolvedPrimaryExecutable;
+        var snap = _availability.Inspect(item.Entry);
+        string? fromSnapshot = preferInstaller
+            ? (snap.InstallerExecutablePath ?? snap.ResolvedPrimaryExecutable)
+            : snap.ResolvedPrimaryExecutable;
+
+        if (!string.IsNullOrWhiteSpace(fromSnapshot))
+        {
+            ApplyVariantMetadataForResolvedPath(item, fromSnapshot);
+        }
+
+        return fromSnapshot;
+    }
+
+    private string? ResolvePreferredVariantExecutable(InstallQueueItem item, bool preferInstaller)
+    {
+        var variants = item.Entry.GetEffectiveVariants();
+        // Prefer requested type, then any available.
+        foreach (bool passPreferred in new[] { true, false })
+        {
+            foreach (AppVariant variant in variants)
+            {
+                bool isInstaller = variant.ParsedProgramType == ProgramType.Installer;
+                if (passPreferred && preferInstaller != isInstaller) continue;
+
+                string? candidate = ResolveVariantExecutablePath(variant);
+                if (!string.IsNullOrWhiteSpace(candidate) && File.Exists(candidate))
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private string? ResolveVariantExecutablePath(AppVariant variant)
+    {
+        if (!string.IsNullOrWhiteSpace(variant.MainExecutable))
+        {
+            string? main = _paths.TryResolvePath(variant.MainExecutable);
+            if (!string.IsNullOrWhiteSpace(main) && File.Exists(main)) return main;
+        }
+
+        if (!string.IsNullOrWhiteSpace(variant.Path))
+        {
+            string? path = _paths.TryResolvePath(variant.Path);
+            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path)) return path;
+        }
+
+        return null;
+    }
+
+    private void ApplyVariantMetadataForResolvedPath(InstallQueueItem item, string resolvedPath)
+    {
+        AppVariant? match = null;
+        foreach (AppVariant variant in item.Entry.GetEffectiveVariants())
+        {
+            string? candidate = ResolveVariantExecutablePath(variant);
+            if (!string.IsNullOrWhiteSpace(candidate) &&
+                string.Equals(Path.GetFullPath(candidate), Path.GetFullPath(resolvedPath), StringComparison.OrdinalIgnoreCase))
+            {
+                match = variant;
+                break;
+            }
+        }
+
+        // Fallback: if we couldn't match by exact path, use primary entry metadata.
+        match ??= new AppVariant
+        {
+            ProgramType = item.Entry.ProgramType,
+            Path = item.Entry.Path,
+            MainExecutable = item.Entry.MainExecutable,
+            Arguments = item.Entry.Arguments,
+            SilentArguments = item.Entry.SilentArguments,
+            SupportsSilentInstall = item.Entry.SupportsSilentInstall,
+            RunAsAdmin = item.Entry.RunAsAdmin
+        };
+
+        item.ResolvedVariantProgramType = match.ProgramType;
+        item.ResolvedVariantArguments = match.Arguments ?? string.Empty;
+        item.ResolvedVariantSilentArguments = match.SilentArguments ?? string.Empty;
+        item.ResolvedVariantSupportsSilentInstall = match.SupportsSilentInstall;
+        item.ResolvedVariantRunAsAdmin = match.RunAsAdmin ?? (match.ParsedProgramType == ProgramType.Installer);
     }
 
     private string ResolveWorkingDirectory(AppEntry entry, string resolvedExePath)

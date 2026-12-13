@@ -4,21 +4,62 @@ namespace LumaToolKit.Core.Utilities;
 
 /// <summary>
 /// Single source of truth for all Luma-ToolKit program categories
-/// and path-based inference for v2 (Programs/{Shared,Basic,Advanced}/{Category}/...) and legacy v1 trees.
+/// and path-based inference for the flat layout (Programs/{Category}/...) with backward compat for
+/// legacy profile-segment layouts (Programs/{Shared,Basic,Advanced}/{Category}/...) and v1 trees.
 /// </summary>
 public static class CategoryCatalog
 {
     public static readonly IReadOnlyList<CategoryDefinition> AllSidebarCategories =
     [
-        new(AppCategory.All,         "All",         "Все программы",      string.Empty,   "#8B5CF6", "#267C3AED", "IconCategoryAll",         false),
-        new(AppCategory.Browsers,    "Browsers",    "Браузеры",           "Browsers",     "#38BDF8", "#2438BDF8", "IconCategoryBrowsers",    true),
-        new(AppCategory.Utilities,   "Utilities",   "Системные утилиты",  "Utilities",    "#A78BFA", "#24A78BFA", "IconCategoryUtilities",   true),
-        new(AppCategory.Diagnostics, "Diagnostics", "Диагностика",        "Diagnostics",  "#22D3EE", "#2422D3EE", "IconCategoryDiagnostics", true),
-        new(AppCategory.Multimedia,  "Multimedia",  "Мультимедиа",        "Multimedia",   "#F472B6", "#24F472B6", "IconCategoryMultimedia",  true),
-        new(AppCategory.Development, "Development", "Разработка",         "Development",  "#60A5FA", "#2460A5FA", "IconCategoryDevelopment", true),
-        new(AppCategory.Network,     "Network",     "Сеть",               "Network",      "#2DD4BF", "#242DD4BF", "IconCategoryNetwork",     true),
-        new(AppCategory.Archives,    "Archives",    "Архиваторы",         "Archives",     "#C084FC", "#24C084FC", "IconCategoryArchives",    true),
-        new(AppCategory.Other,       "Other",       "Другое",             "Other",        "#94A3B8", "#2494A3B8", "IconCategoryOther",       true)
+        new(AppCategory.All,         "All",         "Все программы",      string.Empty,          "#8B5CF6", "#267C3AED", "IconCategoryAll",         false),
+
+        new(AppCategory.Browsers,    "Browsers",    "Браузеры",           "Browsers",            "#38BDF8", "#2438BDF8", "IconCategoryBrowsers",    true),
+        new(AppCategory.Network,     "Network",     "Сеть",               "Network",             "#2DD4BF", "#242DD4BF", "IconCategoryNetwork",     true),
+        new(AppCategory.Communication,"Communication","Связь",             "Communication",       "#34D399", "#2434D399", "IconCategoryNetwork",     true),
+        new(AppCategory.RemoteAccess,"RemoteAccess","Удалённый доступ",   "RemoteAccess",        "#22C55E", "#2422C55E", "IconCategoryNetwork",     true),
+        new(AppCategory.FileTransfer,"FileTransfer","Передача файлов",    "FileTransfer",        "#14B8A6", "#2414B8A6", "IconCategoryNetwork",     true),
+        new(AppCategory.P2P,         "P2P",         "P2P / Торренты",     "P2P",                 "#06B6D4", "#2406B6D4", "IconCategoryNetwork",     true),
+        new(AppCategory.NetworkDiagnostics,"NetworkDiagnostics","Сетевая диагностика","NetworkDiagnostics","#67E8F9", "#2467E8F9", "IconCategoryDiagnostics", true),
+
+        new(AppCategory.Utilities,   "Utilities",   "Системные утилиты",  "Utilities",           "#A78BFA", "#24A78BFA", "IconCategoryUtilities",   true),
+        new(AppCategory.SystemTools, "SystemTools", "Системные инструменты","SystemTools",       "#8B5CF6", "#248B5CF6", "IconCategoryUtilities",   true),
+        new(AppCategory.SoftwareManagement,"SoftwareManagement","Управление ПО","SoftwareManagement", "#C084FC", "#24C084FC", "IconCategoryUtilities",   true),
+        new(AppCategory.BootTools,   "BootTools",   "Загрузка / USB",     "BootTools",           "#A3E635", "#24A3E635", "IconCategoryUtilities",   true),
+        new(AppCategory.DriverManagement,"DriverManagement","Драйверы / DDU","DriverManagement",    "#F59E0B", "#24F59E0B", "IconCategoryUtilities",   true),
+        new(AppCategory.HardwareControl,"HardwareControl","Оборудование","HardwareControl",      "#F97316", "#24F97316", "IconCategoryDiagnostics", true),
+
+        new(AppCategory.Diagnostics, "Diagnostics", "Диагностика",        "Diagnostics",         "#22D3EE", "#2422D3EE", "IconCategoryDiagnostics", true),
+        new(AppCategory.Benchmarks,  "Benchmarks",  "Бенчмарки",          "Benchmarks",          "#38BDF8", "#2438BDF8", "IconCategoryDiagnostics", true),
+        new(AppCategory.Storage,     "Storage",     "Диски / накопители", "Storage",             "#60A5FA", "#2460A5FA", "IconCategoryDiagnostics", true),
+        new(AppCategory.Recovery,    "Recovery",    "Восстановление",     "Recovery",            "#FB7185", "#24FB7185", "IconCategoryUtilities",   true),
+
+        new(AppCategory.Security,    "Security",    "Безопасность",       "Security",            "#F87171", "#24F87171", "IconCategoryUtilities",   true),
+        new(AppCategory.PasswordRecovery,"PasswordRecovery","Восстановление паролей","PasswordRecovery","#FB923C", "#24FB923C", "IconCategoryUtilities",   true),
+
+        new(AppCategory.Development, "Development", "Разработка",         "Development",         "#60A5FA", "#2460A5FA", "IconCategoryDevelopment", true),
+        new(AppCategory.AndroidTools,"AndroidTools","Android-инструменты","AndroidTools",        "#34D399", "#2434D399", "IconCategoryDevelopment", true),
+        new(AppCategory.Virtualization,"Virtualization","Виртуализация",    "Virtualization",      "#818CF8", "#24818CF8", "IconCategoryDevelopment", true),
+        new(AppCategory.ScientificSoftware,"ScientificSoftware","Научное ПО","ScientificSoftware", "#A78BFA", "#24A78BFA", "IconCategoryDevelopment", true),
+
+        new(AppCategory.Multimedia,  "Multimedia",  "Мультимедиа",        "Multimedia",          "#F472B6", "#24F472B6", "IconCategoryMultimedia",  true),
+        new(AppCategory.AudioProduction,"AudioProduction","Аудио-производство","AudioProduction",   "#E879F9", "#24E879F9", "IconCategoryMultimedia",  true),
+        new(AppCategory.Codecs,      "Codecs",      "Кодеки",             "Codecs",              "#FB7185", "#24FB7185", "IconCategoryMultimedia",  true),
+
+        new(AppCategory.Productivity,"Productivity","Офис / продуктивность","Productivity",       "#FBBF24", "#24FBBF24", "IconCategoryOther",       true),
+        new(AppCategory.Documents,   "Documents",   "Документы / PDF",    "Documents",           "#FCD34D", "#24FCD34D", "IconCategoryOther",       true),
+        new(AppCategory.Archives,    "Archives",    "Архиваторы",         "Archives",            "#C084FC", "#24C084FC", "IconCategoryArchives",    true),
+        new(AppCategory.FileManagement,"FileManagement","Файлы / менеджеры","FileManagement",      "#94A3B8", "#2494A3B8", "IconCategoryUtilities",   true),
+        new(AppCategory.DiskImages,  "DiskImages",  "Образы дисков",      "DiskImages",          "#A3A3A3", "#24A3A3A3", "IconCategoryUtilities",   true),
+
+        new(AppCategory.Gaming,      "Gaming",      "Игры",               "Gaming",              "#4ADE80", "#244ADE80", "IconCategoryOther",       true),
+        new(AppCategory.Emulators,   "Emulators",   "Эмуляторы",          "Emulators",           "#86EFAC", "#2486EFAC", "IconCategoryOther",       true),
+        new(AppCategory.Personalization,"Personalization","Персонализация","Personalization",     "#F9A8D4", "#24F9A8D4", "IconCategoryOther",       true),
+        new(AppCategory.Automation,  "Automation",  "Автоматизация",      "Automation",          "#FDBA74", "#24FDBA74", "IconCategoryUtilities",   true),
+        new(AppCategory.ControllerTools,"ControllerTools","Контроллеры","ControllerTools",      "#93C5FD", "#2493C5FD", "IconCategoryUtilities",   true),
+        new(AppCategory.DesignTools, "DesignTools", "Дизайн",             "DesignTools",         "#F0ABFC", "#24F0ABFC", "IconCategoryMultimedia",  true),
+        new(AppCategory.AI,          "AI",          "ИИ",                 "AI",                  "#7DD3FC", "#247DD3FC", "IconCategoryDevelopment", true),
+
+        new(AppCategory.Other,       "Other",       "Другое",             "Other",               "#94A3B8", "#2494A3B8", "IconCategoryOther",       true)
     ];
 
     public static readonly IReadOnlyList<CategoryDefinition> AssignableCategories =
@@ -35,7 +76,9 @@ public static class CategoryCatalog
         AllSidebarCategories.ToDictionary(c => c.Key, StringComparer.OrdinalIgnoreCase);
 
     private static readonly Dictionary<string, CategoryDefinition> ByDisplayName =
-        AllSidebarCategories.ToDictionary(c => c.DisplayName, StringComparer.OrdinalIgnoreCase);
+        AllSidebarCategories
+            .GroupBy(c => c.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     private static readonly Dictionary<string, string> Aliases = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -48,7 +91,7 @@ public static class CategoryCatalog
         ["runtime"] = "Utilities",
         ["diagnostic"] = "Diagnostics",
         ["hardware"] = "Diagnostics",
-        ["benchmarks"] = "Diagnostics",
+        ["benchmarks"] = "Benchmarks",
         ["media"] = "Multimedia",
         ["audio"] = "Multimedia",
         ["video"] = "Multimedia",
@@ -59,10 +102,39 @@ public static class CategoryCatalog
         ["archive"] = "Archives",
         ["archivers"] = "Archives",
         ["compression"] = "Archives",
-        ["office"] = "Other",
-        ["games"] = "Other",
+        ["office"] = "Productivity",
+        ["games"] = "Gaming",
         ["misc"] = "Other",
-        ["утилиты"] = "Utilities"
+        ["утилиты"] = "Utilities",
+        ["документы"] = "Documents",
+        ["безопасность"] = "Security",
+        ["восстановление"] = "Recovery",
+        ["эмуляторы"] = "Emulators",
+        ["виртуализация"] = "Virtualization",
+        ["общение"] = "Communication",
+        ["драйверы"] = "DriverManagement",
+        ["диски"] = "Storage",
+        ["storage"] = "Storage",
+        ["boot"] = "BootTools",
+        ["boottools"] = "BootTools",
+        ["password"] = "PasswordRecovery",
+        ["passwordrecovery"] = "PasswordRecovery",
+        ["remote"] = "RemoteAccess",
+        ["remoteaccess"] = "RemoteAccess",
+        ["filetransfer"] = "FileTransfer",
+        ["filemanagement"] = "FileManagement",
+        ["networkdiagnostics"] = "NetworkDiagnostics",
+        ["softwaremanagement"] = "SoftwareManagement",
+        ["systemtools"] = "SystemTools",
+        ["hardwarecontrol"] = "HardwareControl",
+        ["controllertools"] = "ControllerTools",
+        ["designtools"] = "DesignTools",
+        ["scientificsoftware"] = "ScientificSoftware",
+        ["audioproduction"] = "AudioProduction",
+        ["diskimages"] = "DiskImages",
+        ["personalization"] = "Personalization",
+        ["androidtools"] = "AndroidTools",
+        ["productivity"] = "Productivity"
     };
 
     /// <summary>
@@ -125,7 +197,7 @@ public static class CategoryCatalog
         }
 
         string normalized = NormalizeAssignableKey(key);
-        return ByKey[normalized];
+        return ByKey.TryGetValue(normalized, out var def) ? def : ByKey["Other"];
     }
 
     /// <summary>
@@ -194,8 +266,8 @@ public static class CategoryCatalog
 
     /// <summary>
     /// Attempts to infer a category from a relative or full path inside the Programs folder.
-    /// Supports both v2 (Programs/{Shared|Basic|Advanced}/{Category}/...) and legacy v1 (Programs/{Category}/...).
-    /// Profile folder names (Shared, Basic, Advanced) are NEVER returned as categories.
+    /// Supports flat layout (Programs/{Category}/...) and legacy profile-segment layouts
+    /// (Programs/{Shared|Basic|Advanced}/{Category}/...). Profile folder names are never returned as categories.
     /// </summary>
     public static string DetectFromPath(string? path)
     {
@@ -259,45 +331,52 @@ public static class CategoryCatalog
     {
         if (string.IsNullOrWhiteSpace(path))
         {
-            return ProgramType.Portable;
+            return ProgramType.Installer;
         }
 
         string normalized = path.Replace('\\', '/');
         string[] segments = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
 
-        // Explicit v2 storage subfolder wins.
-        for (int i = 0; i < segments.Length - 1; i++)
+        for (int i = segments.Length - 1; i >= 0; i--)
         {
-            if (string.Equals(segments[i], "Installer", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(segments[i], "Installers", StringComparison.OrdinalIgnoreCase))
+            string seg = segments[i];
+            if (seg.Equals("Installer", StringComparison.OrdinalIgnoreCase))
             {
                 return ProgramType.Installer;
             }
 
-            if (string.Equals(segments[i], "Package", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(segments[i], "Packages", StringComparison.OrdinalIgnoreCase))
-            {
-                return ProgramType.Package;
-            }
-
-            if (string.Equals(segments[i], "Portable", StringComparison.OrdinalIgnoreCase))
+            if (seg.Equals("Portable", StringComparison.OrdinalIgnoreCase))
             {
                 return ProgramType.Portable;
             }
+
+            if (seg.Equals("Package", StringComparison.OrdinalIgnoreCase))
+            {
+                return ProgramType.Package;
+            }
         }
 
-        // Check extension & file name hint.
-        string fileName = segments.Length > 0 ? segments[^1] : string.Empty;
-        string lower = fileName.ToLowerInvariant();
-        if (lower.EndsWith(".msi", StringComparison.Ordinal) ||
-            lower.EndsWith(".msix", StringComparison.Ordinal) ||
-            lower.Contains("setup", StringComparison.Ordinal) ||
-            lower.Contains("installer", StringComparison.Ordinal) ||
-            lower.Contains("install_", StringComparison.Ordinal))
+        string extension = Path.GetExtension(normalized);
+        if (extension.Equals(".exe", StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".msi", StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".bat", StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".cmd", StringComparison.OrdinalIgnoreCase))
         {
-            return ProgramType.Installer;
+            string fileName = Path.GetFileNameWithoutExtension(normalized);
+            if (fileName.Contains("setup", StringComparison.OrdinalIgnoreCase) ||
+                fileName.Contains("install", StringComparison.OrdinalIgnoreCase))
+            {
+                return ProgramType.Installer;
+            }
+
+            if (fileName.Contains("portable", StringComparison.OrdinalIgnoreCase))
+            {
+                return ProgramType.Portable;
+            }
+
+            return ProgramType.Portable;
         }
 
-        return ProgramType.Portable;
+        return ProgramType.Installer;
     }
 }

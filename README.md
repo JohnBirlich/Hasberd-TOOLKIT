@@ -1,19 +1,19 @@
-# Luma-ToolKit v2.4.1 — Portable Launcher & Install Manager
+# Luma-ToolKit v3.0.0 (Global Update) — Portable Launcher & Install Manager
 
 Портативный лаунчер и менеджер установки программ для USB-флешки (Windows 10 / Windows 11 x64, `exFAT`).  
-Построен на **.NET 10 / WPF / C#**, собирается в **один автономный файл `Luma-ToolKit.exe`** (не требует установки `.NET Runtime` на целевом ПК), хранит все настройки, бэкапы, кэш и логи строго рядом с собой на USB и **не трогает реестр Windows / AppData**.
+Построен на **.NET 10 / WPF / C#**, собирается в **один автономный файл `Luma-ToolKit.exe`** (не требует установки `.NET Runtime` на целевом ПК), хранит все настройки, бэкапы, кэш и логи строго рядом с собой на USB и **не трогает реестр Windows / AppData**. В релизе публикуется versioned-файл `Luma-ToolKit-<version>.exe` и portable ZIP.
 
 > **Важно:** В релизные архивы и репозиторий включён **только** сам лаунчер (`Luma-ToolKit.exe`), JSON-конфигурации и документация. Коммерческие, триальные и сторонние портативные программы **не** распространяются вместе с проектом — пользователь наполняет папку `Programs/` самостоятельно или докачивает недостающие файлы с официальных сайтов (с явным подтверждением) прямо из лаунчера.
 
 ---
 
-## Что нового в v2.4.1 (UI polish & macOS Liquid Glass)
+## Что нового в v3.0.0 (UI polish & macOS Liquid Glass)
 
 - **Тема macOS Liquid Glass (светлая)**: добавлена новая светлая тема в стиле macOS/iOS с полупрозрачными «стеклянными» поверхностями, акцентом `#007AFF`, мягкими градиентами и DWM-acrylic backdrop (Windows 10/11, best-effort) для окна.
 - **Цветовая согласованность тем**: основные стили (кнопки, поля ввода, комбобоксы, скроллбары, карточки, навигация, чекбоксы/радио, контекстные меню) переведены на `DynamicResource`-токены, чтобы светлая/тёмные темы корректно переключались без «тёмных» артефактов.
 - **Боковое меню**: возвращён блок «Категории приложений» в сайдбаре (как раньше, сворачиваемый список категорий).
 - **Русский интерфейс**: доработаны оставшиеся англоязычные подписи (заголовок окна, подсказки, поля диалогов, подписи страниц), устаревшие упоминания Drivers/старых счётчиков папок в UI-подсказках.
-- **README/версия**: документация и версия обновлены до `v2.4.1`.
+- **README/версия**: документация и версия обновлены до `v3.0.0`.
 
 ## Что нового в v2.4.0 (Luma-ToolKit rebrand & UX)
 
@@ -81,7 +81,7 @@
 - **Обновление Process Hacker → System Informer**:
   - Отмечено официальное переименование в **System Informer** (`https://systeminformer.com/downloads`, GitHub `winsiderss/systeminformer`).
 - **Расширенный каталог: 41 → 55 приложений (53 канонические папки в `Programs/`)**:
-  - Добавлено **13+ новых программ**: `Windhawk`, `Oracle VirtualBox`, `Victoria`, `AIDA64 Extreme`, `OCCT`, `Accent PDF Password Recovery`, `Accent ZIP Password Recovery`, `Passcovery Suite`, `MuMu Player`, `TgWsProxy`, `OBS Studio`, `HandBrake`, `Cinebench` (+ папка категории `Programs/Advanced/Multimedia/`).
+  - Добавлено **13+ новых программ**: `Windhawk`, `Oracle VirtualBox`, `Victoria`, `AIDA64 Extreme`, `OCCT`, `Accent PDF Password Recovery`, `Accent ZIP Password Recovery`, `Passcovery Suite`, `MuMu Player`, `TgWsProxy`, `OBS Studio`, `HandBrake`, `Cinebench` (+ категория `Programs/Multimedia/` в общем каталоге).
   - Охват онлайн-докачки: **45 / 55** автоматически, **3** пользовательских файла, **7** официальных сайтов вручную (`TinyTask`, `3DMark 11`, `Dr.Web`, `FileZilla`, `Accent PDF PR`, `Accent ZIP PR`, `MuMu Player`).
   - Фильтр GitHub Releases исключает архивы отладочных символов (`-PDBs.zip`, как у OBS Studio) и отдаёт приоритет современным x64-сборкам (например `TgWsProxy_windows.exe` вместо `windows_7_32bit.exe`).
 
@@ -134,50 +134,41 @@
 <USB>:\
 ├── Windows10.iso / Windows11.iso        # Образы Ventoy в корне (не затрагиваются)
 ├── PortableLauncher\
-│   ├── Luma-ToolKit.exe                      # Единый self-contained исполняемый файл
+│   ├── Luma-ToolKit.exe                 # Единый self-contained исполняемый файл
 │   ├── apps.json                        # Каталог программ (schema v2, 55 записей)
-│   ├── profiles.json                    # Описание профилей Basic и Advanced
+│   ├── profiles.json                    # Профили (логические теги, без физических папок)
 │   ├── sources.json                     # Проверенные официальные источники
 │   ├── README.txt                       # Краткая памятка на флешке
 │   └── Data\
-│       ├── Settings.json                # Настройки и раздельное состояние профилей
+│       ├── Settings.json                # Настройки и состояние профилей/интерфейса
 │       ├── Logs\                        # Ежедневные логи + install-history.json
 │       ├── Backups\                     # Автобэкапы при миграции и ошибках JSON
 │       └── Cache\                       # Временные файлы подтверждённых загрузок
-├── Programs\
-│   ├── Shared\                          # Общие (1 экземпляр для Basic и Advanced)
-│   │   ├── Browsers\
-│   │   ├── Utilities\
-│   │   ├── Network\
-│   │   └── Other\
-│   ├── Basic\                           # Только профиль Basic
-│   │   ├── Utilities\
-│   │   └── Archives\
-│   └── Advanced\                        # Только профиль Advanced
-│       ├── Utilities\
-│       ├── Network\
-│       ├── Development\
-│       ├── Diagnostics\
-│       └── Other\
+├── Programs\                            # ЕДИНЫЙ общий каталог (без Shared/Basic/Advanced)
+│   ├── Browsers\
+│   ├── Utilities\
+│   ├── Network\
+│   ├── Development\
+│   ├── Diagnostics\
+│   ├── Archives\
+│   ├── Multimedia\
+│   └── Other\
 ├── Runtimes\
 │   └── Visual-C-Runtimes-All-in-One-Jul-2025\
 │       ├── install_all.bat
 │       └── vcredist*.exe
-├── Drivers\
-│   ├── WiFi\
-│   ├── Bluetooth\
-│   ├── Chipset\
-│   ├── Audio\
-│   ├── GPU\
-│   └── Other\
 └── Scripts\
-    └── Win10Tweaker.cmd                 # Резервный скрипт-твикер Windows 10/11 (fallback; основной твикер — нативный в лаунчере)
+    └── (ваши .cmd/.bat/.ps1 скрипты)
 ```
 
 Внутри папки каждой программы используйте стандартные подпапки:
 - `Installer\` — установщики `.exe` / `.msi`
 - `Portable\` — портативные сборки
 - `Package\` — комплектные папки с DLL/конфигами (не удаляйте сопутствующие файлы!)
+
+Пример: `Programs\Browsers\Firefox\Installer\FirefoxSetup.exe`
+
+> Профили (Basic/Advanced/пользовательские) настраиваются в приложении и **не** создают отдельных физических папок. Старые пути `Programs\Shared|Basic|Advanced\...` остаются совместимыми (файлы не перемещаются автоматически).
 
 ---
 
@@ -199,22 +190,23 @@
 
 ## Полный каталог по умолчанию (55 записей, 53 папки в `Programs/`)
 
-- **Всего записей в `apps.json` / `sources.json`:** **54** (`Basic`: 16, `Advanced`: 51, общих `Shared`: 13, только `Basic`: 3, только `Advanced`: 38).
-- **Папок программ в `Programs/`:** **52** (плюс встроенный `Microsoft Edge` типа `System` без папки и `Visual C++ Runtimes All-in-One` в `Runtimes/Visual-C-Runtimes-All-in-One-Jul-2025/`).
-- **Источники загрузки:** **44** с автодокачкой по HTTPS, **3** пользовательских файла (`StarDesk`, `Office Pro Plus`, `Visual C++ Runtimes`), **7** с ручной загрузкой с официального сайта (`TinyTask`, `3DMark 11`, `Dr.Web CureIt!`, `FileZilla`, `Accent PDF Password Recovery`, `Accent ZIP Password Recovery`, `MuMu Player`).
+- **Всего записей в `apps.json` / `sources.json`:** **55** (`Basic`: 17, `Advanced`: 52, общих для обоих: 14, только `Basic`: 3, только `Advanced`: 38).
+- **Физическое хранение:** один общий каталог `Programs/<Категория>/<Приложение>/<Тип>/` (без папок профилей на диске). Профили — логические теги в приложении.
+- **Папок программ в `Programs/`:** **53** канонические папки (плюс встроенный `Microsoft Edge` типа `System` без папки и `Visual C++ Runtimes All-in-One` в `Runtimes/Visual-C-Runtimes-All-in-One-Jul-2025/`).
+- **Источники загрузки:** автоматическая HTTPS-докачка там, где это настроено; пользовательские/ручные случаи помечены в `sources.json`.
 
-### Общие программы — `Shared` (6 шт.)
+### Общие программы (видны в обоих профилях)
 `Office Pro Plus` (`Package`, UAC), `StarDesk` (`Installer`), `Steam` (`Installer`), `qBittorrent` (`Installer`, `/S`), `Mem Reduct` (`Portable`), `Telegram` (`Portable`).
 
-### Браузеры — `Shared/Browsers` (6 выбираемых + 1 системный)
+### Браузеры — `Programs/Browsers` (6 выбираемых + 1 системный)
 `Yandex Browser`, `Mozilla Firefox` (`/S`), `DuckDuckGo Browser`, `Tor Browser`, `Brave`, `Google Chrome`, `Microsoft Edge` (`System`, автоопределение в Windows).  
 *Поисковые системы `Google` и `Bing` вынесены в отдельный подраздел «Поисковые системы» и не являются браузерами. Автоустановка всех браузеров отключена.*
 
-### Профиль `Basic` — дополнительно (3 шт.)
+### Профиль `Basic` — дополнительно (только Basic)
 `WinRAR` (`/S`), `Happ`, `Visual C++ Runtimes` (`Runtimes/Visual-C-Runtimes-All-in-One-Jul-2025/install_all.bat`).
 
-### Профиль `Advanced` — дополнительно (25 шт.)
-`Rufus`, `TinyTask`, `Visual Studio Code` (`/VERYSILENT /NORESTART /MERGETASKS=!runcode`), `Happ (setup-Happ.x64.exe)`, `ADB AppControl`, `DDU`, `MSI Afterburner`, `Process Hacker`, `WinSCP`, `NVIDIA Profile Inspector`, `CrystalDiskInfo`, `Revo Uninstaller Pro`, `Total Commander`, `Speccy`, `ValiDrive`, `H2testw`, `Heaven Benchmark`, `GPU-Z`, `CPU-Z`, `HWiNFO`, `Recuva`, `3DMark 11`, `Dr.Web (онлайн-сканер)`, `Obsidian`, `FileZilla`.
+### Профиль `Advanced` (дополнительно к Basic)
+`Rufus`, `TinyTask`, `Visual Studio Code` (`/VERYSILENT /NORESTART /MERGETASKS=!runcode`), `Happ (setup-Happ.x64.exe)`, `ADB AppControl`, `DDU`, `MSI Afterburner`, `Process Hacker`, `WinSCP`, `NVIDIA Profile Inspector`, `CrystalDiskInfo`, `Revo Uninstaller Pro`, `Total Commander`, `Speccy`, `ValiDrive`, `H2testw`, `Heaven Benchmark`, `GPU-Z`, `CPU-Z`, `HWiNFO`, `Recuva`, `3DMark 11`, `Dr.Web (онлайн-сканер)`, `Obsidian`, `FileZilla` и др. (полный список — в `apps.json`).
 
 ---
 

@@ -129,21 +129,17 @@ jobs:
           $versionTag = "${{ steps.version.outputs.tag }}"
           $semver = "${{ steps.version.outputs.semver }}"
           $pkgDir = "dist\package"
-          New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
+          $portableDir = Join-Path $pkgDir "PortableLauncher"
+          New-Item -ItemType Directory -Force -Path $portableDir | Out-Null
+          New-Item -ItemType Directory -Force -Path (Join-Path $portableDir "Data") | Out-Null
 
-          # Copy template folder structure (empty folders with .gitkeep, zero third-party binaries)
-          Copy-Item -Path "usb-template\*" -Destination $pkgDir -Recurse -Force
-
-          # Overwrite PortableLauncher with freshly published Luma-ToolKit.exe + Defaults
-          Copy-Item -Path "dist\PortableLauncher\*" -Destination "$pkgDir\PortableLauncher" -Recurse -Force
-
-          # Include docs and helper scripts
-          New-Item -ItemType Directory -Force -Path "$pkgDir\scripts" | Out-Null
-          Copy-Item -Path "scripts\init-usb-structure.ps1" -Destination "$pkgDir\scripts\" -Force
-          Copy-Item -Path "README.md", "LICENSE" -Destination "$pkgDir\" -Force
-          # Also check docs/ copy (use try/catch to surface any error clearly via ::error::)
-          New-Item -ItemType Directory -Force -Path "$pkgDir\docs" | Out-Null
-          Copy-Item -Path "docs\*" -Destination "$pkgDir\docs" -Recurse -Force
+          # Portable release contains ONLY PortableLauncher\{LICENSE,README.txt,Luma-ToolKit.exe,apps.json,profiles.json,sources.json,Data\}
+          Copy-Item -Path "dist\PortableLauncher\Luma-ToolKit.exe" -Destination (Join-Path $portableDir "Luma-ToolKit.exe") -Force
+          Copy-Item -Path "dist\PortableLauncher\apps.json" -Destination (Join-Path $portableDir "apps.json") -Force
+          Copy-Item -Path "dist\PortableLauncher\profiles.json" -Destination (Join-Path $portableDir "profiles.json") -Force
+          Copy-Item -Path "dist\PortableLauncher\sources.json" -Destination (Join-Path $portableDir "sources.json") -Force
+          Copy-Item -Path "dist\PortableLauncher\README.txt" -Destination (Join-Path $portableDir "README.txt") -Force
+          Copy-Item -Path "LICENSE" -Destination (Join-Path $portableDir "LICENSE") -Force
 
           # Build versioned ZIP archive (derived from Directory.Build.props / release tag)
           $zipName = "Luma-ToolKit-$versionTag-win-x64-portable.zip"
@@ -151,27 +147,29 @@ jobs:
           if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
           Compress-Archive -Path "$pkgDir\*" -DestinationPath $zipPath -CompressionLevel Optimal
 
-          # Copy standalone Luma-ToolKit.exe into dist root for direct download convenience
-          Copy-Item -Path "dist\PortableLauncher\Luma-ToolKit.exe" -Destination "dist\Luma-ToolKit.exe" -Force
+          # Standalone versioned EXE for direct download convenience
+          $exeName = "Luma-ToolKit-$versionTag.exe"
+          Copy-Item -Path "dist\PortableLauncher\Luma-ToolKit.exe" -Destination "dist\$exeName" -Force
 
           # Generate SHA256SUMS.txt
-          $exeItem = Get-Item "dist\Luma-ToolKit.exe"
+          $exeItem = Get-Item "dist\$exeName"
           $zipItem = Get-Item $zipPath
-          $exeHash = (Get-FileHash "dist\Luma-ToolKit.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $exeHash = (Get-FileHash "dist\$exeName" -Algorithm SHA256).Hash.ToLowerInvariant()
           $zipHash = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
           @(
-            "$exeHash  Luma-ToolKit.exe"
+            "$exeHash  $exeName"
             "$zipHash  $zipName"
           ) | Set-Content -Path "dist\SHA256SUMS.txt" -Encoding UTF8
 
           "zip_name=$zipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "exe_name=$exeName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "exe_size=$($exeItem.Length)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "zip_size=$($zipItem.Length)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "exe_sha256=$exeHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "zip_sha256=$zipHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
           Write-Host "=== Release artifacts ($versionTag / semver $semver) ==="
-          Write-Host "::notice::Artifact Luma-ToolKit.exe — $($exeItem.Length) bytes | SHA-256 $exeHash"
+          Write-Host "::notice::Artifact $exeName — $($exeItem.Length) bytes | SHA-256 $exeHash"
           Write-Host "::notice::Artifact ${zipName} — $($zipItem.Length) bytes | SHA-256 $zipHash"
           Get-Content "dist\SHA256SUMS.txt"
 
@@ -187,6 +185,7 @@ jobs:
           $failed = "${{ steps.tests.outputs.failed }}"
           $skipped = "${{ steps.tests.outputs.skipped }}"
           $decls = "${{ steps.tests.outputs.declarations }}"
+          $exeName = "${{ steps.package.outputs.exe_name }}"
           $exeSize = "${{ steps.package.outputs.exe_size }}"
           $exeSha = "${{ steps.package.outputs.exe_sha256 }}"
           $zipName = "${{ steps.package.outputs.zip_name }}"
@@ -201,7 +200,7 @@ jobs:
             "| Compiler warnings (Release) | ${bt}${warns}${bt} |"
             "| xUnit executed cases | **${total}** (Passed: ${bt}${passed}${bt}, Failed: ${bt}${failed}${bt}, Skipped: ${bt}${skipped}${bt}) |"
             "| xUnit ${bt}[Fact]${bt}/${bt}[Theory]${bt} declarations | ${bt}${decls}${bt} |"
-            "| ${bt}Luma-ToolKit.exe${bt} | ${bt}${exeSize}${bt} bytes — ${bt}${exeSha}${bt} |"
+            "| ${bt}${exeName}${bt} | ${bt}${exeSize}${bt} bytes — ${bt}${exeSha}${bt} |"
             "| ${bt}${zipName}${bt} | ${bt}${zipSize}${bt} bytes — ${bt}${zipSha}${bt} |"
           )
           $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding UTF8 -Append
@@ -219,9 +218,9 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Luma-ToolKit-win-x64-portable
+          name: Luma-ToolKit-${{ steps.version.outputs.tag }}-win-x64-portable
           path: |
-            dist/Luma-ToolKit.exe
+            dist/Luma-ToolKit-*.exe
             dist/Luma-ToolKit-*-win-x64-portable.zip
             dist/SHA256SUMS.txt
             dist/RELEASE_NOTES_SUMMARY.md
@@ -235,4 +234,5 @@ jobs:
         run: |
           $tag = "${{ github.event.release.tag_name }}"
           $zipFile = (Get-ChildItem "dist\Luma-ToolKit-*-win-x64-portable.zip" | Select-Object -First 1).FullName
-          gh release upload $tag "dist\Luma-ToolKit.exe" $zipFile "dist\SHA256SUMS.txt" --clobber
+          $exeFile = (Get-ChildItem "dist\Luma-ToolKit-*.exe" | Select-Object -First 1).FullName
+          gh release upload $tag $exeFile $zipFile "dist\SHA256SUMS.txt" --clobber

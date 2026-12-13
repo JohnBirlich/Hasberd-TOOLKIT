@@ -72,12 +72,12 @@
                             <StackPanel>
                                 <TextBlock Text="Правило размещения файлов" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6" />
                                 <Border Background="{DynamicResource BrushBgDeep}" CornerRadius="6" Padding="10,7" Margin="0,0,0,8">
-                                    <TextBlock Text="&lt;ДИСК&gt;:\Programs\&lt;Профиль&gt;\&lt;Категория&gt;\&lt;ИмяПрограммы&gt;\&lt;Тип&gt;\файл.exe"
+                                    <TextBlock Text="&lt;ДИСК&gt;:\Programs\&lt;Категория&gt;\&lt;ИмяПрограммы&gt;\&lt;Тип&gt;\файл.exe"
                                                FontFamily="{StaticResource AppMonoFontFamily}" FontSize="12" Foreground="{DynamicResource BrushPurpleSoft}" />
                                 </Border>
                                 <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource BrushTextSecondary}" LineHeight="19">
-                                    <Run Text="• " Foreground="#8B5CF6" FontWeight="Bold" /><Run Text="Профиль: " FontWeight="SemiBold" />
-                                    <Run Text="Shared (виден в Basic и Advanced, одна копия), Basic (обычный) или Advanced (продвинутый)." />
+                                    <Run Text="• " Foreground="#8B5CF6" FontWeight="Bold" /><Run Text="Единая папка: " FontWeight="SemiBold" />
+                                    <Run Text="все программы лежат в одной общей папке Programs (без отдельных физических папок профилей). Профили настраиваются внутри приложения и используют общий каталог." />
                                     <LineBreak />
                                     <Run Text="• " Foreground="#22D3EE" FontWeight="Bold" /><Run Text="Категория: " FontWeight="SemiBold" />
                                     <Run Text="Browsers, Utilities, Network, Development, Diagnostics, Archives, Multimedia, Other." />
@@ -86,7 +86,7 @@
                                     <Run Text="портативная программа, запускается прямо с USB/диска со своим WorkingDirectory." />
                                     <LineBreak />
                                     <Run Text="• " Foreground="{DynamicResource BrushPurpleSoft}" FontWeight="Bold" /><Run Text="Installer\ — " FontWeight="SemiBold" />
-                                    <Run Text="установщик .exe / .msi. Например, Steam НЕ имеет официальной Portable-версии — кладите SteamSetup.exe в Shared\Other\Steam\Installer\!" />
+                                    <Run Text="установщик .exe / .msi. Например, Steam НЕ имеет официальной Portable-версии — кладите SteamSetup.exe в Other\Steam\Installer\!" />
                                     <LineBreak />
                                     <Run Text="• " Foreground="#60A5FA" FontWeight="Bold" /><Run Text="Package\ — " FontWeight="SemiBold" />
                                     <Run Text="комплектная папка со множеством DLL/конфигов (Office Pro Plus, DDU, Total Commander, Revo Uninstaller Pro). Копируйте целиком!" />
@@ -100,7 +100,7 @@
                                     <TextBlock Text="СПОСОБ 1 · СКАНЕР" FontSize="10" FontWeight="Bold" Foreground="#22D3EE" Margin="0,0,0,4" />
                                     <TextBlock Text="Папка + автосканер" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,6" />
                                     <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" LineHeight="18"
-                                               Text="1. Создайте папку, например Programs\Advanced\Utilities\MyTool\Portable\&#x0a;2. Положите туда MyTool.exe (и DLL).&#x0a;3. Нажмите «Сканировать USB» в левом меню.&#x0a;4. Сканер определит профиль, категорию и тип. Отметьте и добавьте." />
+                                               Text="1. Создайте папку, например Programs\Utilities\MyTool\Portable\&#x0a;2. Положите туда MyTool.exe (и DLL).&#x0a;3. Нажмите «Сканировать USB» в левом меню.&#x0a;4. Сканер определит категорию и тип. Отметьте и добавьте." />
                                 </StackPanel>
                             </Border>
 
@@ -135,7 +135,7 @@
                             <StackPanel>
                                 <TextBlock Text="Пример для приложений без Portable-версии (Steam)" FontSize="13" FontWeight="SemiBold" Foreground="#FDE68A" Margin="0,0,0,4" />
                                 <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource BrushTextSecondary}" LineHeight="18"
-                                           Text="Steam, Google Chrome, VS Code, WinRAR, qBittorrent и часть других программ не имеют официальной Portable-версии. В разделе «Источники (sources)» они отмечены бейджем «Только Installer (нет Portable)». Кнопка «Найти в сети» загрузит официальный SteamSetup.exe (с SHA-256 из Microsoft winget-pkgs или официального CDN Valve) прямо в Programs\Shared\Other\Steam\Installer\SteamSetup.exe." />
+                                           Text="Steam, Google Chrome, VS Code, WinRAR, qBittorrent и часть других программ не имеют официальной Portable-версии. В разделе «Источники (sources)» они отмечены бейджем «Только Installer (нет Portable)». Кнопка «Найти в сети» загрузит официальный SteamSetup.exe (с SHA-256 из Microsoft winget-pkgs или официального CDN Valve) прямо в Programs\Other\Steam\Installer\SteamSetup.exe." />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -150,7 +150,7 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <TextBox x:Name="FilterTextBox" Style="{StaticResource ModernTextBoxStyle}" Margin="0,0,0,10"
-                             Tag="Фильтр по названию, профилю (Shared/Basic/Advanced) или типу (Portable/Installer/Package)..."
+                             Tag="Фильтр по названию, категории или типу (Portable/Installer/Package)..."
                              TextChanged="OnFilterTextChanged" />
 
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">

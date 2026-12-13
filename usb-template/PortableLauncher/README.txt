@@ -66,7 +66,7 @@ Windows 10 / 11 x64 | exFAT / NTFS / FAT32 | Без установки .NET Runt
   при онлайн-докачке — их нужно поместить на флешку вручную.
 • Process Hacker официально обновлён с пометкой о переименовании в
   System Informer (https://systeminformer.com/downloads, winsiderss/systeminformer).
-• Каталог расширен с 41 до 54 приложений (52 канонические папки в Programs\):
+• Каноническая структура Programs/ создаётся по единому каталогу (см. Programs\HOW_TO_ADD_APPS.txt):
   добавлены Windhawk, Oracle VirtualBox, Victoria, AIDA64 Extreme, OCCT,
   Accent PDF Password Recovery, Accent ZIP Password Recovery, Passcovery Suite,
   MuMu Player, TgWsProxy, OBS Studio, HandBrake, Cinebench.
@@ -76,7 +76,7 @@ Windows 10 / 11 x64 | exFAT / NTFS / FAT32 | Без установки .NET Runt
 -------------------------------------------------------------------------------
 • Автопроверка всех подключённых дисков на наличие папки Programs
   (например C:\Programs, D:\Programs, G:\Programs) с автосозданием недостающих
-  подпапок без удаления существующих файлов (52 встроенные папки программ).
+  подпапок без удаления существующих файлов (по канонической иерархии).
 • На дисках, где папки Programs нет, ничего самовольно не создаётся.
 • Переключение активного хранилища (например с USB на C:\Programs) прямо на
   странице «Обзор и USB» — пути в apps.json при этом остаются относительными
@@ -109,7 +109,7 @@ Windows 10 / 11 x64 | exFAT / NTFS / FAT32 | Без установки .NET Runt
 │       ├── Backups\             <- Резервные копии перед изменениями JSON
 │       └── Cache\               <- Временные файлы загрузок
 ├── Programs\
-│   ├── HOW_TO_ADD_APPS.txt      <- Подробная инструкция со всеми 52 путями
+│   ├── HOW_TO_ADD_APPS.txt      <- Подробная инструкция по структуре и путям
 │   ├── Shared\                  <- Общие программы (1 копия для Basic и Advanced)
 │   │   ├── Browsers\{YandexBrowser,Firefox,DuckDuckGo,TorBrowser,Brave,Chrome}\Installer\
 │   │   ├── Utilities\MemReduct\Portable\

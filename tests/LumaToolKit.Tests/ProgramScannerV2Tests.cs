@@ -128,6 +128,47 @@ public sealed class ProgramScannerV2Tests : IDisposable
         Assert.True(File.Exists(Path.Combine(tcDir, "plugin.dll")));
     }
 
+    [Fact]
+    public void ScanProgramsDirectory_DetectsFlatLayoutWithoutProfileFolders()
+    {
+        // New flat layout: Programs/<Category>/<AppName>/<Type>/... (no Shared/Basic/Advanced)
+        string qbitDir = Path.Combine(_paths.ProgramsDirectory, "Network", "qBittorrent", "Installer");
+        Directory.CreateDirectory(qbitDir);
+        File.WriteAllBytes(Path.Combine(qbitDir, "qbittorrent_x64_setup.exe"), new byte[120]);
+
+        string tcDir = Path.Combine(_paths.ProgramsDirectory, "Utilities", "TotalCommander", "Package");
+        Directory.CreateDirectory(tcDir);
+        File.WriteAllBytes(Path.Combine(tcDir, "TOTALCMD64.EXE"), new byte[200]);
+        File.WriteAllBytes(Path.Combine(tcDir, "TOTALCMD.EXE"), new byte[150]);
+        File.WriteAllBytes(Path.Combine(tcDir, "unins000.exe"), new byte[50]); // must skip helper
+
+        var discovered = _scanner.ScanProgramsDirectory([]).ToList();
+
+        var qbit = Assert.Single(discovered, d => d.RelativePath.Contains("qBittorrent", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(ProfileKeys.Shared, qbit.SuggestedProfile); // no profile segment => shared/default
+        Assert.Equal("Network", qbit.SuggestedCategory);
+        Assert.Equal(ProgramType.Installer, qbit.SuggestedProgramType);
+
+        var tc = Assert.Single(discovered, d => d.RelativePath.Contains("TotalCommander", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("Utilities", tc.SuggestedCategory);
+        Assert.Equal(ProgramType.Package, tc.SuggestedProgramType);
+        Assert.NotNull(tc.CandidateExecutables);
+        Assert.Equal(2, tc.CandidateExecutables!.Count);
+        Assert.DoesNotContain(tc.CandidateExecutables, c => c.FileName.Contains("unins", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void CategoryCatalog_DetectsFlatLayoutAndDefaultsProfileToShared()
+    {
+        Assert.Equal("Browsers", CategoryCatalog.DetectFromPath("../Programs/Browsers/Firefox/Installer/FirefoxSetup.exe"));
+        Assert.Equal(ProfileKeys.Shared, CategoryCatalog.DetectProfileFromPath("../Programs/Browsers/Firefox/Installer/FirefoxSetup.exe"));
+        Assert.Equal(ProgramType.Installer, CategoryCatalog.DetectProgramTypeFromPath("../Programs/Browsers/Firefox/Installer/FirefoxSetup.exe"));
+
+        Assert.Equal("Utilities", CategoryCatalog.DetectFromPath("../Programs/Utilities/TotalCommander/Package/TOTALCMD64.EXE"));
+        Assert.Equal(ProfileKeys.Shared, CategoryCatalog.DetectProfileFromPath("../Programs/Utilities/TotalCommander/Package/TOTALCMD64.EXE"));
+        Assert.Equal(ProgramType.Package, CategoryCatalog.DetectProgramTypeFromPath("../Programs/Utilities/TotalCommander/Package/TOTALCMD64.EXE"));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_usbRoot))

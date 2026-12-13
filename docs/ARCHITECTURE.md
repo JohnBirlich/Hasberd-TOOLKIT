@@ -1,6 +1,6 @@
-# Архитектура Luma-ToolKit v2.3.1
+# Архитектура Luma-ToolKit v3.0.0
 
-**Luma-ToolKit v2.4.0** — полностью портативный **Launcher & Install Manager** для USB-накопителя **Ventoy** (Windows 10/11 x64, `exFAT`), написанный на **C# / .NET 10 / WPF** с нулевыми сторонними NuGet-зависимостями в `LumaToolKit.Core` и публикацией в единый self-contained файл `Luma-ToolKit.exe`. Единый источник версии — корневой файл `Directory.Build.props` (`<ToolkitVersion>`).
+**Luma-ToolKit v3.0.0** — полностью портативный **Launcher & Install Manager** для USB-накопителя **Ventoy** (Windows 10/11 x64, `exFAT`), написанный на **C# / .NET 10 / WPF** с нулевыми сторонними NuGet-зависимостями в `LumaToolKit.Core` и публикацией в единый self-contained файл `Luma-ToolKit.exe` (в релизе: `Luma-ToolKit-<version>.exe` + portable ZIP). Единый источник версии — корневой файл `Directory.Build.props` (`<ToolkitVersion>`).
 
 ---
 
@@ -51,7 +51,7 @@ Luma-ToolKit/
 
 ### 2.1 Портативность, относительные пути и внешнее хранилище (`PortablePathService`)
 - Корень приложения определяется через `Environment.ProcessPath` (корректно работает в `.NET 10` single-file self-contained).
-- Все пути в `apps.json` хранятся **относительно `Luma-ToolKit.exe`** (например, `../Programs/Shared/Network/Telegram/Portable/Telegram.exe`) с прямыми слэшами `/`.
+- Все пути в `apps.json` хранятся **относительно `Luma-ToolKit.exe`** (например, `../Programs/Network/Telegram/Portable/Telegram.exe`) с прямыми слэшами `/`.
 - Поддерживается сессионное переключение корня хранилища (`SetExternalStorageRoot(string?)` / `ActiveStorageRoot`): если пользователь подключает найденную `C:\Programs`, пути `../Programs`, `../Runtimes`, `../Drivers`, `../Scripts` прозрачно проецируются на `C:\`, тогда как конфиги и `Data/` остаются рядом с `Luma-ToolKit.exe`, а `ToPortablePath(...)` по-прежнему сохраняет 100% относительные пути.
 - Поддерживаются настраиваемые относительные переопределения папок в `Data/Settings.json` (`folderPaths: programs, runtimes, vcRuntimesSubfolder, drivers, scripts`) с защитой от path traversal (`..` и абсолютных путей).
 - При смене буквы диска USB, временном отключении (`WM_DEVICECHANGE`) или переносе на другой ПК ничего не ломается; запись ведётся через `AtomicFileWriter` (совместим с `exFAT`).
@@ -73,7 +73,7 @@ Luma-ToolKit/
   4. Повреждённый JSON также копируется в `Data/Backups/apps.corrupted-*.bak` без падения приложения.
 
 ### 2.3 Профили (`Basic` / `Advanced`) и единый `Shared`
-- Общие программы (`Shared`) хранятся на USB **в одном экземпляре** (`Programs/Shared/...`) и в `apps.json` одной записью с `"profiles": ["Basic", "Advanced"]`.
+- Физически программы хранятся в **одном общем каталоге** `Programs/<Category>/<App>/<Type>/` (без папок профилей). Профили — логические теги в `apps.json` (`profiles`: `["Basic"]`, `["Advanced"]`, оба, или пользовательские). Старые пути с `Shared/Basic/Advanced` поддерживаются для совместимости.
 - `LauncherSettings.ProfileStates` хранит **раздельное состояние** для `Basic` и `Advanced`: выбранную категорию, режим отображения (`Cards`/`List`), сортировку, отмеченные браузеры, выбранные программы для установки, флаг Visual C++ Runtimes и браузер для поисковых систем.
 
 ### 2.4 Четыре типа программ и статусы (`AppAvailabilityService`)

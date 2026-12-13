@@ -71,13 +71,13 @@ public static class ThemeService
 
         // macOS / iOS "Liquid Glass" inspired light theme
         new ThemePalette("MacOS", "macOS Liquid Glass (светлая)",
-            C("#F0F3F8"), C("#F5F7FA"), C("#EEF2F7"),
-            C("#FAFBFD"), C("#FFFFFF"), C("#F0F4F9"), C("#E8EDF3"), C("#F7F9FC"),
-            C("#D5DCE6"), C("#C6D1DD"), C("#AEBBCD"),
-            C("#007AFF"), C("#3395FF"), C("#0062CC"), C("#5AA9FF"), C("#1A007AFF"),
+            C("#EEF1F6"), C("#F5F5F7"), C("#E9EDF3"),
+            C("#FBFCFE"), C("#FFFFFF"), C("#F1F4F8"), C("#E7EBF1"), C("#F8FAFC"),
+            C("#D7DDE6"), C("#C8D2DE"), C("#AEBACC"),
+            C("#007AFF"), C("#2F8CFF"), C("#0066D6"), C("#4FA3FF"), C("#16007AFF"),
             C("#5AC8FA"), C("#7DD8FC"), C("#34AADC"), C("#64D2FF"), C("#30D158"),
-            C("#1C1C1E"), C("#3A3A3C"), C("#636366"), C("#8E8E93"),
-            C("#12007AFF"), C("#1E007AFF"), C("#007AFF"),
+            C("#1D1D1F"), C("#3C3C43"), C("#6E6E73"), C("#8E8E93"),
+            C("#10007AFF"), C("#1A007AFF"), C("#007AFF"),
             true),
     ];
 
@@ -142,9 +142,17 @@ public static class ThemeService
             r["BrushSidebarGlass"] = new LinearGradientBrush(
                 new GradientStopCollection
                 {
-                    new GradientStop(Color.FromArgb(0xB5, 0xF4, 0xF7, 0xFB), 0.0),
-                    new GradientStop(Color.FromArgb(0xA0, 0xEA, 0xEF, 0xF6), 1.0)
-                }, new Point(0, 0), new Point(0, 1));
+                    new GradientStop(Color.FromArgb(0xC8, 0xF6, 0xF8, 0xFB), 0.0),
+                    new GradientStop(Color.FromArgb(0xB0, 0xEC, 0xF0, 0xF6), 0.55),
+                    new GradientStop(Color.FromArgb(0xBE, 0xF2, 0xF5, 0xFA), 1.0)
+                }, new Point(0, 0), new Point(0.2, 1));
+            r["BrushWindowBackground"] = new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new GradientStop(Color.FromArgb(0xFF, 0xF2, 0xF4, 0xF8), 0.0),
+                    new GradientStop(Color.FromArgb(0xFF, 0xEDF1, 0xF7), 0.45),
+                    new GradientStop(Color.FromArgb(0xFF, 0xF6, 0xF4, 0xF2), 1.0)
+                }, new Point(0, 0), new Point(1, 1));
         }
         else
         {
@@ -161,6 +169,13 @@ public static class ThemeService
                     new GradientStop(p.BgShell, 0.0),
                     new GradientStop(p.BgDeep, 1.0)
                 }, new Point(0, 0), new Point(0, 1));
+            r["BrushWindowBackground"] = new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new GradientStop(p.BgDeep, 0.0),
+                    new GradientStop(p.BgBase, 0.35),
+                    new GradientStop(p.BgDeep, 1.0)
+                }, new Point(0, 0), new Point(1, 1));
         }
 
         SetBrush(r, "BrushBorderSubtle", p.BorderSubtle);

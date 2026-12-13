@@ -1,121 +1,47 @@
 ========================================================================
-  Luma-ToolKit v2.2.1 — КАК ДОБАВЛЯТЬ СВОИ ПРОГРАММЫ
+  Luma-ToolKit v2.4.1 — Инструкция по структуре папок, добавлению
+  собственных приложений и онлайн-докачке с официальных сайтов
 ========================================================================
 
-Этот файл лежит в папке Programs\ на вашем USB/диске и сгенерирован
-из канонического каталога apps.json / sources.json.
-Встроенная интерактивная версия с поиском и копированием путей:
-  • «Обзор и USB» → «Инструкция (52 пути)»
-  • Настройки → «Открыть README.txt»
+0. АВТОМАТИЧЕСКАЯ ДОКАЧКА ОТСУТСТВУЮЩИХ ФАЙЛОВ (v2.4.1)
+   Если на флешке нет нужного установщика или утилиты, нажмите
+   «Докачать недостающие» (Обзор / Источники / Центр установки) или
+   включите опцию докачки перед запуском очереди установки.
+   • Источники (ТОЛЬКО HTTPS): GitHub Releases API -> Microsoft winget-pkgs -> оф. URL.
+   • HTTP и редиректы HTTPS->HTTP блокируются; проверяются SHA-256 и подпись Windows.
+   • При недоступности сервера одного приложения оно автоматически
+     пропускается, и загрузка/установка переходит к следующему.
 
-1. БЕЗОПАСНОСТЬ ЗАГРУЗКИ И ЗАПУСКА
-------------------------------------------------------------------------
-  • Удалённые загрузки разрешены ТОЛЬКО по HTTPS (HTTP и редиректы
-    HTTPS → HTTP автоматически блокируются).
-  • При наличии эталонного SHA-256 контрольная сумма проверяется сразу
-    после загрузки и повторно перед запуском; несовпадающие файлы
-    немедленно удаляются.
-  • Цифровая подпись Windows Authenticode проверяется офлайн-безопасно:
-    - ValidTrusted — доверенная подпись, запуск разрешён.
-    - Unsigned — подписи нет; файл НЕ считается вредоносным, но перед
-      запуском запрашивается отдельное подтверждение именно на этот файл.
-    - Revoked / UntrustedOrInvalid / UntrustedPublisher — жёсткая
-      блокировка и удаление скачанного файла.
-    - Error — не считается успехом, автоматический запуск заблокирован.
-  • Скачанные файлы НИКОГДА не запускаются автоматически.
+1. КАК ВЫБИРАТЬ ПОДПАПКУ ДЛЯ ПРОГРАММЫ (единая структура)
+   <ДИСК>:\Programs\<Категория>\<ИмяПрограммы>\<Тип>\
 
-2. КАК УСТРОЕНЫ ПАПКИ ПРОГРАММ
-------------------------------------------------------------------------
-  <ДИСК>:\Programs\<Профиль>\<Категория>\<ИмяПрограммы>\<Тип>\
+   • <Категория>:
+     Browsers | Utilities | Network | Development | Diagnostics | Archives | Multimedia | Other
 
-  Профили:
-    • Shared   — общие программы (видны и в Basic, и в Advanced)
-    • Basic    — только для профиля «Обычный пользователь»
-    • Advanced — только для профиля «Продвинутый пользователь»
+   • <Тип> (внутренняя подпапка программы):
+     - Portable\  — портативная программа, запускается напрямую с диска/USB.
+     - Installer\ — установщик .exe / .msi.
+     - Package\   — комплект из нескольких файлов (копируйте папку целиком).
 
-  Типы подпапок:
-    • Installer — установщики (.exe / .msi)
-    • Portable  — портативные программы (работают без установки)
-    • Package   — пакеты из нескольких файлов (например, Office)
+   • Профили (Basic/Advanced/пользовательские) настраиваются В ПРИЛОЖЕНИИ и не создают
+     отдельных физических папок. Все профили используют общий каталог Programs.
 
-3. КАТАЛОГ ПО УМОЛЧАНИЮ (54 записей = 52 папок + Edge + VC++ Runtimes)
-------------------------------------------------------------------------
-  • Всего записей в apps.json / sources.json: 54
-  • Автодокачка по HTTPS: 44 приложения
-  • Пользовательские файлы (помещаются вручную, автодокачка пропускает): 3
-      - StarDesk        (StarDeskSetup.exe; алиас: StarDesk.exe)
-      - Office Pro Plus (setup.exe;         алиас: OfficeProPlus.exe)
-      - VC++ Runtimes   (Runtimes\Visual-C-Runtimes-All-in-One-Jul-2025\install_all.bat)
-  • Ручная загрузка с официального сайта: 7
-      - TinyTask, 3DMark 11, Dr.Web CureIt!, FileZilla,
-        Accent PDF Password Recovery, Accent ZIP Password Recovery, MuMu Player
-  • Системное приложение Windows (папка не требуется): Microsoft Edge
+2. ТРИ СПОСОБА ДОБАВИТЬ СВОЁ ПРИЛОЖЕНИЕ
+   Способ А — Вручную: Programs\Utilities\MyTool\Portable\ + «Сканировать USB».
+   Способ Б — Кнопка «+ Добавить» (Ctrl+N) в приложении.
+   Способ В — «Источники» -> «Найти в сети» / онлайн-поиск.
 
-4. ПОЛНАЯ ТАБЛИЦА 52 ВСТРОЕННЫХ ПУТЕЙ В Programs\
-------------------------------------------------------------------------
+3. ПРОВЕРКА ДИСКОВ
+   Лаунчер проверяет только съёмные USB-диски и создаёт недостающие папки
+   внутри существующей Programs/ без удаления файлов.
 
-[ОБЩИЕ (Shared) — 12]
-  Programs\Shared\Other\OfficeProPlus\Package\setup.exe  (пользовательский файл; алиас: OfficeProPlus.exe)
-  Programs\Shared\Network\StarDesk\Installer\StarDeskSetup.exe  (пользовательский файл; алиас: StarDesk.exe)
-  Programs\Shared\Other\Steam\Installer\SteamSetup.exe
-  Programs\Shared\Network\qBittorrent\Installer\qbittorrent_x64_setup.exe
-  Programs\Shared\Utilities\MemReduct\Portable\memreduct.exe
-  Programs\Shared\Network\Telegram\Portable\Telegram.exe
-  Programs\Shared\Browsers\YandexBrowser\Installer\Yandex.exe
-  Programs\Shared\Browsers\Firefox\Installer\FirefoxSetup.exe
-  Programs\Shared\Browsers\DuckDuckGo\Installer\DuckDuckGo.exe
-  Programs\Shared\Browsers\TorBrowser\Installer\tor-browser-windows-x86_64.exe  (алиас: torbrowser-install-win64.exe)
-  Programs\Shared\Browsers\Brave\Installer\BraveBrowserSetup.exe
-  Programs\Shared\Browsers\Chrome\Installer\ChromeSetup.exe
+4. СОВМЕСТИМОСТЬ СО СТАРОЙ СТРУКТУРОЙ
+   Старые пути вида Programs\Shared\..., Programs\Basic\..., Programs\Advanced\...
+   продолжают работать (файлы не перемещаются автоматически). Новые папки создаются
+   в плоской структуре Programs\<Категория>\<Приложение>\<Тип>\.
 
-[БАЗОВЫЙ ПРОФИЛЬ (Basic) — 2]
-  Programs\Basic\Archives\WinRAR\Installer\winrar-x64.exe
-  Programs\Basic\Utilities\Happ\Installer\setup-Happ.x64.exe
-
-[ПРОДВИНУТЫЙ ПРОФИЛЬ (Advanced) — 38]
-  Programs\Advanced\Utilities\Rufus\Portable\rufus.exe
-  Programs\Advanced\Utilities\TinyTask\Portable\tinytask.exe
-  Programs\Advanced\Development\VSCode\Installer\VSCodeUserSetup-x64.exe
-  Programs\Advanced\Network\Happ\Installer\setup-Happ.x64.exe
-  Programs\Advanced\Utilities\ADBAppControl\Portable\ADBAppControl.exe
-  Programs\Advanced\Utilities\DDU\Package\Display Driver Uninstaller.exe
-  Programs\Advanced\Utilities\MSIAfterburner\Installer\MSIAfterburnerSetup.exe
-  Programs\Advanced\Utilities\ProcessHacker\Portable\ProcessHacker.exe  (алиас: SystemInformer.exe, SystemInformer.exe)
-  Programs\Advanced\Network\WinSCP\Portable\WinSCP.exe
-  Programs\Advanced\Utilities\NvidiaProfileInspector\Portable\nvidiaProfileInspector.exe
-  Programs\Advanced\Diagnostics\CrystalDiskInfo\Portable\DiskInfo64.exe
-  Programs\Advanced\Utilities\RevoUninstallerPro\Package\RevoUninPro.exe
-  Programs\Advanced\Utilities\TotalCommander\Package\TOTALCMD64.EXE
-  Programs\Advanced\Diagnostics\Speccy\Portable\Speccy64.exe
-  Programs\Advanced\Diagnostics\ValiDrive\Portable\ValiDrive.exe
-  Programs\Advanced\Diagnostics\H2testw\Portable\h2testw.exe
-  Programs\Advanced\Diagnostics\HeavenBenchmark\Installer\Unigine_Heaven-4.0.exe
-  Programs\Advanced\Diagnostics\GPU-Z\Portable\GPU-Z.exe
-  Programs\Advanced\Diagnostics\CPU-Z\Portable\cpuz_x64.exe
-  Programs\Advanced\Diagnostics\HWiNFO\Portable\HWiNFO64.exe
-  Programs\Advanced\Utilities\Recuva\Portable\recuva64.exe
-  Programs\Advanced\Diagnostics\3DMark11\Installer\3DMark11-setup.exe
-  Programs\Advanced\Utilities\DrWeb\Portable\cureit.exe
-  Programs\Advanced\Other\Obsidian\Installer\ObsidianSetup.exe
-  Programs\Advanced\Network\FileZilla\Installer\FileZilla_win64-setup.exe
-  Programs\Advanced\Utilities\Windhawk\Installer\windhawk_setup.exe
-  Programs\Advanced\Utilities\OracleVirtualBox\Installer\VirtualBox-win.exe
-  Programs\Advanced\Diagnostics\Victoria\Portable\Victoria.exe
-  Programs\Advanced\Diagnostics\AIDA64Extreme\Installer\aida64extreme.exe
-  Programs\Advanced\Diagnostics\OCCT\Portable\OCCT.exe
-  Programs\Advanced\Utilities\AccentPDFPasswordRecovery\Installer\AccentPDFPasswordRecovery.exe
-  Programs\Advanced\Utilities\AccentZPR\Installer\AccentZPR.exe
-  Programs\Advanced\Utilities\PasscoverySuite\Installer\PasscoverySuite.exe
-  Programs\Advanced\Other\MuMuPlayer\Installer\MuMuPlayerSetup.exe
-  Programs\Advanced\Network\TgWsProxy\Portable\TgWsProxy_windows.exe
-  Programs\Advanced\Multimedia\OBSStudio\Installer\OBS-Studio-Windows-x64-Installer.exe
-  Programs\Advanced\Multimedia\HandBrake\Installer\HandBrake-x86_64-Win_GUI.exe
-  Programs\Advanced\Diagnostics\Cinebench\Package\Cinebench.exe
-
-[СИСТЕМНЫЙ РАНТАЙМ (вне Programs\)]
-  Runtimes\Visual-C-Runtimes-All-in-One-Jul-2025\install_all.bat  (пользовательский файл)
-
-[ПРОЧИЕ КАТАЛОГИ В КОРНЕ USB]
-  Scripts\   — пользовательские .bat / .cmd / .ps1 скрипты
-  PortableLauncher\Luma-ToolKit.exe — единый портативный исполняемый файл
-  PortableLauncher\Data\      — логи, кэш, настройки и автобэкапы конфигов
+5. БЕЗОПАСНОСТЬ
+   • Удаление карточки в лаунчере НЕ удаляет файлы программы с диска.
+   • Скачанные установщики НЕ запускаются автоматически без вашего согласия.
+   • Не используйте абсолютные пути вроде G:\Programs\... — только ../Programs/...
+========================================================================

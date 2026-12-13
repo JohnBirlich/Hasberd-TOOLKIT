@@ -74,11 +74,11 @@
                                     </Border>
                                     <Border CornerRadius="5" Padding="6,2" Margin="0,0,5,3" Background="#2006B6D4"
                                             Visibility="{Binding HasPortable, Converter={StaticResource BoolToVisibilityConverter}}">
-                                        <TextBlock Text="Portable ✓" FontSize="9.5" Foreground="#22D3EE" FontWeight="SemiBold" />
+                                        <TextBlock Text="Портативная ✓" FontSize="9.5" Foreground="{DynamicResource BrushCyanSoft}" FontWeight="SemiBold" />
                                     </Border>
                                     <Border CornerRadius="5" Padding="6,2" Margin="0,0,0,3" Background="#207C3AED"
                                             Visibility="{Binding HasInstaller, Converter={StaticResource BoolToVisibilityConverter}}">
-                                        <TextBlock Text="Installer ✓" FontSize="9.5" Foreground="{DynamicResource BrushPurpleSoft}" FontWeight="SemiBold" />
+                                        <TextBlock Text="Установщик ✓" FontSize="9.5" Foreground="{DynamicResource BrushPurpleSoft}" FontWeight="SemiBold" />
                                     </Border>
                                 </WrapPanel>
 

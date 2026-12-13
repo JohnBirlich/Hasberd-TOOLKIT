@@ -161,9 +161,10 @@ public sealed class ProfilesService : IProfilesService
     private ProfilesConfig NormalizeConfig(ProfilesConfig raw)
     {
         var defaults = CreateDefaultConfig();
-        var map = new Dictionary<string, UserProfileDefinition>(StringComparer.OrdinalIgnoreCase);
+        var result = new List<UserProfileDefinition>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var item in raw.Profiles)
+        foreach (var item in raw.Profiles ?? [])
         {
             if (item is null || string.IsNullOrWhiteSpace(item.Key))
             {
@@ -171,7 +172,18 @@ public sealed class ProfilesService : IProfilesService
             }
 
             string key = ProfileKeys.Normalize(item.Key);
-            map[key] = new UserProfileDefinition
+            if (string.Equals(key, ProfileKeys.All, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(key, ProfileKeys.Shared, StringComparison.OrdinalIgnoreCase))
+            {
+                continue; // reserved
+            }
+
+            if (!seen.Add(key))
+            {
+                continue;
+            }
+
+            result.Add(new UserProfileDefinition
             {
                 Key = key,
                 DisplayName = string.IsNullOrWhiteSpace(item.DisplayName) ? key : item.DisplayName.Trim(),
@@ -189,23 +201,29 @@ public sealed class ProfilesService : IProfilesService
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToList(),
                 IncludeVisualCppRuntimes = item.IncludeVisualCppRuntimes
-            };
+            });
         }
 
-        // Always guarantee both Basic and Advanced exist.
-        foreach (var def in defaults.Profiles)
+        // If no valid profiles, restore defaults (Basic + Advanced).
+        if (result.Count == 0)
         {
-            if (!map.ContainsKey(def.Key))
-            {
-                map[def.Key] = def;
-            }
+            result.AddRange(defaults.Profiles);
+        }
+
+        // Ensure default profile points to an existing profile.
+        string defaultProfile = ProfileKeys.Normalize(raw.DefaultProfile);
+        if (string.Equals(defaultProfile, ProfileKeys.All, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(defaultProfile, ProfileKeys.Shared, StringComparison.OrdinalIgnoreCase) ||
+            !result.Any(p => string.Equals(p.Key, defaultProfile, StringComparison.OrdinalIgnoreCase)))
+        {
+            defaultProfile = result[0].Key;
         }
 
         return new ProfilesConfig
         {
             SchemaVersion = ProfilesConfig.CurrentSchemaVersion,
-            DefaultProfile = ProfileKeys.Normalize(raw.DefaultProfile),
-            Profiles = [map[ProfileKeys.Basic], map[ProfileKeys.Advanced]]
+            DefaultProfile = defaultProfile,
+            Profiles = result
         };
     }
 }

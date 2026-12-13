@@ -241,6 +241,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ManageProfileFilter = string.IsNullOrWhiteSpace(key) ? "All" : key;
             ApplyManageFilter();
         });
+        ManageProfilesCommand = new RelayCommand(ManageProfiles);
 
         // Search, sort, view
         ClearSearchCommand = new RelayCommand(() => SearchQuery = string.Empty, () => HasSearchQuery);
@@ -357,6 +358,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     // Observable Collections
     public ObservableCollection<CategoryItemViewModel> Categories { get; } = [];
     public ObservableCollection<AppCardViewModel> FilteredApps { get; } = [];
+    public ObservableCollection<CatalogCategoryGroup> FilteredCategoryGroups { get; } = [];
+    public ObservableCollection<ProfileFilterOption> CatalogProfileFilters { get; } = [];
+    public ObservableCollection<ProfileFilterOption> ManageProfileFilterOptions { get; } = [];
     public ObservableCollection<AppCardViewModel> RecommendedApps { get; } = [];
     public ObservableCollection<AppCardViewModel> SelectableBrowsers { get; } = [];
     public ObservableCollection<AppCardViewModel> SystemBrowsers { get; } = [];
@@ -440,6 +444,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(ActiveProfileDescription));
                 OnPropertyChanged(nameof(ActiveProfileAccentHex));
                 OnPropertyChanged(nameof(ActiveSectionSubtitle));
+                SyncProfileFilterSelections();
             }
         }
     }
@@ -529,7 +534,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public string ManageProfileFilter
     {
         get => _manageProfileFilter;
-        set => SetProperty(ref _manageProfileFilter, value);
+        set
+        {
+            if (SetProperty(ref _manageProfileFilter, value))
+            {
+                SyncProfileFilterSelections();
+            }
+        }
     }
 
     public string ManageSearchQuery
@@ -1141,6 +1152,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public ICommand SelectCategoryCommand { get; }
     public ICommand SetTypeFilterCommand { get; }
     public ICommand SetManageProfileFilterCommand { get; }
+    public ICommand ManageProfilesCommand { get; }
     public ICommand ClearSearchCommand { get; }
     public ICommand ToggleSortCommand { get; }
     public ICommand SetViewModeCommand { get; }
@@ -1348,12 +1360,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
         else
         {
-            DriveBadgeText = "USB отключён";
-            DriveHeaderText = "USB недоступен";
+            DriveBadgeText = "Накопитель недоступен";
+            DriveHeaderText = "Накопитель недоступен";
             DriveFreeText = "—";
             DriveTotalText = "—";
-            DriveSpaceText = info.ErrorMessage ?? "Накопитель временно отключён";
-            TrayTooltipUpdated?.Invoke(this, $"Luma-ToolKit {AppVersion} — USB недоступен");
+            DriveSpaceText = info.ErrorMessage ?? "Накопитель временно недоступен или извлечён.";
+            TrayTooltipUpdated?.Invoke(this, $"Luma-ToolKit {AppVersion} — накопитель недоступен");
         }
 
         if (checkAvailabilityOnReconnect && reconnected)
@@ -1362,7 +1374,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ReinspectAllCards(reloadIcons: true);
             RefreshVcRuntimes();
             RefreshScripts();
-            ShowToast("USB-накопитель снова подключён — статусы программ обновлены.", "#10B981");
+            ShowToast("Накопитель снова доступен — статусы программ обновлены.", "#10B981");
         }
     }
 
@@ -1400,6 +1412,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         string target = ProfileKeys.NormalizeFilter(profileKey);
         if (string.Equals(target, ActiveProfileKey, StringComparison.OrdinalIgnoreCase))
         {
+            SyncProfileFilterSelections();
             return;
         }
 
@@ -1408,9 +1421,45 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _settings.ActiveProfile = target;
         ApplyActiveProfileState();
         PersistSettingsSafely();
+        SyncProfileFilterSelections();
 
         _logger.Info("Profile", $"Переключён фильтр профиля: {ActiveProfileDisplayName} ({target}).");
         ShowToast($"Фильтр: {ActiveProfileDisplayName}", ActiveProfileAccentHex);
+    }
+
+    private void ManageProfiles()
+    {
+        ProfilesConfig? updated = _dialogService.ShowProfileManager(_profilesConfig);
+        if (updated is null) return;
+
+        try
+        {
+            _profilesService.Save(updated);
+            _profilesConfig = _profilesService.Load();
+
+            string current = ActiveProfileKey;
+            bool stillExists = string.Equals(current, ProfileKeys.All, StringComparison.OrdinalIgnoreCase) ||
+                               _profilesConfig.Profiles.Any(p => string.Equals(p.Key, current, StringComparison.OrdinalIgnoreCase));
+            if (!stillExists)
+            {
+                SaveCurrentProfileStateToSettings();
+                ActiveProfileKey = ProfileKeys.NormalizeFilter(_profilesConfig.DefaultProfile);
+                _settings.ActiveProfile = ActiveProfileKey;
+                ApplyActiveProfileState();
+            }
+
+            RebuildProfileViews();
+            ApplyCatalogFilter();
+            ApplyManageFilter();
+            PersistSettingsSafely();
+            _logger.Info("Profiles", $"Профили обновлены. Количество профилей: {_profilesConfig.Profiles.Count}.");
+            ShowToast("Профили обновлены. Общий каталог Programs не изменялся.", ActiveProfileAccentHex);
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Profiles", "Не удалось сохранить профили.", ex);
+            _dialogService.ShowMessage("Профили", "Не удалось сохранить профили.", ex.Message, DialogTone.Error);
+        }
     }
 
     private void SaveCurrentProfileStateToSettings()
@@ -1459,8 +1508,85 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    private bool _suppressProfileFilterSync;
+
+    private void RebuildProfileFilterOptions()
+    {
+        _suppressProfileFilterSync = true;
+        try
+        {
+            CatalogProfileFilters.Clear();
+            CatalogProfileFilters.Add(new ProfileFilterOption(ProfileKeys.All, "Все", isAll: true));
+            foreach (var p in _profilesConfig.Profiles)
+            {
+                CatalogProfileFilters.Add(new ProfileFilterOption(p.Key, p.DisplayName));
+            }
+
+            ManageProfileFilterOptions.Clear();
+            ManageProfileFilterOptions.Add(new ProfileFilterOption("All", "Все", isAll: true));
+            ManageProfileFilterOptions.Add(new ProfileFilterOption(ProfileKeys.Shared, "Shared"));
+            foreach (var p in _profilesConfig.Profiles)
+            {
+                ManageProfileFilterOptions.Add(new ProfileFilterOption(p.Key, p.DisplayName));
+            }
+
+            WireProfileFilterOptionHandlers(CatalogProfileFilters, isManage: false);
+            WireProfileFilterOptionHandlers(ManageProfileFilterOptions, isManage: true);
+            SyncProfileFilterSelections();
+        }
+        finally
+        {
+            _suppressProfileFilterSync = false;
+        }
+    }
+
+    private void WireProfileFilterOptionHandlers(IEnumerable<ProfileFilterOption> options, bool isManage)
+    {
+        foreach (var opt in options)
+        {
+            var captured = opt;
+            captured.PropertyChanged += (_, e) =>
+            {
+                if (_suppressProfileFilterSync) return;
+                if (e.PropertyName != nameof(ProfileFilterOption.IsSelected)) return;
+                if (!captured.IsSelected) return;
+
+                if (isManage)
+                {
+                    SetManageProfileFilter(captured.Key);
+                }
+                else
+                {
+                    SwitchProfile(captured.Key);
+                }
+            };
+        }
+    }
+
+    private void SyncProfileFilterSelections()
+    {
+        _suppressProfileFilterSync = true;
+        try
+        {
+            foreach (var opt in CatalogProfileFilters)
+            {
+                opt.IsSelected = string.Equals(opt.Key, ActiveProfileKey, StringComparison.OrdinalIgnoreCase);
+            }
+
+            foreach (var opt in ManageProfileFilterOptions)
+            {
+                opt.IsSelected = string.Equals(opt.Key, ManageProfileFilter, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        finally
+        {
+            _suppressProfileFilterSync = false;
+        }
+    }
+
     private void RebuildProfileViews(string? preferredSearchBrowserId = null)
     {
+        RebuildProfileFilterOptions();
         var profileCards = _allCards.Where(c => c.Entry.BelongsToProfile(ActiveProfileKey)).ToList();
 
         // Update Dashboard statistics
@@ -1566,10 +1692,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         IEnumerable<AppCardViewModel> query = _allCards.Where(c => c.Entry.BelongsToProfile(ActiveProfileKey));
 
-        if (!string.Equals(SelectedCategoryKey, "All", StringComparison.OrdinalIgnoreCase))
-        {
-            query = query.Where(c => string.Equals(c.CategoryKey, SelectedCategoryKey, StringComparison.OrdinalIgnoreCase));
-        }
+        // NOTE: category is NOT a hiding filter anymore — all categories are shown as sections.
+        // Sidebar category selection is used for navigation/highlight.
 
         if (!string.Equals(SelectedTypeFilter, "All", StringComparison.OrdinalIgnoreCase))
         {
@@ -1607,10 +1731,27 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ? query.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
             : query.OrderByDescending(c => c.Name, StringComparer.CurrentCultureIgnoreCase);
 
+        var filtered = query.ToList();
+
         FilteredApps.Clear();
-        foreach (var item in query)
+        foreach (var item in filtered)
         {
             FilteredApps.Add(item);
+        }
+
+        // Build grouped sections (all visible at once).
+        FilteredCategoryGroups.Clear();
+        foreach (var def in CategoryCatalog.AssignableCategories)
+        {
+            var items = filtered.Where(c => string.Equals(c.CategoryKey, def.Key, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (items.Count == 0) continue;
+
+            var group = new CatalogCategoryGroup(def.Key, def.DisplayName, def.IconKey, def.AccentHex);
+            foreach (var item in items)
+            {
+                group.Apps.Add(item);
+            }
+            FilteredCategoryGroups.Add(group);
         }
 
         OnPropertyChanged(nameof(IsCatalogEmpty));
@@ -1625,13 +1766,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             query = query.Where(c => c.IsShared);
         }
-        else if (string.Equals(ManageProfileFilter, ProfileKeys.Basic, StringComparison.OrdinalIgnoreCase))
+        else if (!string.IsNullOrWhiteSpace(ManageProfileFilter) &&
+                 !string.Equals(ManageProfileFilter, "All", StringComparison.OrdinalIgnoreCase))
         {
-            query = query.Where(c => !c.IsShared && c.Entry.BelongsToProfile(ProfileKeys.Basic));
-        }
-        else if (string.Equals(ManageProfileFilter, ProfileKeys.Advanced, StringComparison.OrdinalIgnoreCase))
-        {
-            query = query.Where(c => !c.IsShared && c.Entry.BelongsToProfile(ProfileKeys.Advanced));
+            // Specific profile: show apps explicitly tagged for that profile (excluding "shared to all").
+            query = query.Where(c => !c.IsShared && c.Entry.BelongsToProfile(ManageProfileFilter));
         }
 
         if (!string.IsNullOrWhiteSpace(ManageSearchQuery))

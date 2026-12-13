@@ -45,6 +45,11 @@ public sealed class InstallQueueItem
     public string? WorkingDirectory { get; set; }
     public string AppliedArguments { get; set; } = string.Empty;
     public string? ExpectedSha256 { get; set; }
+    public string? ResolvedVariantProgramType { get; set; }
+    public string? ResolvedVariantArguments { get; set; }
+    public string? ResolvedVariantSilentArguments { get; set; }
+    public bool? ResolvedVariantSupportsSilentInstall { get; set; }
+    public bool? ResolvedVariantRunAsAdmin { get; set; }
     public FileVerificationResult? VerificationResult { get; set; }
     public int? ExitCode { get; set; }
     public DateTime? StartedAt { get; set; }

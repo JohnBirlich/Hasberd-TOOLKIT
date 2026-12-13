@@ -66,6 +66,9 @@ public interface IPathService
     string VcRuntimesDirectory { get; }
 
 
+    /// <summary>Path to sibling ../Drivers directory (supports override from Settings.json).</summary>
+    string DriversDirectory { get; }
+
     /// <summary>Path to sibling ../Scripts directory (supports override from Settings.json).</summary>
     string ScriptsDirectory { get; }
 

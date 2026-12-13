@@ -162,9 +162,9 @@
                                     <Path Data="{StaticResource IconCategoryBrowsers}" Fill="#38BDF8" Width="14" Height="14" Stretch="Uniform" Margin="0,0,9,0" />
                                     <TextBlock Text="Браузеры и поиск" />
                                 </StackPanel>
-                                <Border HorizontalAlignment="Right" CornerRadius="8" Padding="5,0" Background="#2438BDF8"
+                                <Border HorizontalAlignment="Right" CornerRadius="8" Padding="5,0" Background="{DynamicResource BrushPurpleDim}"
                                         Visibility="{Binding SelectedBrowsersCount, Converter={StaticResource PositiveIntToVisibilityConverter}}">
-                                    <TextBlock Text="{Binding SelectedBrowsersCount}" FontSize="9.5" FontWeight="Bold" Foreground="#38BDF8" />
+                                    <TextBlock Text="{Binding SelectedBrowsersCount}" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource BrushPurpleSoft}" />
                                 </Border>
                             </Grid>
                         </RadioButton>
@@ -197,28 +197,27 @@
                         </RadioButton>
 
 
-                        <!-- Категории профиля (как было) -->
-                        <Expander Header="Категории приложений" IsExpanded="False" Margin="8,4,8,2" Foreground="{DynamicResource BrushTextMuted}" FontSize="11">
-                            <ItemsControl ItemsSource="{Binding Categories}" Margin="0,2,0,0">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Button Style="{StaticResource SidebarUtilityButtonStyle}" Padding="8,5" Margin="0,1"
-                                                Command="{Binding DataContext.SelectCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                CommandParameter="{Binding}">
-                                            <Grid>
-                                                <StackPanel Orientation="Horizontal">
-                                                    <Path Data="{Binding IconKey, Converter={StaticResource ResourceKeyToGeometryConverter}}"
-                                                          Fill="{Binding AccentHex, Converter={StaticResource HexToBrushConverter}}"
-                                                          Width="12" Height="12" Stretch="Uniform" Margin="0,0,8,0" />
-                                                    <TextBlock Text="{Binding DisplayName}" FontSize="11.5" />
-                                                </StackPanel>
-                                                <TextBlock Text="{Binding Count}" HorizontalAlignment="Right" FontSize="10" Foreground="{DynamicResource BrushTextSubtle}" />
-                                            </Grid>
-                                        </Button>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </Expander>
+                        <!-- Категории приложений (всегда видны) -->
+                        <TextBlock Text="КАТЕГОРИИ" Style="{StaticResource SidebarSectionLabelStyle}" />
+                        <ItemsControl ItemsSource="{Binding Categories}" Margin="0,0,0,2">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource SidebarUtilityButtonStyle}" Padding="10,5" Margin="6,1"
+                                            Command="{Binding DataContext.SelectCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding}">
+                                        <Grid>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{Binding IconKey, Converter={StaticResource ResourceKeyToGeometryConverter}}"
+                                                      Fill="{Binding AccentHex, Converter={StaticResource HexToBrushConverter}}"
+                                                      Width="12" Height="12" Stretch="Uniform" Margin="0,0,8,0" />
+                                                <TextBlock Text="{Binding DisplayName}" FontSize="11.5" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Count}" HorizontalAlignment="Right" FontSize="10" Foreground="{DynamicResource BrushTextSubtle}" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
 
                         <!-- INSTALLATION -->
                         <TextBlock Text="УСТАНОВКА" Style="{StaticResource SidebarSectionLabelStyle}" />
@@ -309,9 +308,9 @@
                                     <Path Data="{StaticResource IconLog}" Fill="#94A3B8" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0" />
                                     <TextBlock Text="Логи" FontSize="12.5" />
                                 </StackPanel>
-                                <Border HorizontalAlignment="Right" CornerRadius="8" Padding="5,0" Background="#36EF4444"
+                                <Border HorizontalAlignment="Right" CornerRadius="8" Padding="5,0" Background="{DynamicResource BrushDangerDim}"
                                         Visibility="{Binding SessionErrorCount, Converter={StaticResource PositiveIntToVisibilityConverter}}">
-                                    <TextBlock Text="{Binding SessionErrorCount}" FontSize="9.5" FontWeight="Bold" Foreground="#F87171" />
+                                    <TextBlock Text="{Binding SessionErrorCount}" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource BrushDangerSoft}" />
                                 </Border>
                             </Grid>
                         </Button>
@@ -396,7 +395,7 @@
                 </Border>
 
                 <!-- Non-blocking Migration / Warning Banner -->
-                <Border Grid.Row="1" Padding="18,9" Background="#24F59E0B" BorderBrush="#66F59E0B" BorderThickness="0,0,0,1"
+                <Border Grid.Row="1" Padding="18,9" Background="{DynamicResource BrushWarningDim}" BorderBrush="{DynamicResource BrushWarning}" BorderThickness="0,0,0,1"
                         Visibility="{Binding HasWarningBanner, Converter={StaticResource BoolToVisibilityConverter}}">
                     <Grid>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">

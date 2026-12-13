@@ -29,6 +29,7 @@ public sealed class ProgramsStructureServiceTests : IDisposable
         string launcherDir = Path.Combine(usbLauncher, "PortableLauncher");
 
         // Fixed/local drive has Programs, but must be ignored (USB-flash-only rule).
+        // Legacy profile-based layout is preserved as-is (compat, no moves/copies).
         Directory.CreateDirectory(Path.Combine(fixedDrive, "Programs", "Shared", "Other", "Steam", "Installer"));
         string fixedMarker = Path.Combine(fixedDrive, "Programs", "Shared", "Other", "Steam", "Installer", "SteamSetup.exe");
         File.WriteAllText(fixedMarker, "ORIGINAL_STEAM_MARKER");
@@ -60,7 +61,7 @@ public sealed class ProgramsStructureServiceTests : IDisposable
             Category = "Utilities",
             Profiles = [ProfileKeys.Advanced],
             ProgramType = nameof(ProgramType.Portable),
-            Path = "../Programs/Advanced/Utilities/MyCustomTool/Portable/MyCustomTool.exe"
+            Path = "../Programs/Utilities/MyCustomTool/Portable/MyCustomTool.exe"
         };
 
         AllDrivesAuditSummary summary = service.AuditAllDrives(
@@ -78,20 +79,25 @@ public sealed class ProgramsStructureServiceTests : IDisposable
         Assert.Equal("ORIGINAL_STEAM_MARKER", File.ReadAllText(fixedMarker));
         Assert.False(Directory.Exists(Path.Combine(fixedDrive, "Scripts")));
 
-        // Removable USB drive got canonical hierarchy + custom app folder + guide.
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Shared", "Browsers", "Firefox", "Installer")));
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Shared", "Network", "Telegram", "Portable")));
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Basic", "Archives", "WinRAR", "Installer")));
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Advanced", "Utilities", "Rufus", "Portable")));
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Advanced", "Diagnostics", "HWiNFO", "Portable")));
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Advanced", "Development", "VSCode", "Installer")));
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Advanced", "Utilities", "MyCustomTool", "Portable")));
+        // Removable USB drive got flat canonical hierarchy + custom app folder + guide.
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Browsers", "Firefox", "Installer")));
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Network", "Telegram", "Portable")));
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Archives", "WinRAR", "Installer")));
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Utilities", "Rufus", "Portable")));
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Diagnostics", "HWiNFO", "Portable")));
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Development", "VSCode", "Installer")));
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Utilities", "MyCustomTool", "Portable")));
         Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Runtimes", "Visual-C-Runtimes-All-in-One-Jul-2025")));
         Assert.False(Directory.Exists(Path.Combine(usbWithPrograms, "Drivers")));
         Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Scripts")));
         Assert.True(File.Exists(Path.Combine(usbWithPrograms, "Programs", "HOW_TO_ADD_APPS.txt")));
 
-        // Existing user file completely untouched
+        // No physical profile folders are created by the flat-layout audit.
+        Assert.False(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Shared")));
+        Assert.False(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Basic")));
+        Assert.False(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Advanced")));
+
+        // Existing user file in legacy location is completely untouched (compat, no moves).
         Assert.Equal("USB_ORIGINAL", File.ReadAllText(usbMarker));
 
         // Launcher removable USB did NOT have Programs/ before, so it MUST NOT be created automatically

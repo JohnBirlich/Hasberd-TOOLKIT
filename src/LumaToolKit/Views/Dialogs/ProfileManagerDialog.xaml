@@ -1,0 +1,167 @@
+<Window x:Class="LumaToolKit.Views.Dialogs.ProfileManagerDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Профили"
+        Width="760"
+        Height="520"
+        MinWidth="680"
+        MinHeight="460"
+        ResizeMode="CanResize"
+        WindowStyle="None"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{DynamicResource BrushBgShell}"
+        Foreground="{DynamicResource BrushTextPrimary}"
+        FontFamily="{StaticResource AppFontFamily}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        KeyDown="OnWindowKeyDown">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="44"
+                      CornerRadius="0"
+                      GlassFrameThickness="0"
+                      ResizeBorderThickness="6" />
+    </WindowChrome.WindowChrome>
+
+    <Border BorderBrush="{DynamicResource BrushBorderStrong}" BorderThickness="1" Background="{DynamicResource BrushBgShell}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid Height="44" Margin="20,4,10,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Профили" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
+                    <TextBlock Text="  — логические теги для общего каталога Programs" FontSize="12" Foreground="{DynamicResource BrushTextMuted}" VerticalAlignment="Center" Margin="0,1,0,0" />
+                </StackPanel>
+                <Button Grid.Column="1" Style="{StaticResource WindowCloseButtonStyle}" Width="32" Height="28" Click="OnCancelClick" ToolTip="Закрыть (Esc)">
+                    <Path Data="{StaticResource IconClose}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Width="10" Height="10" />
+                </Button>
+            </Grid>
+
+            <Grid Grid.Row="1" Margin="20,8,20,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="3*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Background="{DynamicResource BrushSurface}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="10">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Text="Список профилей" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSecondary}" Margin="2,0,0,8" />
+
+                        <ListBox Grid.Row="1"
+                                 ItemsSource="{Binding Profiles}"
+                                 SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 Foreground="{DynamicResource BrushTextPrimary}">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Padding" Value="8,7" />
+                                    <Setter Property="Margin" Value="0,0,0,4" />
+                                    <Setter Property="Background" Value="{DynamicResource BrushSurfaceAlt}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderSubtle}" />
+                                    <Setter Property="BorderThickness" Value="1" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrushCyan}" />
+                                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
+                                            <TextBlock Text="{Binding Key}" FontSize="10" Foreground="{DynamicResource BrushTextMuted}" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="по умолчанию" FontSize="10" Foreground="{DynamicResource BrushAccent}" VerticalAlignment="Center"
+                                                   Visibility="{Binding IsDefault, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <Grid Grid.Row="2" Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Tag="Новый профиль..." Text="{Binding NewProfileName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" />
+                            <Button Grid.Column="1" Style="{StaticResource PrimaryButtonStyle}" Padding="12,7" Content="Добавить" Command="{Binding AddProfileCommand}" />
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="2" Background="{DynamicResource BrushSurface}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="Настройки профиля" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,12" />
+
+                        <TextBlock Text="Название" FontSize="11" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,4" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding SelectedProfile.Name, UpdateSourceTrigger=PropertyChanged}" />
+
+                        <TextBlock Text="Описание" FontSize="11" Foreground="{DynamicResource BrushTextMuted}" Margin="0,12,0,4" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding SelectedProfile.Description, UpdateSourceTrigger=PropertyChanged}" />
+
+                        <TextBlock Text="Ключ (стабильный идентификатор)" FontSize="11" Foreground="{DynamicResource BrushTextMuted}" Margin="0,12,0,4" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding SelectedProfile.Key, Mode=OneWay}" IsReadOnly="True" Opacity="0.75" />
+
+                        <WrapPanel Margin="0,16,0,0">
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" Margin="0,0,8,8" Content="Сделать по умолчанию" Command="{Binding SetDefaultCommand}" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" Margin="0,0,8,8" Content="Вверх" Command="{Binding MoveUpCommand}" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" Margin="0,0,8,8" Content="Вниз" Command="{Binding MoveDownCommand}" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" Margin="0,0,0,8" Content="Удалить" Command="{Binding RemoveSelectedCommand}" />
+                        </WrapPanel>
+
+                        <Border Margin="0,10,0,0" Background="{DynamicResource BrushSurfaceAlt}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="10">
+                            <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource BrushTextMuted}"
+                                       Text="Профили — это логические фильтры/теги. Физическая папка Programs одна общая; переключение профиля не перемещает и не копирует файлы. Для пользовательских профилей назначайте тег профиля в карточке приложения." />
+                        </Border>
+
+                        <TextBlock Margin="0,10,0,0" Text="{Binding StatusMessage}" FontSize="11" Foreground="{DynamicResource BrushAccent}"
+                                   TextWrapping="Wrap" Visibility="{Binding HasStatus, Converter={StaticResource BoolToVisibilityConverter}}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Grid.Row="2" Padding="20,14" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="0,1,0,0">
+                <Grid>
+                    <TextBlock Text="Изменения сохраняются в profiles.json. Общий каталог Programs остаётся единым." FontSize="11" Foreground="{DynamicResource BrushTextMuted}" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Style="{StaticResource SecondaryButtonStyle}" Padding="14,7" Margin="0,0,8,0" Content="Отмена" Click="OnCancelClick" />
+                        <Button Style="{StaticResource PrimaryButtonStyle}" Padding="14,7" Content="Сохранить" Click="OnSaveClick" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

@@ -4,6 +4,7 @@ namespace LumaToolKit.Core.Models;
 
 /// <summary>
 /// Supported user profiles in Luma-ToolKit v2.0.
+/// Kept for backward compatibility (legacy enum).
 /// </summary>
 public enum UserProfileType
 {
@@ -12,7 +13,8 @@ public enum UserProfileType
 }
 
 /// <summary>
-/// Canonical constants for profile keys stored in profiles.json and apps.json.
+/// Canonical constants/helpers for profile keys stored in profiles.json and apps.json.
+/// Supports built-in Basic/Advanced and custom profile keys.
 /// </summary>
 public static class ProfileKeys
 {
@@ -21,24 +23,31 @@ public static class ProfileKeys
     public const string Shared = "Shared";
     public const string All = "All";
 
-    public static readonly IReadOnlyList<string> AllProfiles = [Basic, Advanced];
+    public static readonly IReadOnlyList<string> DefaultProfiles = [Basic, Advanced];
 
     public static string Normalize(string? raw)
     {
-        if (string.Equals(raw?.Trim(), Advanced, StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(raw))
         {
-            return Advanced;
+            return Basic;
         }
 
-        return Basic;
+        string t = raw.Trim();
+        if (string.Equals(t, Advanced, StringComparison.OrdinalIgnoreCase)) return Advanced;
+        if (string.Equals(t, Basic, StringComparison.OrdinalIgnoreCase)) return Basic;
+        if (string.Equals(t, Shared, StringComparison.OrdinalIgnoreCase)) return Shared;
+        if (string.Equals(t, All, StringComparison.OrdinalIgnoreCase)) return All;
+        return t; // preserve custom profile key
     }
 
     public static string NormalizeFilter(string? raw)
     {
         string? v = raw?.Trim();
+        if (string.IsNullOrWhiteSpace(v)) return All;
+        if (string.Equals(v, All, StringComparison.OrdinalIgnoreCase)) return All;
         if (string.Equals(v, Advanced, StringComparison.OrdinalIgnoreCase)) return Advanced;
         if (string.Equals(v, Basic, StringComparison.OrdinalIgnoreCase)) return Basic;
-        return All;
+        return v; // custom profile filter key
     }
 
     public static UserProfileType ParseEnum(string? raw) =>
@@ -53,9 +62,8 @@ public static class ProfileKeys
             return [Basic, Advanced];
         }
 
-        var result = new List<string>(2);
-        bool hasBasic = false;
-        bool hasAdvanced = false;
+        var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (string item in rawProfiles)
         {
@@ -66,29 +74,21 @@ public static class ProfileKeys
 
             string trimmed = item.Trim();
             if (string.Equals(trimmed, Shared, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(trimmed, "All", StringComparison.OrdinalIgnoreCase))
+                string.Equals(trimmed, All, StringComparison.OrdinalIgnoreCase))
             {
-                hasBasic = true;
-                hasAdvanced = true;
+                // Legacy "shared/all" marker means visible in all profiles.
+                if (seen.Add(Shared)) result.Add(Shared);
+                continue;
             }
-            else if (string.Equals(trimmed, Basic, StringComparison.OrdinalIgnoreCase))
-            {
-                hasBasic = true;
-            }
-            else if (string.Equals(trimmed, Advanced, StringComparison.OrdinalIgnoreCase))
-            {
-                hasAdvanced = true;
-            }
+
+            string normalized = Normalize(trimmed);
+            if (seen.Add(normalized)) result.Add(normalized);
         }
 
-        if (hasBasic) result.Add(Basic);
-        if (hasAdvanced) result.Add(Advanced);
-
-        // Preserve backward compatibility: unspecified profiles remain visible in both.
+        // Preserve backward compatibility: unspecified profiles remain visible in both defaults.
         if (result.Count == 0)
         {
-            result.Add(Basic);
-            result.Add(Advanced);
+            return [Basic, Advanced];
         }
 
         return result;

@@ -21,6 +21,9 @@ public sealed class FolderPathOverrides
     [JsonPropertyName("programs")]
     public string Programs { get; set; } = "Programs";
 
+    [JsonPropertyName("drivers")]
+    public string Drivers { get; set; } = "Drivers";
+
     [JsonPropertyName("runtimes")]
     public string Runtimes { get; set; } = "Runtimes";
 
@@ -33,6 +36,7 @@ public sealed class FolderPathOverrides
     public void Normalize()
     {
         Programs = CleanRelative(Programs, "Programs");
+        Drivers = CleanRelative(Drivers, "Drivers");
         Runtimes = CleanRelative(Runtimes, "Runtimes");
         VcRuntimesSubfolder = CleanRelative(VcRuntimesSubfolder, "Visual-C-Runtimes-All-in-One-Jul-2025");
         Scripts = CleanRelative(Scripts, "Scripts");
@@ -41,6 +45,7 @@ public sealed class FolderPathOverrides
     public FolderPathOverrides Clone() => new()
     {
         Programs = Programs,
+        Drivers = Drivers,
         Runtimes = Runtimes,
         VcRuntimesSubfolder = VcRuntimesSubfolder,
         Scripts = Scripts

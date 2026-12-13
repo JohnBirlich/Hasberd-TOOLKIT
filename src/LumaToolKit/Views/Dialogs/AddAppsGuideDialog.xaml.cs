@@ -49,8 +49,8 @@ public partial class AddAppsGuideDialog : Window
             .Where(s =>
                 s.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                 s.ExampleWindowsPath.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                s.ProfileFolder.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                 s.CategoryFolder.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                s.AppFolder.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                 s.StorageSubfolder.Contains(q, StringComparison.OrdinalIgnoreCase))
             .ToArray();
     }

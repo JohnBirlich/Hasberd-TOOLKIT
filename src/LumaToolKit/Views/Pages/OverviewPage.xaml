@@ -237,6 +237,7 @@
                             <DataTemplate>
                                 <Border Margin="0,0,0,6" Padding="11,8" CornerRadius="8"
                                         Background="{DynamicResource BrushSurface}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1">
+                                    <StackPanel>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="1.2*" />
@@ -293,14 +294,32 @@
                                             </Button>
                                         </StackPanel>
                                     </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </Border>
 
-            <!-- Recommended Apps for Active Profile -->
+                                    <StackPanel Margin="0,8,0,0"
+                                                Visibility="{Binding HasEmptyProgramFolders, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <TextBlock Text="{Binding EmptyProgramFolderCount, StringFormat='Папки без приложений ({0}):'}"
+                                                   FontSize="10.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource BrushWarningSoft}" Margin="0,0,0,4" />
+                                        <ItemsControl ItemsSource="{Binding EmptyProgramFoldersSafe}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding}" FontSize="10"
+                                                               FontFamily="{StaticResource AppMonoFontFamily}"
+                                                               Foreground="{DynamicResource BrushTextMuted}"
+                                                               Margin="0,0,0,1" TextWrapping="Wrap" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <!-- Recommended Apps for Active Profile -->
             <Grid Margin="0,0,0,10">
                 <StackPanel>
                     <TextBlock Text="{Binding ActiveProfileShortLabel, StringFormat='Рекомендуемые программы ({0})'}"

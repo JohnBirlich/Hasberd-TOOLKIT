@@ -107,6 +107,7 @@ public sealed class InverseBoolConverter : IValueConverter
 
 /// <summary>
 /// Converts a hex color string (e.g. #8B5CF6 or #248B5CF6) into a cached frozen SolidColorBrush.
+/// Optional ConverterParameter: opacity multiplier (0.0-1.0) or alpha hex prefix not supported; use decimal like "0.16".
 /// </summary>
 public sealed class HexToBrushConverter : IValueConverter
 {
@@ -120,7 +121,15 @@ public sealed class HexToBrushConverter : IValueConverter
             return FallbackBrush;
         }
 
-        if (Cache.TryGetValue(hex, out var brush))
+        string key = hex;
+        double? opacity = null;
+        if (parameter is string ps && double.TryParse(ps, NumberStyles.Float, CultureInfo.InvariantCulture, out double pVal) && pVal >= 0 && pVal <= 1)
+        {
+            opacity = pVal;
+            key = hex + "|" + ps;
+        }
+
+        if (Cache.TryGetValue(key, out var brush))
         {
             return brush;
         }
@@ -129,8 +138,12 @@ public sealed class HexToBrushConverter : IValueConverter
         {
             if (ColorConverter.ConvertFromString(hex) is Color color)
             {
+                if (opacity.HasValue)
+                {
+                    color = Color.FromArgb((byte)Math.Clamp((int)Math.Round(color.A * opacity.Value), 0, 255), color.R, color.G, color.B);
+                }
                 brush = CreateFrozen(color);
-                Cache[hex] = brush;
+                Cache[key] = brush;
                 return brush;
             }
         }

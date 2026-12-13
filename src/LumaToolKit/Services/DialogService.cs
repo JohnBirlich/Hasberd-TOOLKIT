@@ -137,6 +137,14 @@ public sealed class DialogService : IDialogService
         dialog.ShowDialog();
     }
 
+    public ProfilesConfig? ShowProfileManager(ProfilesConfig currentConfig)
+    {
+        var vm = new ProfileManagerViewModel(currentConfig);
+        var dialog = new ProfileManagerDialog(vm);
+        AttachOwner(dialog);
+        return dialog.ShowDialog() == true && vm.TryBuildResult(out var result, out _) ? result : null;
+    }
+
     public IReadOnlyList<AppEntry>? ShowScanPrograms(IReadOnlyList<AppEntry> existingEntries)
     {
         var vm = new ScanProgramsViewModel(_scanner, _paths, existingEntries);

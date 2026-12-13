@@ -28,4 +28,5 @@ public interface IDialogService
     void ShowUsbInfo(Action? onFoldersCreated = null);
     void ShowAddAppsGuide();
     IReadOnlyList<AppEntry>? ShowScanPrograms(IReadOnlyList<AppEntry> existingEntries);
+    ProfilesConfig? ShowProfileManager(ProfilesConfig currentConfig);
 }
