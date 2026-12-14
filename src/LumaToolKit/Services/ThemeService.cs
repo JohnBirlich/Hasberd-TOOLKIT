@@ -174,9 +174,6 @@ public static class ThemeService
         SetBrush(resources, "BrushDangerDim", WithAlpha(p.IsMacOS ? C("#FF453A") : C("#EF4444"), 0x24));
 
         // New semantic tokens are aliases over the stable palette model; legacy resources remain intact.
-        SetBrush(resources, "BrushWindowBackground", p.IsMacOS
-            ? WithAlpha(p.BgBase, reduceTransparency ? (byte)255 : (byte)0xE8)
-            : p.BgDeep);
         SetBrush(resources, "BrushContentBackground", p.BgBase);
         SetBrush(resources, "BrushSidebarBackground", p.BgShell);
         SetBrush(resources, "BrushToolbarBackground", p.BgShell);
@@ -200,43 +197,43 @@ public static class ThemeService
         SetBrush(resources, "BrushCyanDim", WithAlpha(p.Cyan, 0x22));
         SetBrush(resources, "BrushNeutralDim", WithAlpha(p.TextMuted, 0x22));
 
-        resources["BrushWindowBackground"] = p.IsMacOS
+        SetBrushResource(resources, "BrushWindowBackground", p.IsMacOS
             ? new SolidColorBrush(WithAlpha(p.BgBase, reduceTransparency ? (byte)255 : (byte)0xE8))
-            : new LinearGradientBrush(new GradientStopCollection { new(p.BgDeep, 0), new(p.BgBase, 0.5), new(p.BgDeep, 1) }, new Point(0, 0), new Point(1, 1));
-        resources["BrushSidebarGlass"] = p.IsMacOS
+            : new LinearGradientBrush(new GradientStopCollection { new(p.BgDeep, 0), new(p.BgBase, 0.5), new(p.BgDeep, 1) }, new Point(0, 0), new Point(1, 1)));
+        SetBrushResource(resources, "BrushSidebarGlass", p.IsMacOS
             ? new SolidColorBrush(WithAlpha(p.BgShell, reduceTransparency ? (byte)255 : (byte)0xE8))
-            : new LinearGradientBrush(new GradientStopCollection { new(p.BgShell, 0), new(p.BgDeep, 1) }, new Point(0, 0), new Point(0, 1));
-        resources["BrushTitleBarBackground"] = p.IsMacOS
+            : new LinearGradientBrush(new GradientStopCollection { new(p.BgShell, 0), new(p.BgDeep, 1) }, new Point(0, 0), new Point(0, 1)));
+        SetBrushResource(resources, "BrushTitleBarBackground", p.IsMacOS
             ? new SolidColorBrush(WithAlpha(p.BgShell, reduceTransparency ? (byte)255 : (byte)0xF2))
-            : new LinearGradientBrush(new GradientStopCollection { new(p.BgDeep, 0), new(p.BgShell, 1) }, new Point(0, 0), new Point(0, 1));
-        resources["BrushGlassHighlight"] = GlassHighlight(p, reduceTransparency);
-        resources["BrushGlassBorder"] = new SolidColorBrush(WithAlpha(p.BorderDefault, p.IsMacOS && !reduceTransparency ? (byte)0x90 : (byte)255));
-        resources["BrushHeaderGlowLine"] = p.IsMacOS
+            : new LinearGradientBrush(new GradientStopCollection { new(p.BgDeep, 0), new(p.BgShell, 1) }, new Point(0, 0), new Point(0, 1)));
+        SetBrushResource(resources, "BrushGlassHighlight", GlassHighlight(p, reduceTransparency));
+        SetBrushResource(resources, "BrushGlassBorder", new SolidColorBrush(WithAlpha(p.BorderDefault, p.IsMacOS && !reduceTransparency ? (byte)0x90 : (byte)255)));
+        SetBrushResource(resources, "BrushHeaderGlowLine", p.IsMacOS
             ? new SolidColorBrush(Colors.Transparent)
-            : new LinearGradientBrush(new GradientStopCollection { new(Color.FromArgb(0, p.Purple.R, p.Purple.G, p.Purple.B), 0), new(p.PurpleSoft, 0.5), new(Color.FromArgb(0, p.Cyan.R, p.Cyan.G, p.Cyan.B), 1) }, new Point(0, 0), new Point(1, 0));
-        resources["BrushOverviewHero"] = p.IsMacOS
+            : new LinearGradientBrush(new GradientStopCollection { new(Color.FromArgb(0, p.Purple.R, p.Purple.G, p.Purple.B), 0), new(p.PurpleSoft, 0.5), new(Color.FromArgb(0, p.Cyan.R, p.Cyan.G, p.Cyan.B), 1) }, new Point(0, 0), new Point(1, 0)));
+        SetBrushResource(resources, "BrushOverviewHero", p.IsMacOS
             ? new SolidColorBrush(p.SurfaceElevated)
-            : new LinearGradientBrush(new GradientStopCollection { new(C("#1E1B36"), 0), new(C("#14192A"), 0.55), new(C("#101E2B"), 1) }, new Point(0, 0), new Point(1, 1));
-        resources["BrushCardBackground"] = p.IsMacOS
+            : new LinearGradientBrush(new GradientStopCollection { new(C("#1E1B36"), 0), new(C("#14192A"), 0.55), new(C("#101E2B"), 1) }, new Point(0, 0), new Point(1, 1)));
+        SetBrushResource(resources, "BrushCardBackground", p.IsMacOS
             ? new SolidColorBrush(p.Surface)
-            : new LinearGradientBrush(new GradientStopCollection { new(p.Surface, 0), new(p.BgShell, 1) }, new Point(0, 0), new Point(0, 1));
-        resources["BrushCardBackgroundHover"] = p.IsMacOS
+            : new LinearGradientBrush(new GradientStopCollection { new(p.Surface, 0), new(p.BgShell, 1) }, new Point(0, 0), new Point(0, 1)));
+        SetBrushResource(resources, "BrushCardBackgroundHover", p.IsMacOS
             ? new SolidColorBrush(p.SurfaceHover)
-            : new LinearGradientBrush(new GradientStopCollection { new(p.SurfaceHover, 0), new(p.Surface, 1) }, new Point(0, 0), new Point(0, 1));
-        resources["BrushCardMissingBackground"] = p.IsMacOS
+            : new LinearGradientBrush(new GradientStopCollection { new(p.SurfaceHover, 0), new(p.Surface, 1) }, new Point(0, 0), new Point(0, 1)));
+        SetBrushResource(resources, "BrushCardMissingBackground", p.IsMacOS
             ? new SolidColorBrush(Blend(p.Surface, p.IsLight ? C("#FFEBE9") : C("#4B2427"), 0.18))
-            : new LinearGradientBrush(new GradientStopCollection { new(C("#1E1721"), 0), new(C("#16121A"), 1) }, new Point(0, 0), new Point(0, 1));
+            : new LinearGradientBrush(new GradientStopCollection { new(C("#1E1721"), 0), new(C("#16121A"), 1) }, new Point(0, 0), new Point(0, 1)));
 
         SetBrush(resources, "BrushNavHover", p.NavHover); SetBrush(resources, "BrushNavActive", p.NavActive); SetBrush(resources, "BrushNavActiveIndicator", p.NavIndicator);
-        resources["BrushPrimaryButton"] = p.IsMacOS
+        SetBrushResource(resources, "BrushPrimaryButton", p.IsMacOS
             ? new SolidColorBrush(p.Purple)
-            : new LinearGradientBrush(new GradientStopCollection { new(p.PurpleHover, 0), new(p.Purple, 0.55), new(p.PurplePressed, 1) }, new Point(0, 0), new Point(1, 1));
-        resources["BrushPrimaryButtonHover"] = p.IsMacOS
+            : new LinearGradientBrush(new GradientStopCollection { new(p.PurpleHover, 0), new(p.Purple, 0.55), new(p.PurplePressed, 1) }, new Point(0, 0), new Point(1, 1)));
+        SetBrushResource(resources, "BrushPrimaryButtonHover", p.IsMacOS
             ? new SolidColorBrush(p.PurpleHover)
-            : new LinearGradientBrush(new GradientStopCollection { new(p.PurpleSoft, 0), new(p.PurpleHover, 0.55), new(p.Purple, 1) }, new Point(0, 0), new Point(1, 1));
-        resources["BrushPrimaryButtonPressed"] = p.IsMacOS
+            : new LinearGradientBrush(new GradientStopCollection { new(p.PurpleSoft, 0), new(p.PurpleHover, 0.55), new(p.Purple, 1) }, new Point(0, 0), new Point(1, 1)));
+        SetBrushResource(resources, "BrushPrimaryButtonPressed", p.IsMacOS
             ? new SolidColorBrush(p.PurplePressed)
-            : new LinearGradientBrush(new GradientStopCollection { new(p.PurplePressed, 0), new(Darken(p.PurplePressed, 0.15), 1) }, new Point(0, 0), new Point(1, 1));
+            : new LinearGradientBrush(new GradientStopCollection { new(p.PurplePressed, 0), new(Darken(p.PurplePressed, 0.15), 1) }, new Point(0, 0), new Point(1, 1)));
         SetBrush(resources, "BrushPrimaryButtonDisabled", p.BorderStrong);
         SetBrush(resources, "BrushSelection", WithAlpha(p.Purple, p.IsLight ? (byte)0x22 : (byte)0xC8));
         SetBrush(resources, "BrushSelectionHover", WithAlpha(p.Purple, p.IsLight ? (byte)0x18 : (byte)0xA8));
@@ -248,8 +245,8 @@ public static class ThemeService
         SetBrush(resources, "BrushScrollThumb", p.IsLight ? C("#B0BCCB") : C("#3A4560"));
         SetBrush(resources, "BrushScrollThumbHover", p.IsLight ? C("#8E9BB0") : C("#566380"));
 
-        resources["BrushAccentGradient"] = new LinearGradientBrush(new GradientStopCollection { new(p.Purple, 0), new(Blend(p.Purple, p.Blue, 0.5), 0.55), new(p.Cyan, 1) }, new Point(0, 0), new Point(1, 0));
-        resources["BrushAccentVerticalGradient"] = new LinearGradientBrush(new GradientStopCollection { new(p.PurpleSoft, 0), new(p.Purple, 0.5), new(p.Cyan, 1) }, new Point(0, 0), new Point(0, 1));
+        SetBrushResource(resources, "BrushAccentGradient", new LinearGradientBrush(new GradientStopCollection { new(p.Purple, 0), new(Blend(p.Purple, p.Blue, 0.5), 0.55), new(p.Cyan, 1) }, new Point(0, 0), new Point(1, 0)));
+        SetBrushResource(resources, "BrushAccentVerticalGradient", new LinearGradientBrush(new GradientStopCollection { new(p.PurpleSoft, 0), new(p.Purple, 0.5), new(p.Cyan, 1) }, new Point(0, 0), new Point(0, 1)));
 
         if (Application.Current?.MainWindow is Window window)
         {
@@ -262,9 +259,9 @@ public static class ThemeService
                 // High Contrast, disabled transparency, and all DWM failures.
                 if (!backdropActive)
                 {
-                    resources["BrushWindowBackground"] = new SolidColorBrush(p.BgBase);
-                    resources["BrushSidebarGlass"] = new SolidColorBrush(p.BgShell);
-                    resources["BrushTitleBarBackground"] = new SolidColorBrush(p.BgShell);
+                    SetBrushResource(resources, "BrushWindowBackground", new SolidColorBrush(p.BgBase));
+                    SetBrushResource(resources, "BrushSidebarGlass", new SolidColorBrush(p.BgShell));
+                    SetBrushResource(resources, "BrushTitleBarBackground", new SolidColorBrush(p.BgShell));
                     window.Background = (Brush)resources["BrushWindowBackground"];
                 }
             }
@@ -333,10 +330,30 @@ public static class ThemeService
         resources[key] = brush;
     }
 
-    private static T FreezeBrush<T>(T brush) where T : Brush
+    private static void SetBrushResource(ResourceDictionary resources, string key, Brush brush)
     {
+        if (resources[key] is Brush existing && BrushesEquivalent(existing, brush)) return;
         if (brush.CanFreeze) brush.Freeze();
-        return brush;
+        resources[key] = brush;
+    }
+
+    private static bool BrushesEquivalent(Brush left, Brush right)
+    {
+        if (ReferenceEquals(left, right)) return true;
+        if (left is SolidColorBrush leftSolid && right is SolidColorBrush rightSolid)
+            return leftSolid.Color == rightSolid.Color && leftSolid.Opacity == rightSolid.Opacity;
+        if (left is not LinearGradientBrush leftGradient || right is not LinearGradientBrush rightGradient ||
+            leftGradient.StartPoint != rightGradient.StartPoint || leftGradient.EndPoint != rightGradient.EndPoint ||
+            leftGradient.MappingMode != rightGradient.MappingMode || leftGradient.SpreadMethod != rightGradient.SpreadMethod ||
+            leftGradient.GradientStops.Count != rightGradient.GradientStops.Count)
+            return false;
+        for (int i = 0; i < leftGradient.GradientStops.Count; i++)
+        {
+            GradientStop a = leftGradient.GradientStops[i];
+            GradientStop b = rightGradient.GradientStops[i];
+            if (a.Color != b.Color || a.Offset != b.Offset) return false;
+        }
+        return true;
     }
     private static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
     private static Color WithAlpha(Color color, byte alpha) => Color.FromArgb(alpha, color.R, color.G, color.B);
