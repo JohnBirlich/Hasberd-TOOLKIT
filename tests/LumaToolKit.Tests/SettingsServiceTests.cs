@@ -1,3 +1,4 @@
+using System.Text.Json;
 using LumaToolKit.Core.Models;
 using LumaToolKit.Core.Services;
 using Xunit;
@@ -43,6 +44,12 @@ public sealed class SettingsServiceTests : IDisposable
 
         Assert.False(loaded.AutoCheckDrivesForPrograms);
         Assert.False(loaded.AutoCreateMissingSubfolders);
+        Assert.True(_service.Save(loaded, out string? error));
+        Assert.Null(error);
+
+        using JsonDocument saved = JsonDocument.Parse(File.ReadAllText(_paths.SettingsPath));
+        Assert.False(saved.RootElement.GetProperty("autoCheckDrivesForPrograms").GetBoolean());
+        Assert.False(saved.RootElement.GetProperty("autoCreateMissingSubfolders").GetBoolean());
     }
 
     [Fact]

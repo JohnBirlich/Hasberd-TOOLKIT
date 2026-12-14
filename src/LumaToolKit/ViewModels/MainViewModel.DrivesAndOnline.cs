@@ -132,7 +132,7 @@ public sealed partial class MainViewModel
     {
         AuditAllDrivesCommand = new RelayCommand(() =>
             RunMultiDriveProgramsAudit(
-                autoCreate: _settings.AutoCreateMissingSubfolders,
+                autoCreate: UsbStructureAutomationPolicy.ShouldCreateMissingFoldersDuringAudit(_settings),
                 showToast: true));
 
         RepairDriveStructureCommand = new RelayCommand<DriveProgramsAuditResult>(RepairDriveStructure);
@@ -308,7 +308,9 @@ public sealed partial class MainViewModel
 
         _logger.Info("Structure", $"Переключён активный корень хранилища: {_paths.ActiveStorageRoot}");
         UpdateActiveStorageIndicators();
-        RunMultiDriveProgramsAudit(autoCreate: _settings.AutoCreateMissingSubfolders, showToast: false);
+        RunMultiDriveProgramsAudit(
+            autoCreate: UsbStructureAutomationPolicy.ShouldCreateMissingFoldersDuringAudit(_settings),
+            showToast: false);
         ReinspectAllCards(reloadIcons: true);
         SyncSourcesLinkedCards();
         RefreshVcRuntimes();

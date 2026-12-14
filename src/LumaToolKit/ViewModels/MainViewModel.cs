@@ -1248,6 +1248,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _ = _logger.CleanupOldLogs(_settings.LogRetentionDays);
         RefreshAll(showToast: false, reloadIcons: true);
 
+        if (UsbStructureAutomationPolicy.ShouldAuditDrivesAtStartup(_settings))
+        {
+            RunMultiDriveProgramsAudit(
+                autoCreate: UsbStructureAutomationPolicy.ShouldCreateMissingFoldersDuringAudit(_settings),
+                showToast: false,
+                autoActivateIfLauncherMissing: true);
+        }
     }
 
     public void RefreshAll(bool showToast, bool reloadIcons)

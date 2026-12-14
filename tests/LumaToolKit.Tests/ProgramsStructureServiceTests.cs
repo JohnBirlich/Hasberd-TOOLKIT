@@ -134,6 +134,86 @@ public sealed class ProgramsStructureServiceTests : IDisposable
     }
 
     [Fact]
+    public void AuditAllDrives_ReadOnlyModeDoesNotCreateFoldersOrGuideAndPreservesUserFiles()
+    {
+        string usbRoot = Path.Combine(_tempRoot, "ReadOnlyUsb");
+        string launcherDir = Path.Combine(_tempRoot, "Launcher", "PortableLauncher");
+        string programsDir = Path.Combine(usbRoot, "Programs");
+        string existingFolder = Path.Combine(programsDir, "Browsers", "Chrome", "Installer");
+        Directory.CreateDirectory(existingFolder);
+        Directory.CreateDirectory(launcherDir);
+        string userFile = Path.Combine(existingFolder, "user-note.txt");
+        File.WriteAllText(userFile, "KEEP EXACTLY");
+
+        var driveEnumerator = new FakeDriveEnumerator(
+        [
+            new DetectedDriveInfo(usbRoot, "USB", "Съёмный накопитель", "exFAT", 1000, 2000, true, false, true, false, true)
+        ]);
+        var paths = new PortablePathService(launcherDir);
+        var service = new ProgramsStructureService(paths, new FileLoggerService(paths), driveEnumerator);
+
+        AllDrivesAuditSummary summary = service.AuditAllDrives(
+            apps: [],
+            autoCreateMissingOnExistingPrograms: false,
+            includeLauncherRootEvenIfMissing: false,
+            createGuideFile: false);
+
+        Assert.Equal(1, summary.DrivesWithProgramsCount);
+        Assert.Equal(0, summary.TotalCreatedFolders);
+        Assert.True(summary.TotalMissingAfter > 0);
+        Assert.False(File.Exists(Path.Combine(programsDir, "HOW_TO_ADD_APPS.txt")));
+        Assert.False(Directory.Exists(Path.Combine(programsDir, "Browsers", "Firefox")));
+        Assert.Equal("KEEP EXACTLY", File.ReadAllText(userFile));
+    }
+
+    [Fact]
+    public void ExplicitRepair_CreatesMissingStructureAndGuideWithoutOverwritingUserData()
+    {
+        string usbRoot = Path.Combine(_tempRoot, "RepairUsb");
+        string programsDir = Path.Combine(usbRoot, "Programs");
+        string existingFolder = Path.Combine(programsDir, "Browsers", "Chrome", "Installer");
+        Directory.CreateDirectory(existingFolder);
+        string userFile = Path.Combine(existingFolder, "user-note.txt");
+        string guideFile = Path.Combine(programsDir, "HOW_TO_ADD_APPS.txt");
+        File.WriteAllText(userFile, "DO NOT TOUCH");
+        File.WriteAllText(guideFile, "CUSTOM GUIDE");
+
+        var paths = new PortablePathService(Path.Combine(_tempRoot, "Launcher", "PortableLauncher"));
+        var service = new ProgramsStructureService(paths, new FileLoggerService(paths));
+
+        DriveProgramsAuditResult result = service.EnsureHierarchyAtRoot(
+            usbRoot,
+            apps: [],
+            createProgramsIfMissing: false,
+            autoCreateMissing: true,
+            createGuideFile: true);
+
+        Assert.True(result.CreatedCount > 0);
+        Assert.True(Directory.Exists(Path.Combine(programsDir, "Browsers", "Firefox", "Installer")));
+        Assert.Equal("DO NOT TOUCH", File.ReadAllText(userFile));
+        Assert.Equal("CUSTOM GUIDE", File.ReadAllText(guideFile));
+    }
+
+    [Fact]
+    public void ExplicitInitialize_CreatesProgramsHierarchyOnSelectedRoot()
+    {
+        string usbRoot = Path.Combine(_tempRoot, "InitializeUsb");
+        var paths = new PortablePathService(Path.Combine(_tempRoot, "Launcher", "PortableLauncher"));
+        var service = new ProgramsStructureService(paths, new FileLoggerService(paths));
+
+        DriveProgramsAuditResult result = service.EnsureHierarchyAtRoot(
+            usbRoot,
+            apps: [],
+            createProgramsIfMissing: true,
+            autoCreateMissing: true,
+            createGuideFile: true);
+
+        Assert.True(result.CreatedCount > 0);
+        Assert.True(Directory.Exists(Path.Combine(usbRoot, "Programs", "Browsers", "Chrome", "Installer")));
+        Assert.True(File.Exists(Path.Combine(usbRoot, "Programs", "HOW_TO_ADD_APPS.txt")));
+    }
+
+    [Fact]
     public void EnsureGuideFile_DoesNotOverwriteExistingUserEditsByDefault()
     {
         string drive = Path.Combine(_tempRoot, "DriveGuide");
