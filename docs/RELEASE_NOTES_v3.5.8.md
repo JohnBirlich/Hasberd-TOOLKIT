@@ -16,7 +16,7 @@
 
 Windows Release build, WPF startup smoke test и все тесты прошли в CI workflow [`49327734503`](https://github.com/JohnBirlich/Luma-ToolKit/actions/runs/49327734503): **185 passed, 0 failed, 0 skipped**.
 
-SHA-256 артефактов CI: portable ZIP `0f6d49cfbce45de2972f663cb05b73cb7d916f3dafeaf1b551c9f1b77638693d`; standalone EXE `9f5156356d73c464b3ff90e85b0508853b61341ef65b69cb8746984d9a09bea3`.
+SHA-256 опубликованных артефактов: portable ZIP `40e25c4b3bf9498a50869a67bca39b54679a93bbcbb69cf3a7d0b2818f56c3cc`; standalone EXE `9f5156356d73c464b3ff90e85b0508853b61341ef65b69cb8746984d9a09bea3`.
 
 ## Загрузка и обновление
 
