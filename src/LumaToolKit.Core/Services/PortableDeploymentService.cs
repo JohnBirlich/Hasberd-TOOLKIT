@@ -21,10 +21,11 @@ public static class PortableDeploymentService
             return new(false, null, "Portable executable was not found.");
 
         string relativeExecutable;
+        string executable;
         try
         {
             string source = Path.GetFullPath(portableSourceDirectory);
-            string executable = Path.GetFullPath(executablePath);
+            executable = Path.GetFullPath(executablePath);
             relativeExecutable = Path.GetRelativePath(source, executable);
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException or SecurityException)
