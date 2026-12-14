@@ -242,23 +242,13 @@
 
                         <!-- APPLICATIONS -->
                         <TextBlock Text="ПРИЛОЖЕНИЯ" Style="{StaticResource SidebarSectionLabelStyle}" />
-                        <RadioButton GroupName="MainNav" Style="{StaticResource SidebarNavRadioStyle}"
-                                     IsChecked="{Binding ActiveSection, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=Catalog, Mode=OneWay}"
-                                     Command="{Binding NavigateCommand}" CommandParameter="Catalog">
-                            <Grid>
-                                <StackPanel Orientation="Horizontal">
-                                    <Path Data="{StaticResource IconCategoryAll}" Fill="{DynamicResource BrushPurple}" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0" />
-                                    <TextBlock Text="Каталог программ" />
-                                </StackPanel>
-                                <TextBlock Text="{Binding ProfileTotalCount}" HorizontalAlignment="Right" FontSize="10.5" Foreground="{DynamicResource BrushTextSubtle}" />
-                            </Grid>
-                        </RadioButton>
-                        <ItemsControl ItemsSource="{Binding Categories}" Margin="18,0,0,4">
+                        <ItemsControl ItemsSource="{Binding Categories}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{StaticResource SidebarUtilityButtonStyle}" Padding="10,8" Margin="4,1" FontSize="13"
-                                            Command="{Binding DataContext.SelectCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                            CommandParameter="{Binding}">
+                                    <RadioButton GroupName="CategoryNav" Style="{StaticResource SidebarNavRadioStyle}"
+                                                 IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                 Command="{Binding DataContext.SelectCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                 CommandParameter="{Binding}">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -273,7 +263,7 @@
                                             <TextBlock Grid.Column="1" Text="{Binding Count}" Margin="8,0,0,0" VerticalAlignment="Center"
                                                        FontSize="9.5" Foreground="{DynamicResource BrushTextSubtle}" />
                                         </Grid>
-                                    </Button>
+                                    </RadioButton>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

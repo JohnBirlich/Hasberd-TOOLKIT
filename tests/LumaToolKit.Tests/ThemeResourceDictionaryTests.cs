@@ -8,31 +8,37 @@ public sealed class ThemeResourceDictionaryTests
     private static readonly string RepoRoot = FindRepoRoot();
 
     [Fact]
-    public void CategorySidebarLinks_UseMainNavigationTypographyAndSeparateCounts()
+    public void SidebarCategories_UseMainNavigationStyleAndKeepSelectionCommand()
     {
         string windowPath = Path.Combine(RepoRoot, "src", "LumaToolKit", "Views", "MainWindow.xaml");
         XDocument window = XDocument.Load(windowPath);
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
         XElement categories = window.Descendants()
             .Single(element => element.Name.LocalName == "ItemsControl" &&
                                (string?)element.Attribute("ItemsSource") == "{Binding Categories}");
-        XElement categoryButton = categories.Descendants()
-            .Single(element => element.Name.LocalName == "Button" &&
-                               (string?)element.Attribute("Style") == "{StaticResource SidebarUtilityButtonStyle}");
-        XElement label = categoryButton.Descendants()
+        XElement categoryRadio = categories.Descendants()
+            .Single(element => element.Name.LocalName == "RadioButton");
+        XElement label = categoryRadio.Descendants()
             .Single(element => element.Name.LocalName == "TextBlock" &&
                                (string?)element.Attribute("Text") == "{Binding DisplayName}");
-        XDocument controls = XDocument.Load(Path.Combine(RepoRoot, "src", "LumaToolKit", "Themes", "Controls.xaml"));
-        XElement navStyle = controls.Descendants()
-            .Single(element => element.Name.LocalName == "Style" &&
-                               (string?)element.Attribute(XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml") + "Key") == "SidebarNavRadioStyle");
-        string navFontSize = navStyle.Descendants()
-            .Single(element => element.Name.LocalName == "Setter" && (string?)element.Attribute("Property") == "FontSize")
-            .Attribute("Value")!.Value;
 
-        Assert.Equal(navFontSize, (string?)categoryButton.Attribute("FontSize"));
+        Assert.Equal("{StaticResource SidebarNavRadioStyle}", (string?)categoryRadio.Attribute("Style"));
+        Assert.Equal("{Binding IsSelected, Mode=OneWay}", (string?)categoryRadio.Attribute("IsChecked"));
+        Assert.Equal("{Binding DataContext.SelectCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}",
+            (string?)categoryRadio.Attribute("Command"));
+        Assert.Equal("{Binding}", (string?)categoryRadio.Attribute("CommandParameter"));
         Assert.Null(label.Attribute("FontSize"));
-        Assert.Contains(categoryButton.Descendants(), element =>
+        Assert.DoesNotContain(window.Descendants(), element => element.Name.LocalName == "TextBlock" &&
+            (string?)element.Attribute("Text") == "Каталог программ");
+        Assert.Contains(categoryRadio.Descendants(), element =>
             element.Name.LocalName == "ColumnDefinition" && (string?)element.Attribute("Width") == "Auto");
+
+        XElement navStyle = XDocument.Load(Path.Combine(RepoRoot, "src", "LumaToolKit", "Themes", "Controls.xaml"))
+            .Descendants()
+            .Single(element => element.Name.LocalName == "Style" &&
+                               (string?)element.Attribute(xaml + "Key") == "SidebarNavRadioStyle");
+        Assert.Contains(navStyle.Descendants(), element => element.Name.LocalName == "Setter" &&
+            (string?)element.Attribute("Property") == "Padding" && (string?)element.Attribute("Value") == "10,8");
     }
 
     [Fact]
