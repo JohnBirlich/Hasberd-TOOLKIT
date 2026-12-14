@@ -16,7 +16,7 @@ public sealed class DriveMonitorServiceTests : IDisposable
     }
 
     [Fact]
-    public void GetStatus_ReflectsLauncherDirectoryUnavailableAndAvailableAgain()
+    public void GetStatus_ReflectsActiveStorageRootUnavailableAndAvailableAgain()
     {
         var paths = new PortablePathService(_launcherDirectory);
         var service = new DriveMonitorService(paths, new FileLoggerService(paths));
@@ -24,7 +24,8 @@ public sealed class DriveMonitorServiceTests : IDisposable
         DriveStatusInfo connected = service.GetStatus();
         Assert.True(connected.IsAvailable);
 
-        Directory.Delete(_launcherDirectory, recursive: true);
+        string activeRoot = paths.ActiveStorageRoot;
+        Directory.Delete(activeRoot, recursive: true);
         DriveStatusInfo disconnected = service.GetStatus();
         Assert.False(disconnected.IsAvailable);
         Assert.Equal("Накопитель недоступен", disconnected.StatusText);

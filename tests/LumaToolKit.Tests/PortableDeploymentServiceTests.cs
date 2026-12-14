@@ -39,7 +39,7 @@ public sealed class PortableDeploymentServiceTests : IDisposable
         PortableDeploymentResult result = PortableDeploymentService.Deploy(source, desktop, "Bad/App:*?");
 
         Assert.True(result.IsSuccess, result.Message);
-        Assert.True(Directory.Exists(Path.Combine(desktop, "Bad_App____")));
+        Assert.True(Directory.Exists(Path.Combine(desktop, "Bad_App___")));
 
         PortableDeploymentResult missing = PortableDeploymentService.Deploy(Path.Combine(_root, "absent"), desktop, "App");
         Assert.False(missing.IsSuccess);
