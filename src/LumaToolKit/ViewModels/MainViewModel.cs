@@ -4014,7 +4014,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 foreach (string directory in Directory.EnumerateDirectories(_paths.ProgramsDirectory))
                 {
                     string folder = Path.GetFileName(directory) ?? string.Empty;
-                    if (UsbHierarchyCatalog.DefaultCategorySubfolders.Contains(folder, StringComparer.OrdinalIgnoreCase))
+                    if (UsbHierarchyCatalog.KnownCategorySubfolders.Contains(folder, StringComparer.OrdinalIgnoreCase))
                     {
                         categoryKeys.Add(CategoryCatalog.NormalizeAssignableKey(folder));
                     }
@@ -4028,7 +4028,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         Categories.Clear();
         Categories.Add(new CategoryItemViewModel(CategoryCatalog.GetDefinition("All")));
-        foreach (string key in UsbHierarchyCatalog.DefaultCategorySubfolders
+        foreach (string key in UsbHierarchyCatalog.KnownCategorySubfolders
                      .Select(CategoryCatalog.NormalizeAssignableKey)
                      .Distinct(StringComparer.OrdinalIgnoreCase)
                      .Where(categoryKeys.Contains))

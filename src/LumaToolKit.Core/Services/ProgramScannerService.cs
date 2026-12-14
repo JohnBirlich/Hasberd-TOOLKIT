@@ -211,7 +211,7 @@ public sealed class ProgramScannerService : IProgramScannerService
         string relative = Path.GetRelativePath(programsRoot, fullFilePath).Replace('\\', '/');
         string[] segments = relative.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (segments.Length < 3 ||
-            !UsbHierarchyCatalog.DefaultCategorySubfolders.Contains(segments[0], StringComparer.OrdinalIgnoreCase))
+            !UsbHierarchyCatalog.KnownCategorySubfolders.Contains(segments[0], StringComparer.OrdinalIgnoreCase))
         {
             return false;
         }
@@ -230,7 +230,7 @@ public sealed class ProgramScannerService : IProgramScannerService
         string relative = Path.GetRelativePath(programsRoot, candidate).Replace('\\', '/');
         string[] segments = relative.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (segments.Length < 2 || segments[0] == ".." ||
-            !UsbHierarchyCatalog.DefaultCategorySubfolders.Contains(segments[0], StringComparer.OrdinalIgnoreCase))
+            !UsbHierarchyCatalog.KnownCategorySubfolders.Contains(segments[0], StringComparer.OrdinalIgnoreCase))
         {
             return null;
         }
@@ -331,7 +331,7 @@ public sealed class ProgramScannerService : IProgramScannerService
         // The application folder is always the grouping root regardless of nested files beneath its type folder.
         int startIdx = 0;
         if (segs.Length > 1 &&
-            UsbHierarchyCatalog.DefaultCategorySubfolders.Contains(segs[0], StringComparer.OrdinalIgnoreCase))
+            UsbHierarchyCatalog.KnownCategorySubfolders.Contains(segs[0], StringComparer.OrdinalIgnoreCase))
         {
             startIdx = 1;
         }

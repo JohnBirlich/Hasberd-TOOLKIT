@@ -75,10 +75,17 @@ public static class UsbHierarchyCatalog
         "Virtualization"
     ];
 
+    /// <summary>
+    /// Categories understood by scanners and existing user libraries. Utilities remains readable for
+    /// backward compatibility, but is deliberately excluded from any generated folder tree.
+    /// </summary>
+    public static readonly IReadOnlyList<string> KnownCategorySubfolders =
+        DefaultCategorySubfolders.Append("Utilities").OrderBy(category => category, StringComparer.OrdinalIgnoreCase).ToArray();
+
     // Legacy aliases kept for backward compatibility with older code paths.
-    public static readonly IReadOnlyList<string> SharedCategorySubfolders = DefaultCategorySubfolders;
-    public static readonly IReadOnlyList<string> BasicCategorySubfolders = DefaultCategorySubfolders;
-    public static readonly IReadOnlyList<string> AdvancedCategorySubfolders = DefaultCategorySubfolders;
+    public static readonly IReadOnlyList<string> SharedCategorySubfolders = KnownCategorySubfolders;
+    public static readonly IReadOnlyList<string> BasicCategorySubfolders = KnownCategorySubfolders;
+    public static readonly IReadOnlyList<string> AdvancedCategorySubfolders = KnownCategorySubfolders;
 
     /// <summary>
     /// Canonical built-in program directory specifications (flat layout).

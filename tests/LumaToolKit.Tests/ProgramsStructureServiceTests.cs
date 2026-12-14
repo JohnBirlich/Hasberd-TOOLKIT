@@ -293,6 +293,7 @@ public sealed class ProgramsStructureServiceTests : IDisposable
         Assert.Contains("Programs/Diagnostics/OCCT", expected);
         Assert.DoesNotContain("Programs/Diagnostics/OCCT/Installer", expected);
         Assert.DoesNotContain("Utilities", UsbHierarchyCatalog.DefaultCategorySubfolders);
+        Assert.Contains("Utilities", UsbHierarchyCatalog.KnownCategorySubfolders);
         Assert.Null(UsbHierarchyCatalog.TryExtractRootRelativeFolder(
             new AppEntry { MainExecutable = "../Programs/Utilities/MyTool/Portable/mytool.exe" }));
         Assert.Null(UsbHierarchyCatalog.TryExtractRootRelativeFolder(

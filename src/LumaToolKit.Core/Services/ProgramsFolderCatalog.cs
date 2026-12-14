@@ -62,7 +62,7 @@ public static class ProgramsFolderCatalog
         foreach (string categoryDirectory in categories)
         {
             string categoryFolder = Path.GetFileName(categoryDirectory) ?? string.Empty;
-            if (!UsbHierarchyCatalog.DefaultCategorySubfolders.Contains(categoryFolder, StringComparer.OrdinalIgnoreCase))
+            if (!UsbHierarchyCatalog.KnownCategorySubfolders.Contains(categoryFolder, StringComparer.OrdinalIgnoreCase))
                 continue;
 
             string categoryKey = CategoryCatalog.NormalizeAssignableKey(categoryFolder);

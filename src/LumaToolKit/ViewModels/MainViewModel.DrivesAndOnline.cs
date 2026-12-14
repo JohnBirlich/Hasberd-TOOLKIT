@@ -626,7 +626,7 @@ public sealed partial class MainViewModel
         {
             string safeFolder = UsbHierarchyCatalog.SanitizeFolderSegment(appName);
             string requestedCategory = string.IsNullOrWhiteSpace(suggestedCategory) ? "Utilities" : suggestedCategory;
-            string safeCat = UsbHierarchyCatalog.DefaultCategorySubfolders.FirstOrDefault(category =>
+            string safeCat = UsbHierarchyCatalog.KnownCategorySubfolders.FirstOrDefault(category =>
                 string.Equals(category, requestedCategory, StringComparison.OrdinalIgnoreCase)) ?? "Utilities";
             targetFolder = Path.Combine(_paths.ProgramsDirectory, safeCat, safeFolder, subfolder);
         }
@@ -831,7 +831,7 @@ public sealed partial class MainViewModel
 
         string safeFolder = UsbHierarchyCatalog.SanitizeFolderSegment(result.Title);
         string requestedCategory = string.IsNullOrWhiteSpace(result.SuggestedCategory) ? "Utilities" : result.SuggestedCategory;
-        string safeCat = UsbHierarchyCatalog.DefaultCategorySubfolders.FirstOrDefault(category =>
+        string safeCat = UsbHierarchyCatalog.KnownCategorySubfolders.FirstOrDefault(category =>
             string.Equals(category, requestedCategory, StringComparison.OrdinalIgnoreCase)) ?? "Utilities";
         ProgramType pType = result.HasPortableVersion == false ? ProgramType.Installer : result.SuggestedProgramType;
         string sub = UsbHierarchyCatalog.GetStorageSubfolder(pType);
