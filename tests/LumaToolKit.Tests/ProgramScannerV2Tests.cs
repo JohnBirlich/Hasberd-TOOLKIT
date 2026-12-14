@@ -164,7 +164,7 @@ public sealed class ProgramScannerV2Tests : IDisposable
 
         IReadOnlyList<DiscoveredExecutable> discovered = _scanner.ScanProgramsDirectory([]);
 
-        Assert.Equal(128, discovered.Count);
+        Assert.Equal(UsbHierarchyCatalog.BuiltInProgramAppCount, discovered.Count);
         Assert.Contains(discovered, app => app.SuggestedName.Contains("Gemini", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(discovered, app => app.SuggestedName.Contains("OCCT", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(discovered, app => app.SuggestedCategory == "DriverManagement" && app.SuggestedName.Contains("DDU", StringComparison.OrdinalIgnoreCase));
