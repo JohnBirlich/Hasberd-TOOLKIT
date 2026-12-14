@@ -29,6 +29,20 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.True(loaded.SortAscending);
         Assert.Equal("Cards", loaded.ViewMode);
         Assert.False(loaded.MinimizeToTrayOnClose);
+        Assert.False(loaded.AutoCheckDrivesForPrograms);
+        Assert.False(loaded.AutoCreateMissingSubfolders);
+    }
+
+    [Fact]
+    public void Load_DisablesLegacyAutomaticDriveScanAndProgramsFolderCreationFlags()
+    {
+        Directory.CreateDirectory(_paths.DataDirectory);
+        File.WriteAllText(_paths.SettingsPath, "{\"autoCheckDrivesForPrograms\":true,\"autoCreateMissingSubfolders\":true}");
+
+        LauncherSettings loaded = _service.Load();
+
+        Assert.False(loaded.AutoCheckDrivesForPrograms);
+        Assert.False(loaded.AutoCreateMissingSubfolders);
     }
 
     [Fact]

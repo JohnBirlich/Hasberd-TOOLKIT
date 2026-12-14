@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 
 namespace LumaToolKit.Converters;
@@ -28,6 +29,16 @@ public sealed class BoolToVisibilityConverter : IValueConverter
         bool invert = string.Equals(parameter as string, "Invert", StringComparison.OrdinalIgnoreCase);
         return invert ? !visible : visible;
     }
+}
+
+/// <summary>Uses existing restrained popup fade only when Windows permits client-area animation.</summary>
+public sealed class BoolToPopupAnimationConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is true ? PopupAnimation.Fade : PopupAnimation.None;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is PopupAnimation.Fade;
 }
 
 /// <summary>

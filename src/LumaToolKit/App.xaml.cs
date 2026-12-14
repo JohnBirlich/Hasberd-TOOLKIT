@@ -17,6 +17,7 @@ public partial class App : Application
     private DownloadService? _downloadService;
     private OnlineAppSearchService? _onlineSearchService;
     private MainViewModel? _mainViewModel;
+    private ThemeEnvironmentMonitor? _themeEnvironmentMonitor;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -48,6 +49,9 @@ public partial class App : Application
         }
 
         _logger = new FileLoggerService(pathService);
+        ThemeService.ConfigureLogger(_logger);
+        MotionSettings.Initialize(_logger);
+        _themeEnvironmentMonitor = new ThemeEnvironmentMonitor(_logger);
         RegisterGlobalExceptionHandlers();
 
         var settingsService = new SettingsService(pathService, _logger);
@@ -141,6 +145,8 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _logger?.Info("App", $"Завершение работы Luma-ToolKit {LumaToolKit.Core.Utilities.AppVersionInfo.DisplayVersion}.");
+        _themeEnvironmentMonitor?.Dispose();
+        MotionSettings.Shutdown();
         _onlineSearchService?.Dispose();
         _downloadService?.Dispose();
         _instanceGuard?.Dispose();

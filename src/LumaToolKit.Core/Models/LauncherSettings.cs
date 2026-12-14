@@ -168,18 +168,16 @@ public sealed class LauncherSettings
     public bool AllowAlternativeSources { get; set; }
 
     /// <summary>
-    /// When true, checks all ready drives on startup for an existing Programs/ folder (e.g. C:\Programs, G:\Programs).
-    /// Never creates a brand-new Programs/ folder on drives that do not already have one.
+    /// Legacy setting retained for Settings.json compatibility. Automatic drive checks are now disabled.
     /// </summary>
     [JsonPropertyName("autoCheckDrivesForPrograms")]
-    public bool AutoCheckDrivesForPrograms { get; set; } = true;
+    public bool AutoCheckDrivesForPrograms { get; set; }
 
     /// <summary>
-    /// When true, automatically creates missing folders and subfolders inside any existing Programs/ directory
-    /// detected during drive check (without deleting or overwriting existing files).
+    /// Legacy setting retained for Settings.json compatibility. Automatic Programs/ hierarchy creation is now disabled.
     /// </summary>
     [JsonPropertyName("autoCreateMissingSubfolders")]
-    public bool AutoCreateMissingSubfolders { get; set; } = true;
+    public bool AutoCreateMissingSubfolders { get; set; }
 
     /// <summary>
     /// Default toggle for Install Center / Queue: when a selected file is absent on USB,
@@ -269,6 +267,9 @@ public sealed class LauncherSettings
     public void Normalize()
     {
         SchemaVersion = CurrentSchemaVersion;
+        // Keep legacy JSON keys for backward compatibility, but never run automatic USB scans/structure writes.
+        AutoCheckDrivesForPrograms = false;
+        AutoCreateMissingSubfolders = false;
         ActiveProfile = ProfileKeys.NormalizeFilter(ActiveProfile);
 
         if (string.IsNullOrWhiteSpace(SelectedCategory))

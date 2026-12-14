@@ -39,9 +39,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Width="312" Margin="0,0,14,14" Padding="15,14" CornerRadius="12"
-                                Background="{DynamicResource BrushSurface}"
-                                BorderThickness="1.5" BorderBrush="{DynamicResource BrushBorderSubtle}">
+                        <Border Width="312" Margin="0,0,14,14" Style="{StaticResource SelectableBrowserCardSurfaceStyle}">
                             <StackPanel>
                                 <Grid Margin="0,0,0,8">
                                     <Grid.ColumnDefinitions>
@@ -51,6 +49,8 @@
                                     </Grid.ColumnDefinitions>
                                     <CheckBox Style="{StaticResource ModernCheckBoxStyle}"
                                               IsChecked="{Binding IsBrowserSelected, Mode=TwoWay}"
+                                              AutomationProperties.Name="{Binding Name}"
+                                              AutomationProperties.HelpText="Выбрать браузер для установки"
                                               VerticalAlignment="Center" Margin="0,0,8,0" />
                                     <Border Grid.Column="1" Width="34" Height="34" CornerRadius="8" Background="{DynamicResource BrushBlueDim}">
                                         <Grid>
@@ -61,8 +61,10 @@
                                         </Grid>
                                     </Border>
                                     <StackPanel Grid.Column="2" Margin="9,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
-                                        <TextBlock Text="{Binding SilentModeLabel}" FontSize="10" Foreground="{DynamicResource BrushTextSubtle}" />
+                                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}"
+                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="38"
+                                                   AutomationProperties.Name="{Binding Name}" />
+                                        <TextBlock Text="{Binding SilentModeLabel}" FontSize="10" Foreground="{DynamicResource BrushTextSubtle}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 </Grid>
 
@@ -83,7 +85,7 @@
                                 </WrapPanel>
 
                                 <TextBlock Text="{Binding DisplayDescription}" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}"
-                                           TextWrapping="Wrap" Height="32" Margin="0,0,0,4" />
+                                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="34" Margin="0,0,0,4" />
 
                                 <TextBlock Text="{Binding VersionInfoText}" FontSize="10.5" Foreground="{DynamicResource BrushBlueSoft}" Margin="0,0,0,8"
                                            Visibility="{Binding HasVersionInfo, Converter={StaticResource BoolToVisibilityConverter}}" />

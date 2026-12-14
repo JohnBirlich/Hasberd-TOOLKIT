@@ -1,11 +1,42 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Threading;
+using LumaToolKit.Core.Services;
 using Microsoft.Win32;
 
 namespace LumaToolKit.Services;
 
 public static class ThemeService
 {
+    private static string _currentThemeName = "LumaDark";
+    private static ILoggerService? _logger;
+
+    public static bool IsAutoSelected => string.Equals(Volatile.Read(ref _currentThemeName), "MacOSAuto", StringComparison.OrdinalIgnoreCase);
+
+    public static void ConfigureLogger(ILoggerService? logger) => _logger = logger;
+
+    /// <summary>Re-resolves the system appearance only when the persisted theme is still MacOSAuto.</summary>
+    public static void RefreshAutoAppearance()
+    {
+        Application? app = Application.Current;
+        if (app is null || app.Dispatcher.HasShutdownStarted || app.Dispatcher.HasShutdownFinished) return;
+
+        void Refresh()
+        {
+            if (IsAutoSelected)
+            {
+                Apply(Volatile.Read(ref _currentThemeName));
+            }
+        }
+
+        if (app.Dispatcher.CheckAccess()) Refresh();
+        else
+        {
+            try { app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(Refresh)); }
+            catch (InvalidOperationException ex) { _logger?.Warn("Theme", $"Не удалось обновить MacOSAuto через UI Dispatcher: {ex.Message}"); }
+        }
+    }
+
     // The original fields and resource keys remain stable for saved settings and existing XAML.
     public sealed record ThemePalette(
         string Name, string DisplayName,
@@ -77,8 +108,14 @@ public static class ThemeService
     public static void Apply(string? themeName)
     {
         ThemePalette selected = Palettes.FirstOrDefault(p => string.Equals(p.Name, themeName, StringComparison.OrdinalIgnoreCase)) ?? Palettes[0];
+        Volatile.Write(ref _currentThemeName, selected.Name);
+        bool autoAppearanceIsDark = false;
+        if (selected.IsAuto && !TryGetSystemDarkAppearance(out autoAppearanceIsDark))
+        {
+            autoAppearanceIsDark = false; // Safe, explicit light fallback; keep the selected key as MacOSAuto.
+        }
         ThemePalette p = selected.IsAuto
-            ? Palettes.First(x => x.Name == (IsSystemDarkAppearance() ? "MacOSDark" : "MacOS"))
+            ? Palettes.First(x => x.Name == (autoAppearanceIsDark ? "MacOSDark" : "MacOS"))
             : selected;
         if (SystemParameters.HighContrast)
         {
@@ -98,6 +135,7 @@ public static class ThemeService
                 NavHover = WithAlpha(highlight, 0x30), NavActive = WithAlpha(highlight, 0x50), NavIndicator = highlight, IsLight = true
             };
         }
+        ThemeAppearanceState.SetMacOSTheme(p.IsMacOS);
         ResourceDictionary? resources = Application.Current?.Resources;
         if (resources is null) return;
 
@@ -142,7 +180,7 @@ public static class ThemeService
         SetBrush(resources, "BrushContentBackground", p.BgBase);
         SetBrush(resources, "BrushSidebarBackground", p.BgShell);
         SetBrush(resources, "BrushToolbarBackground", p.BgShell);
-        SetBrush(resources, "BrushDialogBackground", p.SurfaceElevated);
+        SetBrush(resources, "BrushDialogBackground", p.IsMacOS ? p.SurfaceElevated : p.BgShell);
         SetBrush(resources, "BrushOverlayBackground", Color.FromArgb(0x70, 0, 0, 0));
         SetBrush(resources, "BrushSurfacePrimary", p.Surface);
         SetBrush(resources, "BrushSurfaceSecondary", p.SurfaceElevated);
@@ -247,14 +285,28 @@ public static class ThemeService
             new(WithAlpha(p.IsLight ? Colors.White : C("#FFFFFF"), 0), 1)
         }, new Point(0, 0), new Point(0, 1));
 
-    private static bool IsSystemDarkAppearance()
+    private static bool TryGetSystemDarkAppearance(out bool isDark)
     {
+        isDark = false;
         try
         {
-            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-            return key?.GetValue("AppsUseLightTheme") is int value && value == 0;
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", writable: false);
+            object? rawValue = key?.GetValue("AppsUseLightTheme");
+            if (rawValue is null)
+            {
+                _logger?.Warn("Theme", "MacOSAuto: AppsUseLightTheme недоступен; применён светлый fallback, выбор MacOSAuto сохранён.");
+                return false;
+            }
+
+            int lightThemeValue = Convert.ToInt32(rawValue, System.Globalization.CultureInfo.InvariantCulture);
+            isDark = lightThemeValue == 0;
+            return true;
         }
-        catch { return false; }
+        catch (Exception ex)
+        {
+            _logger?.Error("Theme", "MacOSAuto: не удалось прочитать AppsUseLightTheme; применён светлый fallback, выбор MacOSAuto сохранён.", ex);
+            return false;
+        }
     }
 
     private static bool IsTransparencyEnabled()

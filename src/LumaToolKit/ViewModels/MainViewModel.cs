@@ -1248,24 +1248,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _ = _logger.CleanupOldLogs(_settings.LogRetentionDays);
         RefreshAll(showToast: false, reloadIcons: true);
 
-        if (_settings.AutoCheckDrivesForPrograms)
-        {
-            // Defer drive audit so the first UI frame renders without blocking.
-            System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
-            {
-                try
-                {
-                    RunMultiDriveProgramsAudit(
-                        autoCreate: _settings.AutoCreateMissingSubfolders,
-                        showToast: false,
-                        autoActivateIfLauncherMissing: true);
-                }
-                catch (Exception ex)
-                {
-                    _logger.Warn("Startup", $"Отложенная проверка структуры дисков завершилась ошибкой: {ex.Message}");
-                }
-            }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        }
     }
 
     public void RefreshAll(bool showToast, bool reloadIcons)

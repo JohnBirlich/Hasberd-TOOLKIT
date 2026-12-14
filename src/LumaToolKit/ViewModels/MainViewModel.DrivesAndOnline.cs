@@ -179,7 +179,7 @@ public sealed partial class MainViewModel
                 apps: entries,
                 autoCreateMissingOnExistingPrograms: autoCreate,
                 includeLauncherRootEvenIfMissing: false,
-                createGuideFile: true);
+                createGuideFile: false);
 
             AuditedDrives.Clear();
             foreach (var d in summary.Drives)

@@ -139,9 +139,7 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Width="312" Margin="0,0,14,14" Padding="15,14" CornerRadius="12"
-                                                    BorderThickness="1" BorderBrush="{DynamicResource BrushBorderSubtle}"
-                                                    Background="{DynamicResource BrushSurface}"
+                                            <Border Width="312" Margin="0,0,14,14" Style="{StaticResource AppCardSurfaceStyle}"
                                                     ToolTip="{Binding PathTooltip}"
                                                     MouseLeftButtonDown="OnCardDoubleClick"
                                                     Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">

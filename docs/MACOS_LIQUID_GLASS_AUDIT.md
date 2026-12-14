@@ -31,12 +31,20 @@
 - This Linux workspace has no `dotnet` or `pwsh`, so no local WPF build, native DWM test, or screenshot capture was possible.
 - GitHub Actions run [49189736126](https://github.com/JohnBirlich/Luma-ToolKit/actions/runs/49189736126) completed successfully: Release build/publish passed and xUnit reported **162 passed, 0 failed, 0 skipped**. An earlier run caught the unsupported `x:Double` syntax and a local-name collision; both were corrected before the green run.
 
+## Current implementation pass (working tree; not yet Windows-validated)
+
+- Added app-wide `MotionSettings` bound to `SystemParameters.ClientAreaAnimation`, including startup read, system notification handling (specific or general property change), Dispatcher marshaling, fail-closed behavior, diagnostics, and shutdown unsubscription. The existing page fade/slide and ComboBox popup fade are now conditional; no additional animation was introduced.
+- Added a cancellable registry notification watcher for `AppsUseLightTheme`. `MacOSAuto` retains its selected identifier, re-resolves on changes through the UI Dispatcher, and logs/falls back to the light palette if the source cannot be read. The watcher is disposed at app exit.
+- Disabled automatic drive scanning at startup and automatic creation of missing `Programs/` folders or `HOW_TO_ADD_APPS.txt`. Legacy JSON keys remain for compatibility but are normalized to `false`; the settings UI now explains that manual inspection/creation actions are explicit. Manual folder creation and repair commands remain available.
+- Catalog and browser cards now share a semantic opaque surface style while retaining their distinct templates and behavior. Browser selection gets a selected surface, long browser names/descriptions trim within the card, and the selection checkbox exposes its name/help text to UI Automation.
+- Added a common opaque dynamic dialog surface. The five dialogs that previously used native frames now switch to a shared frameless title bar only for the MacOS palettes; non-Mac themes retain the native window frame. Existing size, `ResizeMode`, modal ownership, commands, and code-behind remain unchanged. Disabled states were strengthened for destructive controls and ComboBox states.
+- Static XML parsing passed for 27 XAML files and `git diff --check` passed. No `dotnet`, WPF runtime, C# compiler, or Windows host is available in this workspace, so this is not a WPF build or runtime verification.
+
 ## Acceptance items still open (release blockers)
 
-- The requested full redesign of every page/card and every dialog is **not complete**. Several dialogs still use native Windows borders; the app-card layout and all context-menu/dialog templates have not received a complete pass.
+- The requested full redesign of every page/card and every dialog is **not complete**. Five formerly native-frame dialogs now use the custom header in MacOS themes, but the complete context-menu/dialog walkthrough and visual confirmation remain open; all card layouts have not received a complete pass.
 - The shared button/control dictionary still has more legacy control-template detail to review. The full hover/pressed/loading behavior, toggle animation, ComboBox popup, and all accessibility states have not been runtime-verified.
-- `Reduce Motion` is not implemented as a setting/system preference; no new decorative animation was added.
-- Automatic appearance is resolved when `ThemeService.Apply` runs; live OS theme-change monitoring without reapplying is not implemented.
+- Reduce Motion and live `MacOSAuto` monitoring are implemented in the current working tree, but their behavior has not yet been validated on Windows; treat both as release blockers until runtime checks pass.
 - DWM Acrylic is a Windows material and cannot reproduce Apple's native Liquid Glass. No per-panel Gaussian blur was implemented in WPF; system backdrop is a best-effort window-level effect with an opaque fallback.
-- No screenshots from a running Windows build exist. The required 20 screenshot cases, 7 resolutions/DPI cases, theme-switch matrix, dialog/page walkthrough, and functionality regression matrix remain unverified.
+- The required running-Windows visual check, 7 resolution/DPI combinations, theme-switch matrix, dialog/page walkthrough, and functionality regression matrix remain unverified. A written test report is required; screenshots are optional.
 - Consequently, the requested 3.5 release is **not cleared**. Do not publish until Windows visual/manual verification is completed and the final CI run is green.

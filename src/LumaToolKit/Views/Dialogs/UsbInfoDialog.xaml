@@ -10,7 +10,7 @@
         WindowStyle="None"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
-        Background="{DynamicResource BrushBgShell}"
+        Background="{DynamicResource BrushDialogBackground}"
         Foreground="{DynamicResource BrushTextPrimary}"
         FontFamily="{StaticResource AppFontFamily}"
         UseLayoutRounding="True"
@@ -24,7 +24,7 @@
                       ResizeBorderThickness="5" />
     </WindowChrome.WindowChrome>
 
-    <Border BorderBrush="{DynamicResource BrushBorderStrong}" BorderThickness="1" Background="{DynamicResource BrushBgShell}">
+    <Border Style="{StaticResource DialogSurfaceBorderStyle}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="2" />
