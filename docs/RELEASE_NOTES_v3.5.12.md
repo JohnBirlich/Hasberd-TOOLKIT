@@ -10,4 +10,6 @@
 
 ## Validation
 
-Release build, Windows startup smoke test, and the complete xUnit suite are pending the GitHub Actions run for this release candidate. The release will be published with its EXE, portable ZIP, and SHA256SUMS only after the workflow succeeds.
+Windows Release build, WPF startup smoke test, packaging, and GitHub Actions completed successfully. xUnit: **205 passed, 0 failed, 0 skipped**. Workflow: [49386538485](https://github.com/JohnBirlich/Luma-ToolKit/actions/runs/49386538485).
+
+The release assets are a standalone EXE, portable ZIP, and `SHA256SUMS.txt`; use the checksum file attached to the release to verify the exact published downloads.
