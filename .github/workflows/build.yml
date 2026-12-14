@@ -126,10 +126,11 @@ jobs:
         shell: pwsh
         run: |
           $exe = (Resolve-Path "dist\PortableLauncher\Luma-ToolKit.exe").Path
-          $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
+          $process = $null
           $deadline = [DateTime]::UtcNow.AddSeconds(20)
           $windowReady = $false
           try {
+            $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
             while ([DateTime]::UtcNow -lt $deadline) {
               $process.Refresh()
               if ($process.HasExited) { break }
@@ -173,10 +174,17 @@ jobs:
             }
             Write-Host "Published WPF app created its Luma-ToolKit main window successfully."
           }
+          catch {
+            $detail = $_.Exception.ToString() -replace '[\r\n]+', ' '
+            Write-Host "::error::WPF startup smoke exception: $detail"
+            throw
+          }
           finally {
-            $process.Refresh()
-            if (-not $process.HasExited) {
-              Stop-Process -Id $process.Id -Force
+            if ($null -ne $process) {
+              $process.Refresh()
+              if (-not $process.HasExited) {
+                Stop-Process -Id $process.Id -Force
+              }
             }
           }
 
