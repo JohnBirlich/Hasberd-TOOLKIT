@@ -101,6 +101,9 @@ public sealed class DialogService : IDialogService
 
     public void ShowMessage(string title, string message, string? detail = null, DialogTone tone = DialogTone.Info)
     {
+        title = LocalizationService.Translate(title);
+        message = LocalizationService.Translate(message);
+        detail = string.IsNullOrWhiteSpace(detail) ? detail : LocalizationService.Translate(detail);
         var dialog = new MessageDialog(title, message, detail, tone);
         AttachOwner(dialog);
         dialog.ShowDialog();

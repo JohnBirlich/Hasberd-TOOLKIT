@@ -499,6 +499,17 @@ public static class LocalizationService
         ["Быстрый Chromium-браузер со встроенной защитой Brave Shields."] = "Fast Chromium browser with built-in Brave Shields protection.",
         ["Браузер Google Chrome (автономный или онлайн-установщик)."] = "Google Chrome browser (offline or online installer).",
         ["Встроенный системный браузер Windows 10/11 (определяется автоматически)."] = "Built-in Windows 10/11 browser (detected automatically).",
+        ["Обычный пользователь"] = "Everyday user", ["Продвинутый пользователь"] = "Advanced user",
+        ["Базовый повседневный набор: общие программы, выбранные браузеры, WinRAR, Happ и Visual C++ Runtimes."] = "Everyday essentials: shared apps, selected browsers, WinRAR, Happ, and Visual C++ Runtimes.",
+        ["Расширенный набор специалиста: диагностика ПК, бенчмарки, утилиты диска и GPU, разработка, сети и администрирование."] = "An expanded toolkit for professionals: PC diagnostics, benchmarks, disk and GPU utilities, development, networking, and administration.",
+        ["Единый каталог: можно фильтровать по тегам Basic / Advanced."] = "Unified catalog: filter apps by Basic / Advanced tags.",
+        ["Выбирайте нужные браузеры вручную — массовая автоустановка всех браузеров отключена"] = "Select browsers manually; automatic bulk installation of all browsers is disabled.",
+        ["Последовательное выполнение без принудительного закрытия запущенных установщиков"] = "Installers run sequentially and are never force-closed.",
+        ["Журнал всех запусков установщиков и Visual C++ Runtimes (Data/Logs/install-history.json)"] = "Log of installer and Visual C++ Runtimes runs (Data/Logs/install-history.json)",
+        ["Приоритет: Официальный сайт → SoftPortal (только вручную) → Локальный файл USB"] = "Priority: official website → SoftPortal (manual only) → local USB file",
+        ["Папка ../Scripts/ (0 файлов)"] = "../Scripts/ folder (0 files)",
+        ["Очередь готова к настройке"] = "Queue ready to configure", ["Выберите программы в Центре установки или добавьте из раздела Браузеры."] = "Select apps in Install Center or add them from Browsers.",
+        ["Добавьте программы из Центра установки или раздела Браузеры."] = "Add apps from Install Center or Browsers.", ["Очередь очищена"] = "Queue cleared",
         ["Архиватор WinRAR для форматов RAR, ZIP, 7Z и других архивов."] = "WinRAR archiver for RAR, ZIP, 7Z, and other archive formats.",
         ["Сетевой прокси-клиент Happ для повседневной работы."] = "Happ proxy client for everyday networking.",
         ["Комплект Microsoft Visual C++ Redistributable All-in-One (Jul 2025) — запуск install_all.bat из собственной папки после просмотра. Пользовательский скрипт install_all.bat (добавляется на USB вручную)."] = "Microsoft Visual C++ Redistributable All-in-One (July 2025). Review install_all.bat, then run it from its folder. The user-supplied script must be copied to USB manually.",
@@ -589,6 +600,10 @@ public static class LocalizationService
         Match catalogCount = Regex.Match(russianText, @"^Показано (\d+) из (\d+) программ профиля (.+)$");
         if (catalogCount.Success)
             return $"Showing {catalogCount.Groups[1].Value} of {catalogCount.Groups[2].Value} apps in profile {catalogCount.Groups[3].Value}";
+        Match scriptsCount = Regex.Match(russianText, @"^Папка \.\./Scripts/ \((\d+) файлов\)$");
+        if (scriptsCount.Success) return $"../Scripts/ folder ({scriptsCount.Groups[1].Value} files)";
+        Match manageCount = Regex.Match(russianText, @"^Полный каталог: (\d+) записей \(Shared, Basic, Advanced\) · относительные пути$");
+        if (manageCount.Success) return $"Full catalog: {manageCount.Groups[1].Value} entries (Shared, Basic, Advanced) · relative paths";
 
         Match settingsMessage = Regex.Match(russianText, @"^Не удалось перечислить диски: (.+)$");
         if (settingsMessage.Success) return $"Could not enumerate drives: {settingsMessage.Groups[1].Value}";
@@ -681,6 +696,21 @@ public static class LocalizationService
         toast = Regex.Match(russianText, @"^Профиль «(.+)»");
         if (toast.Success) return $"Profile “{toast.Groups[1].Value}”" + russianText[toast.Length..];
 
+        Match queueStatus = Regex.Match(russianText, @"^Выполняется очередь \((\d+)\)\.\.\.$");
+        if (queueStatus.Success) return $"Running installation queue ({queueStatus.Groups[1].Value})...";
+        queueStatus = Regex.Match(russianText, @"^Остановка после «(.+)»\.\.\.$");
+        if (queueStatus.Success) return $"Stopping after “{queueStatus.Groups[1].Value}”...";
+        queueStatus = Regex.Match(russianText, @"^Выполнение: (\d+) / (\d+) — (.+)$");
+        if (queueStatus.Success) return $"Running: {queueStatus.Groups[1].Value} / {queueStatus.Groups[2].Value} — {queueStatus.Groups[3].Value}";
+        if (string.Equals(russianText, "Очередь остановлена после текущего установщика", StringComparison.Ordinal)) return "Queue stopped after the current installer";
+        if (string.Equals(russianText, "Выполнение очереди завершено", StringComparison.Ordinal)) return "Queue execution completed";
+        queueStatus = Regex.Match(russianText, @"^Успешно: (\d+) · Ошибок: (\d+) · Пропущено/остановлено: (\d+)$");
+        if (queueStatus.Success) return $"Succeeded: {queueStatus.Groups[1].Value} · Failed: {queueStatus.Groups[2].Value} · Skipped/stopped: {queueStatus.Groups[3].Value}";
+        if (string.Equals(russianText, "Остановка после завершения текущего установщика...", StringComparison.Ordinal))
+            return "Stopping after the current installer finishes...";
+
+        Match profileSummary = Regex.Match(russianText, @"^Профиль: (.+) · (.+)$");
+        if (profileSummary.Success) return $"Profile: {profileSummary.Groups[1].Value} · {profileSummary.Groups[2].Value}";
         Match profileBadge = Regex.Match(russianText, @"^Профиль: (.+)$");
         if (profileBadge.Success) return $"Profile: {profileBadge.Groups[1].Value}";
         Match silentArgs = Regex.Match(russianText, @"^Тихая: (.+)$");

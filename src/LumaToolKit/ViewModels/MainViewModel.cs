@@ -729,13 +729,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public string QueueStatusHeadline
     {
-        get => _queueStatusHeadline;
+        get => LocalizationService.Translate(_queueStatusHeadline);
         private set => SetProperty(ref _queueStatusHeadline, value);
     }
 
     public string QueueCurrentOperation
     {
-        get => _queueCurrentOperation;
+        get => LocalizationService.Translate(_queueCurrentOperation);
         private set => SetProperty(ref _queueCurrentOperation, value);
     }
 
@@ -4182,8 +4182,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ActiveProfileDisplayName));
         OnPropertyChanged(nameof(ActiveProfileShortLabel));
         OnPropertyChanged(nameof(ActiveProfileDescription));
+        OnPropertyChanged(nameof(QueueStatusHeadline));
+        OnPropertyChanged(nameof(QueueCurrentOperation));
         if (!string.IsNullOrEmpty(_toastSourceMessage)) ToastMessage = LocalizationService.Translate(_toastSourceMessage);
         foreach (CategoryItemViewModel category in Categories) category.RefreshLocalizedProperties();
+        foreach (ProfileFilterOption option in CatalogProfileFilters) option.RefreshLocalizedProperties();
+        foreach (ProfileFilterOption option in ManageProfileFilterOptions) option.RefreshLocalizedProperties();
         foreach (AppCardViewModel card in _allCards) card.RefreshLocalizedProperties();
         foreach (InstallQueueItemViewModel item in QueueItems) item.RefreshLocalizedProperties();
     }
