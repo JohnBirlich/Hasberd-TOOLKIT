@@ -149,11 +149,27 @@ jobs:
             }
 
             $process.Refresh()
+            $failure = $null
             if ($process.HasExited) {
-              throw "Published app exited during startup with code $($process.ExitCode)."
+              $failure = "Published app exited during startup with code $($process.ExitCode)."
             }
-            if (-not $windowReady) {
-              throw "Published app stayed alive but did not create its expected main window within 20 seconds."
+            elseif (-not $windowReady) {
+              $failure = "Published app stayed alive but created no expected main window within 20 seconds (handle=$($process.MainWindowHandle), title='$($process.MainWindowTitle)')."
+            }
+            if ($failure) {
+              Write-Host "::error::$failure"
+              $diagnostics = @(
+                "### WPF startup smoke test failed"
+                ""
+                "- Executable: $exe"
+                "- Failure: $failure"
+              )
+              if (Test-Path $logPath) {
+                $logText = (Get-ChildItem $logPath -Filter "launcher-*.log" | ForEach-Object { Get-Content $_.FullName -Raw }) -join "`n"
+                if ($logText) { $diagnostics += "`n```text`n$logText`n```" }
+              }
+              $diagnostics | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding UTF8 -Append
+              throw $failure
             }
             Write-Host "Published WPF app created its Luma-ToolKit main window successfully."
           }
