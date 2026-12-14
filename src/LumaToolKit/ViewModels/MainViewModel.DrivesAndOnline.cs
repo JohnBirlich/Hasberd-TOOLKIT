@@ -170,7 +170,7 @@ public sealed partial class MainViewModel
     /// When autoCreate is true, automatically creates any missing subfolders inside drives that ALREADY have Programs/.
     /// Never creates Programs/ on drives where it doesn't exist without explicit user click.
     /// </summary>
-    private void RunMultiDriveProgramsAudit(bool autoCreate, bool showToast, bool autoActivateIfLauncherMissing = false)
+    private void RunMultiDriveProgramsAudit(bool autoCreate, bool showToast)
     {
         try
         {
@@ -195,42 +195,6 @@ public sealed partial class MainViewModel
                 : summary.DrivesWithProgramsCount > 0
                     ? "#34D399"
                     : "#94A3B8";
-
-            // On startup: if the launcher's own USB root doesn't have Programs/ yet,
-            // offer automatic transparent activation if exactly one external drive (e.g. C:\Programs) exists.
-            if (autoActivateIfLauncherMissing && !_paths.IsUsingExternalStorageRoot)
-            {
-                bool launcherHasPrograms = summary.Drives.Any(d => d.IsLauncherDrive && d.HasProgramsFolder);
-                if (!launcherHasPrograms)
-                {
-                    var externalCandidate = summary.Drives.FirstOrDefault(d => !d.IsLauncherDrive && d.HasProgramsFolder);
-                    if (externalCandidate is not null)
-                    {
-                        _paths.SetExternalStorageRoot(externalCandidate.DriveRoot);
-                        _logger.Info("Structure", $"Автоматически подключено найденное хранилище: {externalCandidate.ProgramsPath}");
-                        UpdateActiveStorageIndicators();
-
-                        // Refresh badges and card availability for the activated root
-                        AllDrivesAuditSummary refreshed = _programsStructure.AuditAllDrives(
-                            apps: entries,
-                            autoCreateMissingOnExistingPrograms: false,
-                            createGuideFile: false);
-                        AuditedDrives.Clear();
-                        foreach (var d in refreshed.Drives) AuditedDrives.Add(d);
-
-                        ReinspectAllCards(reloadIcons: true);
-                        SyncSourcesLinkedCards();
-                        RefreshVcRuntimes();
-                        RefreshScripts();
-
-                        DriveAuditSummaryText = summary.TotalCreatedFolders > 0
-                            ? $"Подключена папка {externalCandidate.ProgramsPath}. Автоматически создано недостающих подпапок: {summary.TotalCreatedFolders}."
-                            : $"Подключена существующая папка {externalCandidate.ProgramsPath} — структура полная.";
-                        ShowToast(DriveAuditSummaryText, "#10B981");
-                        return;
-                    }
-                }
-            }
 
             UpdateActiveStorageIndicators();
 
@@ -311,6 +275,7 @@ public sealed partial class MainViewModel
         RunMultiDriveProgramsAudit(
             autoCreate: UsbStructureAutomationPolicy.ShouldCreateMissingFoldersDuringAudit(_settings),
             showToast: false);
+        RefreshFolderCatalogEntries();
         ReinspectAllCards(reloadIcons: true);
         SyncSourcesLinkedCards();
         RefreshVcRuntimes();
@@ -324,6 +289,7 @@ public sealed partial class MainViewModel
         _paths.SetExternalStorageRoot(null);
         UpdateActiveStorageIndicators();
         RunMultiDriveProgramsAudit(autoCreate: false, showToast: false);
+        RefreshFolderCatalogEntries();
         ReinspectAllCards(reloadIcons: true);
         SyncSourcesLinkedCards();
         RefreshVcRuntimes();

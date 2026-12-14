@@ -220,10 +220,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         _logger.EntryLogged += OnLoggerEntryLogged;
 
-        foreach (var def in CategoryCatalog.AllSidebarCategories)
-        {
-            Categories.Add(new CategoryItemViewModel(def));
-        }
+        Categories.Add(new CategoryItemViewModel(CategoryCatalog.GetDefinition("All")));
 
         SearchEngines = SearchEngineCatalog.DefaultEngines;
 
@@ -1252,8 +1249,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             RunMultiDriveProgramsAudit(
                 autoCreate: UsbStructureAutomationPolicy.ShouldCreateMissingFoldersDuringAudit(_settings),
-                showToast: false,
-                autoActivateIfLauncherMissing: true);
+                showToast: false);
         }
     }
 
@@ -1293,6 +1289,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             {
                 _allCards.Add(CreateCard(entry));
             }
+            RefreshFolderCatalogEntries();
 
             Sources.Clear();
             foreach (SourceEntry source in _sourcesConfig.Sources)
@@ -1490,6 +1487,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             ProfileUiState st = _settings.GetOrCreateProfileState(ActiveProfileKey);
             SelectedCategoryKey = CategoryCatalog.NormalizeFilterKey(st.SelectedCategory);
+            if (!Categories.Any(category => string.Equals(category.Key, SelectedCategoryKey, StringComparison.OrdinalIgnoreCase)))
+            {
+                SelectedCategoryKey = "All";
+            }
             SortAscending = st.SortAscending;
             ViewMode = string.Equals(st.ViewMode, nameof(CatalogViewMode.List), StringComparison.OrdinalIgnoreCase)
                 ? CatalogViewMode.List
@@ -1697,8 +1698,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         IEnumerable<AppCardViewModel> query = _allCards.Where(c => c.Entry.BelongsToProfile(ActiveProfileKey));
 
-        // NOTE: category is NOT a hiding filter anymore — all categories are shown as sections.
-        // Sidebar category selection is used for navigation/highlight.
+        if (!string.Equals(SelectedCategoryKey, "All", StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(card => string.Equals(
+                card.CategoryKey,
+                SelectedCategoryKey,
+                StringComparison.OrdinalIgnoreCase));
+        }
 
         if (!string.Equals(SelectedTypeFilter, "All", StringComparison.OrdinalIgnoreCase))
         {
@@ -3918,6 +3924,70 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private AppCardViewModel CreateCard(AppEntry entry) =>
         new(entry, _paths, _availability, OnCardBrowserSelectionChanged, OnCardInstallSelectionChanged);
 
+    private void RefreshCategorySidebar()
+    {
+        var categoryKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (Directory.Exists(_paths.ProgramsDirectory))
+        {
+            try
+            {
+                foreach (string directory in Directory.EnumerateDirectories(_paths.ProgramsDirectory))
+                {
+                    string folder = Path.GetFileName(directory) ?? string.Empty;
+                    if (UsbHierarchyCatalog.DefaultCategorySubfolders.Contains(folder, StringComparer.OrdinalIgnoreCase))
+                    {
+                        categoryKeys.Add(CategoryCatalog.NormalizeAssignableKey(folder));
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn("Catalog", $"Не удалось прочитать категории Programs: {ex.Message}");
+            }
+        }
+
+        Categories.Clear();
+        Categories.Add(new CategoryItemViewModel(CategoryCatalog.GetDefinition("All")));
+        foreach (string key in UsbHierarchyCatalog.DefaultCategorySubfolders
+                     .Select(CategoryCatalog.NormalizeAssignableKey)
+                     .Distinct(StringComparer.OrdinalIgnoreCase)
+                     .Where(categoryKeys.Contains))
+        {
+            Categories.Add(new CategoryItemViewModel(CategoryCatalog.GetDefinition(key)));
+        }
+
+        if (!Categories.Any(category => string.Equals(category.Key, SelectedCategoryKey, StringComparison.OrdinalIgnoreCase)))
+        {
+            SelectedCategoryKey = "All";
+        }
+    }
+
+    private void RefreshFolderCatalogEntries()
+    {
+        RefreshCategorySidebar();
+        _allCards.RemoveAll(card => card.Id.StartsWith("folder-", StringComparison.OrdinalIgnoreCase));
+        AppEntry[] registeredEntries = _allCards.Select(card => card.Entry).ToArray();
+        IReadOnlyList<AppEntry> discovered = ProgramsFolderCatalog.DiscoverUnregisteredFolders(
+            _paths.ProgramsDirectory,
+            registeredEntries,
+            _paths.TryResolvePath,
+            fullPath => _paths.ToPortablePath(fullPath).Path);
+
+        foreach (AppEntry entry in discovered)
+        {
+            _allCards.Add(CreateCard(entry));
+        }
+
+        if (discovered.Count > 0)
+        {
+            _logger.Info("Catalog", $"Из активной папки Programs добавлены новые каталожные папки: {discovered.Count}.");
+        }
+
+        OnPropertyChanged(nameof(TotalCatalogCount));
+        ApplyCatalogFilter();
+        ApplyManageFilter();
+    }
+
     private void ReinspectAllCards(bool reloadIcons)
     {
         foreach (var card in _allCards)
@@ -3939,7 +4009,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var cfg = new AppsConfig
         {
             SchemaVersion = AppsConfig.CurrentSchemaVersion,
-            Applications = _allCards.Select(c => c.Entry).ToList()
+            // Folder-derived cards are discovered at runtime and must not be serialized with paths
+            // tied to a drive the user may switch away from during the session.
+            Applications = _allCards
+                .Where(card => !card.Id.StartsWith("folder-", StringComparison.OrdinalIgnoreCase))
+                .Select(card => card.Entry)
+                .ToList()
         };
         return _configService.Save(cfg, out errorMessage);
     }

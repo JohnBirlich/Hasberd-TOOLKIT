@@ -188,10 +188,10 @@
     <SolidColorBrush x:Key="BrushBadgeAdvancedFg" Color="#C084FC" />
 
     <!-- Font Families -->
-    <!-- Cyrillic-safe font stack: Segoe UI first guarantees correct Russian glyphs on Win10/11. -->
-    <FontFamily x:Key="AppFontFamily">Segoe UI, Segoe UI Variable Text, Tahoma, Arial</FontFamily>
-    <FontFamily x:Key="AppDisplayFontFamily">Segoe UI, Segoe UI Variable Display, Tahoma, Arial</FontFamily>
-    <FontFamily x:Key="AppMonoFontFamily">Cascadia Code, Consolas, Courier New</FontFamily>
+    <!-- Use guaranteed Windows font families; comma-separated names are parsed inconsistently by WPF. -->
+    <FontFamily x:Key="AppFontFamily">Segoe UI</FontFamily>
+    <FontFamily x:Key="AppDisplayFontFamily">Segoe UI</FontFamily>
+    <FontFamily x:Key="AppMonoFontFamily">Consolas</FontFamily>
 
     <!-- Semantic roles and typography scale; ThemeService updates the aliased brushes at runtime. -->
     <SolidColorBrush x:Key="BrushContentBackground" Color="{StaticResource ColorBgBase}" />
