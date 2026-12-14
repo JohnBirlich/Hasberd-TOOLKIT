@@ -225,9 +225,6 @@
     <SolidColorBrush x:Key="BrushBlueDim" Color="#243B82F6" />
     <SolidColorBrush x:Key="BrushCyanDim" Color="#2206B6D4" />
     <SolidColorBrush x:Key="BrushNeutralDim" Color="#2264748B" />
-    <SolidColorBrush x:Key="BrushSuccessDim" Color="{StaticResource ColorSuccessDim}" />
-    <SolidColorBrush x:Key="BrushDangerDim" Color="{StaticResource ColorDangerDim}" />
-    <SolidColorBrush x:Key="BrushWarningDim" Color="{StaticResource ColorWarningDim}" />
     <LinearGradientBrush x:Key="BrushOverviewHero" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#1E1B36" Offset="0" />
         <GradientStop Color="#14192A" Offset="0.55" />
