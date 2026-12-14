@@ -548,7 +548,8 @@ public static class LocalizationService
         ["Заблокировано · {blockReason}"] = "Blocked · {blockReason}", ["Не удалось сохранить профили."] = "Could not save profiles.",
         ["Не удалось обновить apps.json: {err}"] = "Could not update apps.json: {err}", ["Не указано"] = "Not specified",
         ["Не найден на USB"] = "Not found on USB", ["Только интерактивный режим"] = "Interactive mode only",
-        ["В очереди"] = "Queued", ["Выполняется..."] = "Running...", ["Успешно"] = "Succeeded",
+        ["В очереди"] = "Queued", ["Ожидает в очереди"] = "Waiting in queue", ["Выполняется..."] = "Running...", ["Успешно"] = "Succeeded",
+        ["Копирование Portable-папки на рабочий стол..."] = "Copying Portable folder to the Desktop...",
         ["Перезагрузка"] = "Reboot required", ["Запущено*"] = "Launched*", ["Пропущено"] = "Skipped",
         ["Отменено"] = "Cancelled", ["Остановлено"] = "Stopped", ["Заблокировано"] = "Blocked"
     };
@@ -602,6 +603,11 @@ public static class LocalizationService
             return "All standard Programs/, Runtimes/, and Scripts/ folders already exist.";
         settingsMessage = Regex.Match(russianText, @"^Создано недостающих папок структуры USB (.+): (\d+)\.$");
         if (settingsMessage.Success) return $"Created {settingsMessage.Groups[2].Value} missing USB folders for version {settingsMessage.Groups[1].Value}.";
+
+        Match portableCopy = Regex.Match(russianText, @"^Скопировано на рабочий стол: (.+)$");
+        if (portableCopy.Success) return $"Copied to the Desktop: {portableCopy.Groups[1].Value}";
+        portableCopy = Regex.Match(russianText, @"^Не удалось скопировать Portable-папку: (.+)$");
+        if (portableCopy.Success) return $"Could not copy the Portable folder: {portableCopy.Groups[1].Value}";
 
         Match cardTooltip = Regex.Match(russianText, @"^Файл не найден: (.+)$");
         if (cardTooltip.Success) return $"File not found: {cardTooltip.Groups[1].Value}";

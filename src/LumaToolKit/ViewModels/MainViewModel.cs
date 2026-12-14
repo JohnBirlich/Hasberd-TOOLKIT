@@ -4185,6 +4185,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (!string.IsNullOrEmpty(_toastSourceMessage)) ToastMessage = LocalizationService.Translate(_toastSourceMessage);
         foreach (CategoryItemViewModel category in Categories) category.RefreshLocalizedProperties();
         foreach (AppCardViewModel card in _allCards) card.RefreshLocalizedProperties();
+        foreach (InstallQueueItemViewModel item in QueueItems) item.RefreshLocalizedProperties();
     }
 
     private void OnLoggerEntryLogged(object? sender, LogEntry entry)
