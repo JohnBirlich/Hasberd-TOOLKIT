@@ -11,4 +11,8 @@
 ## Проверки
 
 - Регрессионные тесты проверяют копирование полного дерева, сохранение относительного пути EXE и запрет выхода EXE за пределы исходной Portable-папки.
-- Результаты Windows Release build, WPF startup smoke test и тестов будут добавлены после запуска CI.
+Windows Release build, WPF startup smoke test и все тесты прошли в CI workflow [`49343842378`](https://github.com/JohnBirlich/Luma-ToolKit/actions/runs/49343842378): **188 passed, 0 failed, 0 skipped**.
+
+SHA-256 опубликованных артефактов: portable ZIP `13e052492cc21a875f98b25941a390f384388b9f83dc452ec91c54eb77edb5a1`; standalone EXE `afd8b71686f1d576aadbd02453ad5a58e2e4d8340b9137c6e9f76199369e9322`.
+
+Загрузка: [релиз v3.5.10](https://github.com/JohnBirlich/Luma-ToolKit/releases/tag/v3.5.10) — standalone EXE, portable ZIP и `SHA256SUMS.txt`.

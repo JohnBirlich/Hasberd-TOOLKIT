@@ -11,6 +11,7 @@
 - Запуск Portable-программы копирует всё содержимое её папки `Portable` в новую папку на рабочем столе с именем выбранной программы и запускает EXE уже из этой копии.
 - Новая копия не перезаписывает существующую папку приложения; при совпадении имени создаётся вариант с номером.
 - Автоматическое создание структуры больше не добавляет `Programs/Utilities`, `Programs/Network/Telegram` и `Programs/Browsers/Tor/Portable`. Путь Tor Browser настроен без подпапки `Portable`; существующие файлы пользователей не удаляются.
+- Release build и WPF startup smoke test прошли; CI: **188/188 тестов**. EXE, portable ZIP и SHA256SUMS опубликованы.
 
 Подробности: [`docs/RELEASE_NOTES_v3.5.10.md`](docs/RELEASE_NOTES_v3.5.10.md).
 

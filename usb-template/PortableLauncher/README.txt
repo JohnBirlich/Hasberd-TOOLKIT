@@ -16,6 +16,8 @@ RELEASE v3.5.10 — PORTABLE LAUNCH
 • Не создаются Programs\\Utilities, Programs\\Network\\Telegram и
   Programs\\Browsers\\Tor\\Portable; для Tor Browser используется путь без
   подпапки Portable. Существующие файлы не удаляются.
+• Release build и WPF startup smoke test прошли; CI: 188/188 тестов.
+• Скачать: github.com/JohnBirlich/Luma-ToolKit/releases/tag/v3.5.10
 
 -------------------------------------------------------------------------------
 ПРЕДЫДУЩЕЕ ИСПРАВЛЕНИЕ v3.5.9 — NAVIGATION
