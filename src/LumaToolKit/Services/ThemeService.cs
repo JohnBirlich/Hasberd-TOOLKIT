@@ -10,6 +10,7 @@ public static class ThemeService
 {
     private static string _currentThemeName = "LumaDark";
     private static ILoggerService? _logger;
+    private static ResourceDictionary? _activeThemeResources;
 
     public static bool IsAutoSelected => string.Equals(Volatile.Read(ref _currentThemeName), "MacOSAuto", StringComparison.OrdinalIgnoreCase);
 
@@ -136,8 +137,13 @@ public static class ThemeService
             };
         }
         ThemeAppearanceState.SetMacOSTheme(p.IsMacOS);
-        ResourceDictionary? resources = Application.Current?.Resources;
-        if (resources is null) return;
+        Application? app = Application.Current;
+        if (app is null) return;
+        ResourceDictionary applicationResources = app.Resources;
+        // Build the complete palette off-tree, then replace one merged dictionary. Updating
+        // over a hundred Application.Resources entries one by one causes repeated WPF
+        // DynamicResource invalidation and makes theme changes appear to hang.
+        var resources = new ResourceDictionary();
 
         bool reduceTransparency = SystemParameters.HighContrast || !IsTransparencyEnabled();
         resources["IsMacOSTheme"] = p.IsMacOS;
@@ -154,10 +160,16 @@ public static class ThemeService
         SetColor(resources, "ColorTextPrimary", p.TextPrimary); SetColor(resources, "ColorTextSecondary", p.TextSecondary);
         SetColor(resources, "ColorTextMuted", p.TextMuted); SetColor(resources, "ColorTextSubtle", p.TextSubtle);
 
-        SetBrush(resources, "BrushBgDeep", p.BgDeep); SetBrush(resources, "BrushBgBase", p.BgBase); SetBrush(resources, "BrushBgShell", p.BgShell);
-        SetBrush(resources, "BrushSurface", p.Surface); SetBrush(resources, "BrushSurfaceElevated", p.SurfaceElevated);
-        SetBrush(resources, "BrushSurfaceHover", p.SurfaceHover); SetBrush(resources, "BrushSurfacePressed", p.SurfacePressed); SetBrush(resources, "BrushInputBg", p.InputBg);
-        SetBrush(resources, "BrushBgCard", p.Surface); SetBrush(resources, "BrushBgSurface", p.BgBase);
+        Color glassBgBase = p.IsMacOS && !reduceTransparency ? WithAlpha(p.BgBase, 0xD8) : p.BgBase;
+        Color glassBgShell = p.IsMacOS && !reduceTransparency ? WithAlpha(p.BgShell, 0xD8) : p.BgShell;
+        Color glassSurface = p.IsMacOS && !reduceTransparency ? WithAlpha(p.Surface, 0xE4) : p.Surface;
+        Color glassSurfaceElevated = p.IsMacOS && !reduceTransparency ? WithAlpha(p.SurfaceElevated, 0xEC) : p.SurfaceElevated;
+        SetBrush(resources, "BrushBgDeep", p.BgDeep); SetBrush(resources, "BrushBgBase", glassBgBase); SetBrush(resources, "BrushBgShell", glassBgShell);
+        SetBrush(resources, "BrushSurface", glassSurface); SetBrush(resources, "BrushSurfaceElevated", glassSurfaceElevated);
+        SetBrush(resources, "BrushSurfaceHover", p.IsMacOS && !reduceTransparency ? WithAlpha(p.SurfaceHover, 0xEC) : p.SurfaceHover);
+        SetBrush(resources, "BrushSurfacePressed", p.IsMacOS && !reduceTransparency ? WithAlpha(p.SurfacePressed, 0xF4) : p.SurfacePressed);
+        SetBrush(resources, "BrushInputBg", p.IsMacOS && !reduceTransparency ? WithAlpha(p.InputBg, 0xF0) : p.InputBg);
+        SetBrush(resources, "BrushBgCard", glassSurface); SetBrush(resources, "BrushBgSurface", glassBgBase);
         SetBrush(resources, "BrushBorderSubtle", p.BorderSubtle); SetBrush(resources, "BrushBorderDefault", p.BorderDefault); SetBrush(resources, "BrushBorderStrong", p.BorderStrong);
         SetBrush(resources, "BrushPurple", p.Purple); SetBrush(resources, "BrushPurpleHover", p.PurpleHover); SetBrush(resources, "BrushPurplePressed", p.PurplePressed);
         SetBrush(resources, "BrushPurpleSoft", p.PurpleSoft); SetBrush(resources, "BrushPurpleDim", p.PurpleDim);
@@ -174,17 +186,17 @@ public static class ThemeService
         SetBrush(resources, "BrushDangerDim", WithAlpha(p.IsMacOS ? C("#FF453A") : C("#EF4444"), 0x24));
 
         // New semantic tokens are aliases over the stable palette model; legacy resources remain intact.
-        SetBrush(resources, "BrushContentBackground", p.BgBase);
-        SetBrush(resources, "BrushSidebarBackground", p.BgShell);
-        SetBrush(resources, "BrushToolbarBackground", p.BgShell);
-        SetBrush(resources, "BrushDialogBackground", p.IsMacOS ? p.SurfaceElevated : p.BgShell);
+        SetBrush(resources, "BrushContentBackground", glassBgBase);
+        SetBrush(resources, "BrushSidebarBackground", glassBgShell);
+        SetBrush(resources, "BrushToolbarBackground", glassBgShell);
+        SetBrush(resources, "BrushDialogBackground", p.IsMacOS ? glassSurfaceElevated : p.BgShell);
         SetBrush(resources, "BrushOverlayBackground", Color.FromArgb(0x70, 0, 0, 0));
-        SetBrush(resources, "BrushSurfacePrimary", p.Surface);
-        SetBrush(resources, "BrushSurfaceSecondary", p.SurfaceElevated);
+        SetBrush(resources, "BrushSurfacePrimary", glassSurface);
+        SetBrush(resources, "BrushSurfaceSecondary", glassSurfaceElevated);
         SetBrush(resources, "BrushSurfaceSelected", p.NavActive);
         SetBrush(resources, "BrushSurfaceDisabled", p.InputBg);
-        SetBrush(resources, "BrushSurfaceGlass", WithAlpha(p.BgShell, p.IsMacOS && !reduceTransparency ? (byte)0xE8 : (byte)255));
-        SetBrush(resources, "BrushSurfaceGlassElevated", WithAlpha(p.SurfaceElevated, p.IsMacOS && !reduceTransparency ? (byte)0xF0 : (byte)255));
+        SetBrush(resources, "BrushSurfaceGlass", WithAlpha(p.BgShell, p.IsMacOS && !reduceTransparency ? (byte)0xD8 : (byte)255));
+        SetBrush(resources, "BrushSurfaceGlassElevated", WithAlpha(p.SurfaceElevated, p.IsMacOS && !reduceTransparency ? (byte)0xEC : (byte)255));
         SetBrush(resources, "BrushBorderFocused", p.Purple); SetBrush(resources, "BrushBorderSeparator", p.BorderSubtle); SetBrush(resources, "BrushBorderSelected", p.Purple);
         SetBrush(resources, "BrushTextPlaceholder", p.TextMuted); SetBrush(resources, "BrushTextDisabled", p.TextSubtle); SetBrush(resources, "BrushTextOnAccent", SystemParameters.HighContrast ? SystemColors.HighlightTextColor : Colors.White);
         SetBrush(resources, "BrushAccentPrimary", p.Purple); SetBrush(resources, "BrushAccentHover", p.PurpleHover); SetBrush(resources, "BrushAccentPressed", p.PurplePressed);
@@ -192,19 +204,19 @@ public static class ThemeService
         SetBrush(resources, "BrushInformation", p.Blue);
         SetBrush(resources, "BrushAccent", p.PurpleSoft);
         SetBrush(resources, "BrushBorderFocus", p.Purple);
-        SetBrush(resources, "BrushSurfaceAlt", p.SurfaceElevated);
+        SetBrush(resources, "BrushSurfaceAlt", glassSurfaceElevated);
         SetBrush(resources, "BrushBlueDim", WithAlpha(p.Blue, 0x24));
         SetBrush(resources, "BrushCyanDim", WithAlpha(p.Cyan, 0x22));
         SetBrush(resources, "BrushNeutralDim", WithAlpha(p.TextMuted, 0x22));
 
         SetBrushResource(resources, "BrushWindowBackground", p.IsMacOS
-            ? new SolidColorBrush(WithAlpha(p.BgBase, reduceTransparency ? (byte)255 : (byte)0xE8))
+            ? new SolidColorBrush(WithAlpha(p.BgBase, reduceTransparency ? (byte)255 : (byte)0xD8))
             : new LinearGradientBrush(new GradientStopCollection { new(p.BgDeep, 0), new(p.BgBase, 0.5), new(p.BgDeep, 1) }, new Point(0, 0), new Point(1, 1)));
         SetBrushResource(resources, "BrushSidebarGlass", p.IsMacOS
-            ? new SolidColorBrush(WithAlpha(p.BgShell, reduceTransparency ? (byte)255 : (byte)0xE8))
+            ? new SolidColorBrush(WithAlpha(p.BgShell, reduceTransparency ? (byte)255 : (byte)0xD8))
             : new LinearGradientBrush(new GradientStopCollection { new(p.BgShell, 0), new(p.BgDeep, 1) }, new Point(0, 0), new Point(0, 1)));
         SetBrushResource(resources, "BrushTitleBarBackground", p.IsMacOS
-            ? new SolidColorBrush(WithAlpha(p.BgShell, reduceTransparency ? (byte)255 : (byte)0xF2))
+            ? new SolidColorBrush(WithAlpha(p.BgShell, reduceTransparency ? (byte)255 : (byte)0xE0))
             : new LinearGradientBrush(new GradientStopCollection { new(p.BgDeep, 0), new(p.BgShell, 1) }, new Point(0, 0), new Point(0, 1)));
         SetBrushResource(resources, "BrushGlassHighlight", GlassHighlight(p, reduceTransparency));
         SetBrushResource(resources, "BrushGlassBorder", new SolidColorBrush(WithAlpha(p.BorderDefault, p.IsMacOS && !reduceTransparency ? (byte)0x90 : (byte)255)));
@@ -212,13 +224,13 @@ public static class ThemeService
             ? new SolidColorBrush(Colors.Transparent)
             : new LinearGradientBrush(new GradientStopCollection { new(Color.FromArgb(0, p.Purple.R, p.Purple.G, p.Purple.B), 0), new(p.PurpleSoft, 0.5), new(Color.FromArgb(0, p.Cyan.R, p.Cyan.G, p.Cyan.B), 1) }, new Point(0, 0), new Point(1, 0)));
         SetBrushResource(resources, "BrushOverviewHero", p.IsMacOS
-            ? new SolidColorBrush(p.SurfaceElevated)
+            ? new SolidColorBrush(glassSurfaceElevated)
             : new LinearGradientBrush(new GradientStopCollection { new(C("#1E1B36"), 0), new(C("#14192A"), 0.55), new(C("#101E2B"), 1) }, new Point(0, 0), new Point(1, 1)));
         SetBrushResource(resources, "BrushCardBackground", p.IsMacOS
-            ? new SolidColorBrush(p.Surface)
+            ? new SolidColorBrush(glassSurface)
             : new LinearGradientBrush(new GradientStopCollection { new(p.Surface, 0), new(p.BgShell, 1) }, new Point(0, 0), new Point(0, 1)));
         SetBrushResource(resources, "BrushCardBackgroundHover", p.IsMacOS
-            ? new SolidColorBrush(p.SurfaceHover)
+            ? new SolidColorBrush(WithAlpha(p.SurfaceHover, reduceTransparency ? (byte)255 : (byte)0xF0))
             : new LinearGradientBrush(new GradientStopCollection { new(p.SurfaceHover, 0), new(p.Surface, 1) }, new Point(0, 0), new Point(0, 1)));
         SetBrushResource(resources, "BrushCardMissingBackground", p.IsMacOS
             ? new SolidColorBrush(Blend(p.Surface, p.IsLight ? C("#FFEBE9") : C("#4B2427"), 0.18))
@@ -248,7 +260,8 @@ public static class ThemeService
         SetBrushResource(resources, "BrushAccentGradient", new LinearGradientBrush(new GradientStopCollection { new(p.Purple, 0), new(Blend(p.Purple, p.Blue, 0.5), 0.55), new(p.Cyan, 1) }, new Point(0, 0), new Point(1, 0)));
         SetBrushResource(resources, "BrushAccentVerticalGradient", new LinearGradientBrush(new GradientStopCollection { new(p.PurpleSoft, 0), new(p.Purple, 0.5), new(p.Cyan, 1) }, new Point(0, 0), new Point(0, 1)));
 
-        if (Application.Current?.MainWindow is Window window)
+        InstallThemeResources(applicationResources, resources);
+        if (app.MainWindow is Window window)
         {
             window.Background = (Brush)resources["BrushWindowBackground"];
             bool backdropActive = false;
@@ -316,15 +329,28 @@ public static class ThemeService
         catch { return true; }
     }
 
-    private static void SetColor(ResourceDictionary resources, string key, Color value)
+    private static void InstallThemeResources(ResourceDictionary applicationResources, ResourceDictionary replacement)
     {
-        if (resources[key] is Color existing && existing == value) return;
-        resources[key] = value;
+        var dictionaries = applicationResources.MergedDictionaries;
+        if (_activeThemeResources is not null)
+        {
+            int existingIndex = dictionaries.IndexOf(_activeThemeResources);
+            if (existingIndex >= 0)
+            {
+                dictionaries[existingIndex] = replacement;
+                _activeThemeResources = replacement;
+                return;
+            }
+        }
+
+        dictionaries.Add(replacement);
+        _activeThemeResources = replacement;
     }
+
+    private static void SetColor(ResourceDictionary resources, string key, Color value) => resources[key] = value;
 
     private static void SetBrush(ResourceDictionary resources, string key, Color value)
     {
-        if (resources[key] is SolidColorBrush existing && existing.Color == value) return;
         var brush = new SolidColorBrush(value);
         if (brush.CanFreeze) brush.Freeze();
         resources[key] = brush;
@@ -332,28 +358,8 @@ public static class ThemeService
 
     private static void SetBrushResource(ResourceDictionary resources, string key, Brush brush)
     {
-        if (resources[key] is Brush existing && BrushesEquivalent(existing, brush)) return;
         if (brush.CanFreeze) brush.Freeze();
         resources[key] = brush;
-    }
-
-    private static bool BrushesEquivalent(Brush left, Brush right)
-    {
-        if (ReferenceEquals(left, right)) return true;
-        if (left is SolidColorBrush leftSolid && right is SolidColorBrush rightSolid)
-            return leftSolid.Color == rightSolid.Color && leftSolid.Opacity == rightSolid.Opacity;
-        if (left is not LinearGradientBrush leftGradient || right is not LinearGradientBrush rightGradient ||
-            leftGradient.StartPoint != rightGradient.StartPoint || leftGradient.EndPoint != rightGradient.EndPoint ||
-            leftGradient.MappingMode != rightGradient.MappingMode || leftGradient.SpreadMethod != rightGradient.SpreadMethod ||
-            leftGradient.GradientStops.Count != rightGradient.GradientStops.Count)
-            return false;
-        for (int i = 0; i < leftGradient.GradientStops.Count; i++)
-        {
-            GradientStop a = leftGradient.GradientStops[i];
-            GradientStop b = rightGradient.GradientStops[i];
-            if (a.Color != b.Color || a.Offset != b.Offset) return false;
-        }
-        return true;
     }
     private static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
     private static Color WithAlpha(Color color, byte alpha) => Color.FromArgb(alpha, color.R, color.G, color.B);

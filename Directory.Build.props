@@ -1,7 +1,7 @@
 <Project>
   <!-- Single source of truth for Luma-ToolKit version and assembly metadata -->
   <PropertyGroup>
-    <ToolkitVersion>3.5.7</ToolkitVersion>
+    <ToolkitVersion>3.5.8</ToolkitVersion>
     <Version>$(ToolkitVersion)</Version>
     <AssemblyVersion>$(ToolkitVersion).0</AssemblyVersion>
     <FileVersion>$(ToolkitVersion).0</FileVersion>

@@ -256,17 +256,22 @@
                         <ItemsControl ItemsSource="{Binding Categories}" Margin="18,0,0,4">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{StaticResource SidebarUtilityButtonStyle}" Padding="9,4" Margin="4,1"
+                                    <Button Style="{StaticResource SidebarUtilityButtonStyle}" Padding="10,8" Margin="4,1" FontSize="13"
                                             Command="{Binding DataContext.SelectCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                             CommandParameter="{Binding}">
                                         <Grid>
-                                            <StackPanel Orientation="Horizontal">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Orientation="Horizontal" MinWidth="0">
                                                 <Path Data="{Binding IconKey, Converter={StaticResource ResourceKeyToGeometryConverter}}"
                                                       Fill="{Binding AccentHex, Converter={StaticResource HexToBrushConverter}}"
-                                                      Width="11" Height="11" Stretch="Uniform" Margin="0,0,8,0" />
-                                                <TextBlock Text="{Binding DisplayName}" FontSize="11" />
+                                                      Width="14" Height="14" Stretch="Uniform" Margin="0,0,9,0" />
+                                                <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                             </StackPanel>
-                                            <TextBlock Text="{Binding Count}" HorizontalAlignment="Right" FontSize="9.5" Foreground="{DynamicResource BrushTextSubtle}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Count}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                       FontSize="9.5" Foreground="{DynamicResource BrushTextSubtle}" />
                                         </Grid>
                                     </Button>
                                 </DataTemplate>

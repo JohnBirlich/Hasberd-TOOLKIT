@@ -5,8 +5,9 @@ using System.Windows.Interop;
 namespace LumaToolKit.Native;
 
 /// <summary>
-/// Best-effort Windows backdrop for the macOS-inspired theme. The WPF resource
-/// surfaces remain fully usable when DWM does not support a system backdrop.
+/// Best-effort acrylic/Mica backdrop for the macOS-inspired theme. Windows 11 22H2+
+/// uses the supported DWM system backdrop; older Windows versions fall back to the
+/// Acrylic accent policy. WPF surfaces remain usable if either API is unavailable.
 /// </summary>
 internal static class WindowBackdropHelper
 {
@@ -17,11 +18,34 @@ internal static class WindowBackdropHelper
         SystemBackdropType = 38
     }
 
-    private enum SystemBackdropType { Auto = 0, None = 1, MainWindow = 2, TransientWindow = 3, TabbedWindow = 4 }
-    private enum WindowCornerPreference { Default = 0, DoNotRound = 1, Round = 2, RoundSmall = 3 }
+    private enum SystemBackdropType { None = 1, TransientWindow = 3 }
+    private enum WindowCornerPreference { Default = 0, Round = 2 }
+    private enum WindowCompositionAttribute { AccentPolicy = 19 }
+    private enum AccentState { Disabled = 0, EnableGradient = 1, EnableBlurBehind = 3, EnableAcrylicBlurBehind = 4 }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AccentPolicy
+    {
+        public AccentState State;
+        public int Flags;
+        public uint GradientColor;
+        public int AnimationId;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowCompositionAttributeData
+    {
+        public WindowCompositionAttribute Attribute;
+        public IntPtr Data;
+        public int SizeOfData;
+    }
 
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, DwmWindowAttribute attribute, ref int value, int valueSize);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowCompositionAttribute(IntPtr hwnd, ref WindowCompositionAttributeData data);
 
     public static bool Apply(Window window, bool enableGlass, bool darkMode)
     {
@@ -31,22 +55,35 @@ internal static class WindowBackdropHelper
             IntPtr hwnd = new WindowInteropHelper(window).Handle;
             if (hwnd == IntPtr.Zero) return false;
 
-            // DWM system backdrops require Windows 11 22H2 (build 22621). Older
-            // systems use the opaque WPF fallback and must never receive this attribute.
             bool supportsSystemBackdrop = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621);
-            bool success = true;
-            success &= Set(hwnd, DwmWindowAttribute.UseImmersiveDarkMode, enableGlass && darkMode ? 1 : 0);
-            success &= Set(hwnd, DwmWindowAttribute.WindowCornerPreference,
-                OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) && enableGlass
+            Set(hwnd, DwmWindowAttribute.UseImmersiveDarkMode, enableGlass && darkMode ? 1 : 0);
+            Set(hwnd, DwmWindowAttribute.WindowCornerPreference,
+                enableGlass && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)
                     ? (int)WindowCornerPreference.Round
                     : (int)WindowCornerPreference.Default);
 
             if (supportsSystemBackdrop)
             {
-                success &= Set(hwnd, DwmWindowAttribute.SystemBackdropType,
-                    enableGlass ? (int)SystemBackdropType.TransientWindow : (int)SystemBackdropType.None);
+                int backdrop = enableGlass ? (int)SystemBackdropType.TransientWindow : (int)SystemBackdropType.None;
+                if (Set(hwnd, DwmWindowAttribute.SystemBackdropType, backdrop) && enableGlass)
+                {
+                    SetAccentPolicy(hwnd, AccentState.Disabled, 0);
+                    return true;
+                }
             }
-            return enableGlass && supportsSystemBackdrop && success;
+
+            if (!enableGlass)
+            {
+                SetAccentPolicy(hwnd, AccentState.Disabled, 0);
+                return false;
+            }
+
+            // Accent acrylic keeps the translucent WPF title bar/sidebar visibly glassy
+            // on Windows 10 and on Windows 11 builds where DWM system backdrops fail.
+            uint tint = darkMode ? 0xE8221D1CU : 0xE8F7F5F5U; // AABBGGRR
+            return SetAccentPolicy(hwnd, AccentState.EnableAcrylicBlurBehind, tint)
+                || SetAccentPolicy(hwnd, AccentState.EnableBlurBehind, tint)
+                || SetAccentPolicy(hwnd, AccentState.EnableGradient, tint);
         }
         catch (DllNotFoundException) { return false; }
         catch (EntryPointNotFoundException) { return false; }
@@ -56,6 +93,33 @@ internal static class WindowBackdropHelper
     private static bool Set(IntPtr hwnd, DwmWindowAttribute attribute, int value)
     {
         int result = DwmSetWindowAttribute(hwnd, attribute, ref value, sizeof(int));
-        return result == 0; // S_OK; caller can rely on WPF fallback on any HRESULT failure.
+        return result == 0;
+    }
+
+    private static bool SetAccentPolicy(IntPtr hwnd, AccentState state, uint tint)
+    {
+        var policy = new AccentPolicy
+        {
+            State = state,
+            Flags = state == AccentState.EnableAcrylicBlurBehind ? 2 : 0,
+            GradientColor = tint
+        };
+        int size = Marshal.SizeOf<AccentPolicy>();
+        IntPtr pointer = Marshal.AllocHGlobal(size);
+        try
+        {
+            Marshal.StructureToPtr(policy, pointer, fDeleteOld: false);
+            var data = new WindowCompositionAttributeData
+            {
+                Attribute = WindowCompositionAttribute.AccentPolicy,
+                Data = pointer,
+                SizeOfData = size
+            };
+            return SetWindowCompositionAttribute(hwnd, ref data);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(pointer);
+        }
     }
 }

@@ -593,9 +593,13 @@ public static class LocalizationService
         LanguageChanged?.Invoke(null, EventArgs.Empty);
         if (Application.Current is { } app)
         {
-            foreach (Window window in app.Windows)
+            // Applying translated content can synchronously close or create dialogs. Iterate
+            // a stable snapshot instead of the live WindowCollection.
+            Window[] windows = app.Windows.Cast<Window>().ToArray();
+            foreach (Window window in windows)
             {
-                ApplyToWindow(window);
+                if (ReferenceEquals(window.Dispatcher, app.Dispatcher) && !window.Dispatcher.HasShutdownStarted)
+                    ApplyToWindow(window);
             }
         }
     }
@@ -793,7 +797,8 @@ public static class LocalizationService
         {
             case TextBlock textBlock:
                 TranslateProperty(textBlock, TextBlock.TextProperty, textBlock.Text);
-                foreach (Inline inline in textBlock.Inlines)
+                Inline[] inlineSnapshot = textBlock.Inlines.ToArray();
+                foreach (Inline inline in inlineSnapshot)
                 {
                     if (inline is Run run) TranslateProperty(run, Run.TextProperty, run.Text);
                 }
@@ -822,7 +827,17 @@ public static class LocalizationService
             }
         }
 
-        foreach (object child in LogicalTreeHelper.GetChildren(node))
+        object[] logicalChildren;
+        try
+        {
+            logicalChildren = LogicalTreeHelper.GetChildren(node).Cast<object>().ToArray();
+        }
+        catch (InvalidOperationException)
+        {
+            // A binding/template update can rebuild the logical tree while localization runs.
+            logicalChildren = [];
+        }
+        foreach (object child in logicalChildren)
         {
             if (child is DependencyObject dependencyObject) ApplyRecursive(dependencyObject, visited);
         }
