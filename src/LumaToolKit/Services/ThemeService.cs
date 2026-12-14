@@ -82,15 +82,15 @@ public static class ThemeService
             : selected;
         if (SystemParameters.HighContrast)
         {
-            Color window = SystemColors.WindowColor;
+            Color windowColor = SystemColors.WindowColor;
             Color text = SystemColors.WindowTextColor;
             Color control = SystemColors.ControlColor;
             Color controlText = SystemColors.ControlTextColor;
             Color highlight = SystemColors.HighlightColor;
             p = p with
             {
-                BgDeep = window, BgBase = window, BgShell = control,
-                Surface = control, SurfaceElevated = control, SurfaceHover = highlight, SurfacePressed = highlight, InputBg = window,
+                BgDeep = windowColor, BgBase = windowColor, BgShell = control,
+                Surface = control, SurfaceElevated = control, SurfaceHover = highlight, SurfacePressed = highlight, InputBg = windowColor,
                 BorderSubtle = controlText, BorderDefault = controlText, BorderStrong = text,
                 Purple = highlight, PurpleHover = highlight, PurplePressed = highlight, PurpleSoft = highlight, PurpleDim = WithAlpha(highlight, 0x40),
                 Blue = highlight, BlueSoft = highlight, Cyan = highlight, CyanSoft = highlight, Teal = highlight,
