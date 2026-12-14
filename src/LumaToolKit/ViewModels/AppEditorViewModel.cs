@@ -28,6 +28,7 @@ public sealed class AppEditorViewModel : ObservableObject
     private ProgramType _selectedProgramType = ProgramType.Portable;
     private bool _includeInBasic = true;
     private bool _includeInAdvanced = true;
+    private string _extraProfilesText = string.Empty;
     private string _pathText = string.Empty;
     private string _mainExecutableText = string.Empty;
     private string _workingDirectoryText = string.Empty;
@@ -41,6 +42,12 @@ public sealed class AppEditorViewModel : ObservableObject
     private bool _isRecommended;
     private bool _isBrowser;
     private bool _isRuntime;
+
+    private bool _hasSecondaryVariant;
+    private ProgramType _secondaryProgramType = ProgramType.Installer;
+    private string _secondaryPathText = string.Empty;
+    private string _secondaryMainExecutableText = string.Empty;
+    private string _secondaryLabel = string.Empty;
 
     private ImageSource? _previewIcon;
     private string _resolvedPathPreview = string.Empty;
@@ -82,6 +89,15 @@ public sealed class AppEditorViewModel : ObservableObject
             _selectedProgramType = existingEntry.ParsedProgramType;
             _includeInBasic = existingEntry.BelongsToProfile(ProfileKeys.Basic);
             _includeInAdvanced = existingEntry.BelongsToProfile(ProfileKeys.Advanced);
+            var extras = (existingEntry.Profiles ?? [])
+                .Where(p => !string.IsNullOrWhiteSpace(p))
+                .Select(p => p.Trim())
+                .Where(p => !string.Equals(p, ProfileKeys.Basic, StringComparison.OrdinalIgnoreCase)
+                         && !string.Equals(p, ProfileKeys.Advanced, StringComparison.OrdinalIgnoreCase)
+                         && !string.Equals(p, ProfileKeys.Shared, StringComparison.OrdinalIgnoreCase)
+                         && !string.Equals(p, ProfileKeys.All, StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+            _extraProfilesText = string.Join(", ", extras);
             _pathText = existingEntry.Path;
             _mainExecutableText = existingEntry.MainExecutable;
             _workingDirectoryText = existingEntry.WorkingDirectory;
@@ -95,6 +111,16 @@ public sealed class AppEditorViewModel : ObservableObject
             _isRecommended = existingEntry.IsRecommended;
             _isBrowser = existingEntry.IsBrowser;
             _isRuntime = existingEntry.IsRuntime;
+
+            var secondary = existingEntry.Variants?.FirstOrDefault();
+            if (secondary is not null)
+            {
+                _hasSecondaryVariant = true;
+                _secondaryProgramType = secondary.ParsedProgramType;
+                _secondaryPathText = secondary.Path ?? string.Empty;
+                _secondaryMainExecutableText = secondary.MainExecutable ?? string.Empty;
+                _secondaryLabel = secondary.Label ?? string.Empty;
+            }
         }
         else if (!string.IsNullOrWhiteSpace(defaultProfileKey))
         {
@@ -202,13 +228,48 @@ public sealed class AppEditorViewModel : ObservableObject
         }
     }
 
-    public string ProfileScopeHint => (IncludeInBasic, IncludeInAdvanced) switch
+    public string ExtraProfilesText
     {
-        (true, true) => "Общая программа (видна в Basic и Advanced)",
-        (true, false) => "Тег Basic (видна в Basic и в Advanced — Advanced включает Basic)",
-        (false, true) => "Тег Advanced (видна только в фильтре Advanced)",
-        _ => "Выберите хотя бы один тег"
-    };
+        get => _extraProfilesText;
+        set
+        {
+            if (SetProperty(ref _extraProfilesText, value))
+            {
+                ClearValidationError();
+                OnPropertyChanged(nameof(ProfileScopeHint));
+            }
+        }
+    }
+
+    public string ProfileScopeHint
+    {
+        get
+        {
+            var extras = ParseExtraProfiles();
+            string baseHint = (IncludeInBasic, IncludeInAdvanced) switch
+            {
+                (true, true) => "Общая программа (видна в Basic и Advanced)",
+                (true, false) => "Тег Basic (видна в Basic и в Advanced — Advanced включает Basic)",
+                (false, true) => "Тег Advanced (видна только в фильтре Advanced)",
+                _ => extras.Count > 0 ? "Только пользовательские профили" : "Выберите хотя бы один тег"
+            };
+            return extras.Count > 0 ? baseHint + $" + {string.Join(", ", extras)}" : baseHint;
+        }
+    }
+
+    private List<string> ParseExtraProfiles()
+    {
+        return (ExtraProfilesText ?? string.Empty)
+            .Split(new[] { ',', ';', ' ', '\n', '\r', '\t' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(p => p.Trim())
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .Where(p => !string.Equals(p, ProfileKeys.Basic, StringComparison.OrdinalIgnoreCase)
+                     && !string.Equals(p, ProfileKeys.Advanced, StringComparison.OrdinalIgnoreCase)
+                     && !string.Equals(p, ProfileKeys.Shared, StringComparison.OrdinalIgnoreCase)
+                     && !string.Equals(p, ProfileKeys.All, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
 
     public string PathText
     {
@@ -360,6 +421,36 @@ public sealed class AppEditorViewModel : ObservableObject
 
     public bool HasValidationError => !string.IsNullOrWhiteSpace(ValidationError);
 
+    public bool HasSecondaryVariant
+    {
+        get => _hasSecondaryVariant;
+        set => SetProperty(ref _hasSecondaryVariant, value);
+    }
+
+    public ProgramType SecondaryProgramType
+    {
+        get => _secondaryProgramType;
+        set => SetProperty(ref _secondaryProgramType, value);
+    }
+
+    public string SecondaryPathText
+    {
+        get => _secondaryPathText;
+        set => SetProperty(ref _secondaryPathText, value ?? string.Empty);
+    }
+
+    public string SecondaryMainExecutableText
+    {
+        get => _secondaryMainExecutableText;
+        set => SetProperty(ref _secondaryMainExecutableText, value ?? string.Empty);
+    }
+
+    public string SecondaryLabel
+    {
+        get => _secondaryLabel;
+        set => SetProperty(ref _secondaryLabel, value ?? string.Empty);
+    }
+
     public ICommand BrowseExeCommand { get; }
     public ICommand ConvertToRelativeCommand { get; }
     public ICommand SaveCommand { get; }
@@ -380,9 +471,16 @@ public sealed class AppEditorViewModel : ObservableObject
             finalMain = finalPath;
         }
 
-        var profiles = new List<string>(2);
+        var profiles = new List<string>(4);
         if (IncludeInBasic) profiles.Add(ProfileKeys.Basic);
         if (IncludeInAdvanced) profiles.Add(ProfileKeys.Advanced);
+        foreach (string extra in ParseExtraProfiles())
+        {
+            if (!profiles.Contains(extra, StringComparer.OrdinalIgnoreCase))
+            {
+                profiles.Add(extra);
+            }
+        }
         if (profiles.Count == 0)
         {
             profiles.Add(ProfileKeys.Basic);
@@ -391,6 +489,31 @@ public sealed class AppEditorViewModel : ObservableObject
 
         string cleanId = string.IsNullOrWhiteSpace(Id) ? IdGenerator.Slugify(Name) : IdGenerator.Slugify(Id);
         string cleanSilent = SilentArguments.Trim();
+
+        var variants = new List<AppVariant>();
+        if (HasSecondaryVariant)
+        {
+            string secMain = NormalizeIfPortable(SecondaryMainExecutableText);
+            string secPath = NormalizeIfPortable(SecondaryPathText);
+            if (string.IsNullOrWhiteSpace(secPath) && !string.IsNullOrWhiteSpace(secMain)) secPath = secMain;
+            if (string.IsNullOrWhiteSpace(secMain) && !string.IsNullOrWhiteSpace(secPath)) secMain = secPath;
+            if (!string.IsNullOrWhiteSpace(secMain) || !string.IsNullOrWhiteSpace(secPath))
+            {
+                variants.Add(new AppVariant
+                {
+                    ProgramType = ProgramTypeHelper.ToKey(SecondaryProgramType),
+                    Path = secPath,
+                    MainExecutable = secMain,
+                    Label = string.IsNullOrWhiteSpace(SecondaryLabel) ? SecondaryProgramType.ToString() : SecondaryLabel.Trim()
+                });
+            }
+        }
+        // When unchecked, the secondary variant is removed. Extra variants beyond the first
+        // are preserved only when the primary slot remains present (UI edits first slot only).
+        if (HasSecondaryVariant && _existingEntry?.Variants is { Count: > 1 })
+        {
+            variants.AddRange(_existingEntry.Variants.Skip(1).Select(v => v.Clone()));
+        }
 
         return new AppEntry
         {
@@ -414,7 +537,8 @@ public sealed class AppEditorViewModel : ObservableObject
             IsBrowser = IsBrowser || string.Equals(SelectedCategory.Key, "Browsers", StringComparison.OrdinalIgnoreCase),
             IsRuntime = _isRuntime,
             IsRecommended = IsRecommended,
-            InstalledDetectPaths = _existingEntry is not null ? [.. _existingEntry.InstalledDetectPaths] : []
+            InstalledDetectPaths = _existingEntry is not null ? [.. _existingEntry.InstalledDetectPaths] : [],
+            Variants = variants
         };
     }
 
@@ -549,7 +673,7 @@ public sealed class AppEditorViewModel : ObservableObject
             IsExternalDriveWarning = false;
             FileStatusText = IsSystemType
                 ? "Системное приложение Windows (обнаруживается автоматически)"
-                : "Выберите EXE/MSI/BAT файл или укажите относительный путь (напр. ../Programs/Shared/Utilities/MemReduct/Portable/memreduct.exe)";
+                : "Выберите EXE/MSI/BAT файл или укажите относительный путь (напр. ../Programs/SystemTools/MemReduct/Portable/memreduct.exe)";
             PreviewIcon = null;
             return;
         }
@@ -634,9 +758,9 @@ public sealed class AppEditorViewModel : ObservableObject
             return;
         }
 
-        if (!IncludeInBasic && !IncludeInAdvanced)
+        if (!IncludeInBasic && !IncludeInAdvanced && ParseExtraProfiles().Count == 0)
         {
-            ValidationError = "Выберите хотя бы один профиль (Basic и/или Advanced).";
+            ValidationError = "Выберите хотя бы один профиль (Basic/Advanced или пользовательский тег).";
             return;
         }
 

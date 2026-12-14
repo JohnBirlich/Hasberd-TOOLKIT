@@ -4,14 +4,8 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,18,24,24">
         <StackPanel>
             <!-- Hero Profile Banner -->
-            <Border CornerRadius="14" Padding="22,18" Margin="0,0,0,18" BorderThickness="1" BorderBrush="#448B5CF6">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                        <GradientStop Color="#1E1B36" Offset="0" />
-                        <GradientStop Color="#14192A" Offset="0.55" />
-                        <GradientStop Color="#101E2B" Offset="1" />
-                    </LinearGradientBrush>
-                </Border.Background>
+            <Border CornerRadius="14" Padding="22,18" Margin="0,0,0,18" BorderThickness="1" BorderBrush="{DynamicResource BrushPurpleDim}"
+                    Background="{DynamicResource BrushOverviewHero}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -20,14 +14,14 @@
 
                     <StackPanel VerticalAlignment="Center" Margin="0,0,18,0">
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                            <Border CornerRadius="6" Padding="8,2" Background="#2A8B5CF6" BorderBrush="#55A78BFA" BorderThickness="1" Margin="0,0,8,0">
+                            <Border CornerRadius="6" Padding="8,2" Background="{DynamicResource BrushPurpleDim}" BorderBrush="{DynamicResource BrushPurpleDim}" BorderThickness="1" Margin="0,0,8,0">
                                 <TextBlock Text="{Binding ActiveProfileShortLabel, StringFormat='ПРОФИЛЬ: {0}'}"
                                            Foreground="{Binding ActiveProfileAccentHex, Converter={StaticResource HexToBrushConverter}}"
                                            FontSize="10.5" FontWeight="Bold" />
                             </Border>
-                            <Border CornerRadius="6" Padding="8,2" Background="#223B82F6" BorderBrush="#4460A5FA" BorderThickness="1">
+                            <Border CornerRadius="6" Padding="8,2" Background="{DynamicResource BrushBlueDim}" BorderBrush="{DynamicResource BrushBlueDim}" BorderThickness="1">
                                 <TextBlock Text="{Binding ProfileSharedCount, StringFormat='Общих (Shared): {0}'}"
-                                           Foreground="#93C5FD" FontSize="10.5" FontWeight="SemiBold" />
+                                           Foreground="{DynamicResource BrushBlueSoft}" FontSize="10.5" FontWeight="SemiBold" />
                             </Border>
                         </StackPanel>
                         <TextBlock Text="{Binding ActiveProfileDisplayName}"
@@ -70,14 +64,14 @@
                 <Border Style="{StaticResource StatCardBorderStyle}" Margin="5,0">
                     <StackPanel>
                         <TextBlock Text="ДОСТУПНО" Foreground="{DynamicResource BrushTextSubtle}" FontSize="10" FontWeight="Bold" />
-                        <TextBlock Text="{Binding ProfileAvailableCount}" Foreground="#34D399" FontSize="26" FontWeight="Bold" Margin="0,4,0,2" />
+                        <TextBlock Text="{Binding ProfileAvailableCount}" Foreground="{DynamicResource BrushSuccess}" FontSize="26" FontWeight="Bold" Margin="0,4,0,2" />
                         <TextBlock Text="Готово к запуску" Foreground="{DynamicResource BrushTextMuted}" FontSize="10.5" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource StatCardBorderStyle}" Margin="5,0">
                     <StackPanel>
                         <TextBlock Text="PORTABLE" Foreground="{DynamicResource BrushTextSubtle}" FontSize="10" FontWeight="Bold" />
-                        <TextBlock Text="{Binding ProfilePortableCount}" Foreground="#22D3EE" FontSize="26" FontWeight="Bold" Margin="0,4,0,2" />
+                        <TextBlock Text="{Binding ProfilePortableCount}" Foreground="{DynamicResource BrushCyanSoft}" FontSize="26" FontWeight="Bold" Margin="0,4,0,2" />
                         <TextBlock Text="Найдено на USB" Foreground="{DynamicResource BrushTextMuted}" FontSize="10.5" />
                     </StackPanel>
                 </Border>
@@ -91,14 +85,14 @@
                 <Border Style="{StaticResource StatCardBorderStyle}" Margin="5,0">
                     <StackPanel>
                         <TextBlock Text="В WINDOWS" Foreground="{DynamicResource BrushTextSubtle}" FontSize="10" FontWeight="Bold" />
-                        <TextBlock Text="{Binding ProfileInstalledCount}" Foreground="#60A5FA" FontSize="26" FontWeight="Bold" Margin="0,4,0,2" />
+                        <TextBlock Text="{Binding ProfileInstalledCount}" Foreground="{DynamicResource BrushBlueSoft}" FontSize="26" FontWeight="Bold" Margin="0,4,0,2" />
                         <TextBlock Text="Обнаружено на ПК" Foreground="{DynamicResource BrushTextMuted}" FontSize="10.5" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource StatCardBorderStyle}" Margin="5,0">
                     <StackPanel>
                         <TextBlock Text="НЕ ЗАГРУЖЕНО" Foreground="{DynamicResource BrushTextSubtle}" FontSize="10" FontWeight="Bold" />
-                        <TextBlock Text="{Binding ProfileMissingCount}" Foreground="#FBBF24" FontSize="26" FontWeight="Bold" Margin="0,4,0,2" />
+                        <TextBlock Text="{Binding ProfileMissingCount}" Foreground="{DynamicResource BrushWarning}" FontSize="26" FontWeight="Bold" Margin="0,4,0,2" />
                         <TextBlock Text="Ожидает файлов" Foreground="{DynamicResource BrushTextMuted}" FontSize="10.5" />
                     </StackPanel>
                 </Border>
@@ -117,7 +111,7 @@
                     <StackPanel>
                         <Grid Margin="0,0,0,10">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Border Width="32" Height="32" CornerRadius="8" Background="#243B82F6" Margin="0,0,10,0">
+                                <Border Width="32" Height="32" CornerRadius="8" Background="{DynamicResource BrushBlueDim}" Margin="0,0,10,0">
                                     <Path Data="{StaticResource IconUsb}" Fill="{DynamicResource BrushBlueSoft}" Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                                 <StackPanel>
@@ -126,8 +120,8 @@
                                 </StackPanel>
                             </StackPanel>
                             <Border HorizontalAlignment="Right" VerticalAlignment="Center" CornerRadius="6" Padding="9,3"
-                                    Background="#2206B6D4" BorderBrush="#4422D3EE" BorderThickness="1">
-                                <TextBlock Text="{Binding VentoyStatusText}" Foreground="#22D3EE" FontSize="11" FontWeight="SemiBold" />
+                                    Background="{DynamicResource BrushCyanDim}" BorderBrush="{DynamicResource BrushCyanDim}" BorderThickness="1">
+                                <TextBlock Text="{Binding VentoyStatusText}" Foreground="{DynamicResource BrushCyanSoft}" FontSize="11" FontWeight="SemiBold" />
                             </Border>
                         </Grid>
 
@@ -208,14 +202,16 @@
                     <Grid Margin="0,0,0,10">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Автопроверка дисков и структура Programs/" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
-                                <Border CornerRadius="5" Padding="7,1" Margin="8,0,0,0" Background="#2206B6D4" BorderBrush="#4422D3EE" BorderThickness="1">
+                                <TextBlock Text="Проверка и выбор диска с Programs/" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
+                                <Border CornerRadius="5" Padding="7,1" Margin="8,0,0,0" Background="{DynamicResource BrushCyanDim}" BorderBrush="{DynamicResource BrushCyanDim}" BorderThickness="1">
                                     <TextBlock Text="{Binding DetectedProgramsDrivesCount, StringFormat='Найдено Programs: {0}'}"
-                                               Foreground="#22D3EE" FontSize="10" FontWeight="Bold" />
+                                               Foreground="{DynamicResource BrushCyanSoft}" FontSize="10" FontWeight="Bold" />
                                 </Border>
                             </StackPanel>
                             <TextBlock Text="{Binding ActiveStorageRootLabel}" FontFamily="{StaticResource AppMonoFontFamily}"
-                                       FontSize="10.5" Foreground="#60A5FA" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
+                                       FontSize="10.5" Foreground="{DynamicResource BrushBlueSoft}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="Нажмите «Проверить диски»: накопители с Programs/ (в том числе USB, определённые как Fixed) можно выбрать кнопкой «Использовать». Выбор ничего не записывает на диск."
+                                       FontSize="10.5" Foreground="{DynamicResource BrushTextMuted}" Margin="0,3,0,0" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding DriveAuditSummaryText}" FontSize="11.5"
                                        Foreground="{Binding DriveAuditAccentHex, Converter={StaticResource HexToBrushConverter}}"
                                        TextWrapping="Wrap" Margin="0,2,0,0" />
@@ -237,6 +233,7 @@
                             <DataTemplate>
                                 <Border Margin="0,0,0,6" Padding="11,8" CornerRadius="8"
                                         Background="{DynamicResource BrushSurface}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1">
+                                    <StackPanel>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="1.2*" />
@@ -268,7 +265,7 @@
                                                    Text="{Binding CompletenessText}" />
 
                                         <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="10.5"
-                                                   Foreground="#34D399"
+                                                   Foreground="{DynamicResource BrushSuccess}"
                                                    Text="{Binding CreatedCount, StringFormat='Создано: +{0}'}"
                                                    Visibility="{Binding CreatedCount, Converter={StaticResource PositiveIntToVisibilityConverter}}" />
 
@@ -293,14 +290,32 @@
                                             </Button>
                                         </StackPanel>
                                     </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </Border>
 
-            <!-- Recommended Apps for Active Profile -->
+                                    <StackPanel Margin="0,8,0,0"
+                                                Visibility="{Binding HasEmptyProgramFolders, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <TextBlock Text="{Binding EmptyProgramFolderCount, StringFormat='Папки без приложений ({0}):'}"
+                                                   FontSize="10.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource BrushWarningSoft}" Margin="0,0,0,4" />
+                                        <ItemsControl ItemsSource="{Binding EmptyProgramFoldersSafe}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding}" FontSize="10"
+                                                               FontFamily="{StaticResource AppMonoFontFamily}"
+                                                               Foreground="{DynamicResource BrushTextMuted}"
+                                                               Margin="0,0,0,1" TextWrapping="Wrap" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <!-- Recommended Apps for Active Profile -->
             <Grid Margin="0,0,0,10">
                 <StackPanel>
                     <TextBlock Text="{Binding ActiveProfileShortLabel, StringFormat='Рекомендуемые программы ({0})'}"

@@ -8,38 +8,43 @@
         </Grid.RowDefinitions>
 
         <Border Padding="24,12" Background="{DynamicResource BrushBgBase}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="0,0,0,1">
-            <Grid>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBox Width="280" Style="{StaticResource ModernTextBoxStyle}" Margin="0,0,12,0"
+            <DockPanel LastChildFill="True">
+                <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,4,0,4">
+                    <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,4"
+                            Command="{Binding OpenAddAppsGuideCommand}" Content="Инструкция" />
+                    <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,4"
+                            Command="{Binding AuditAllDrivesCommand}" Content="Проверить диски" />
+                    <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,4"
+                            Command="{Binding ManageProfilesCommand}" Content="Профили..." />
+                    <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,4"
+                            Command="{Binding BackupConfigCommand}" Content="Бэкап конфигов" />
+                    <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,4"
+                            Command="{Binding ScanProgramsCommand}" Content="Сканировать USB" />
+                    <Button Style="{StaticResource PrimaryButtonStyle}" Padding="12,6" FontSize="11.5" Margin="0,0,0,4"
+                            Command="{Binding AddAppCommand}" Content="+ Добавить" />
+                </WrapPanel>
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,0,4">
+                    <TextBox Width="280" Style="{StaticResource ModernTextBoxStyle}" Margin="0,0,12,4"
                              Tag="Поиск по названию, ID или пути..."
                              Text="{Binding ManageSearchQuery, UpdateSourceTrigger=PropertyChanged}" />
-                    <RadioButton GroupName="ManageScope" Content="Все" Style="{StaticResource ProfileSegmentRadioStyle}" Margin="0,0,3,0"
-                                 IsChecked="{Binding ManageProfileFilter, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=All, Mode=OneWay}"
-                                 Command="{Binding SetManageProfileFilterCommand}" CommandParameter="All" />
-                    <RadioButton GroupName="ManageScope" Content="Shared" Style="{StaticResource ProfileSegmentRadioStyle}" Margin="0,0,3,0"
-                                 IsChecked="{Binding ManageProfileFilter, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=Shared, Mode=OneWay}"
-                                 Command="{Binding SetManageProfileFilterCommand}" CommandParameter="Shared" />
-                    <RadioButton GroupName="ManageScope" Content="Basic" Style="{StaticResource ProfileSegmentRadioStyle}" Margin="0,0,3,0"
-                                 IsChecked="{Binding ManageProfileFilter, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=Basic, Mode=OneWay}"
-                                 Command="{Binding SetManageProfileFilterCommand}" CommandParameter="Basic" />
-                    <RadioButton GroupName="ManageScope" Content="Advanced" Style="{StaticResource ProfileSegmentRadioStyle}"
-                                 IsChecked="{Binding ManageProfileFilter, Converter={StaticResource EqualsToBoolConverter}, ConverterParameter=Advanced, Mode=OneWay}"
-                                 Command="{Binding SetManageProfileFilterCommand}" CommandParameter="Advanced" />
-                </StackPanel>
-
-                <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
-                    <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,0"
-                            Command="{Binding OpenAddAppsGuideCommand}" Content="Инструкция" />
-                    <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,0"
-                            Command="{Binding AuditAllDrivesCommand}" Content="Проверить диски" />
-                    <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,0"
-                            Command="{Binding BackupConfigCommand}" Content="Бэкап конфигов" />
-                    <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,0"
-                            Command="{Binding ScanProgramsCommand}" Content="Сканировать USB" />
-                    <Button Style="{StaticResource PrimaryButtonStyle}" Padding="12,6" FontSize="11.5"
-                            Command="{Binding AddAppCommand}" Content="+ Добавить" />
-                </StackPanel>
-            </Grid>
+                    <ItemsControl ItemsSource="{Binding ManageProfileFilterOptions}" Margin="0,0,0,4">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton GroupName="ManageScope"
+                                             Content="{Binding DisplayName}"
+                                             Style="{StaticResource ProfileSegmentRadioStyle}"
+                                             Margin="0,0,3,0"
+                                             IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </WrapPanel>
+            </DockPanel>
         </Border>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,14,24,24">

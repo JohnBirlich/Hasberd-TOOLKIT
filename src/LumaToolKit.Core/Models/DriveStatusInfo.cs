@@ -22,7 +22,7 @@ public sealed record UsbFolderStatus(
 /// </summary>
 public sealed record DriveStatusInfo(
     bool IsAvailable,
-    bool IsRemovable,
+    bool IsRemovableByOs,
     string DriveRoot,
     string VolumeLabel,
     string FileSystem,
@@ -41,4 +41,5 @@ public sealed record DriveStatusInfo(
     bool IsVentoyDetected = false,
     string VentoyStatusText = "Не обнаружен",
     bool RuntimesReady = false,
-    int ScriptFilesCount = 0);
+    int ScriptFilesCount = 0,
+    bool HasPortableMarkers = false);

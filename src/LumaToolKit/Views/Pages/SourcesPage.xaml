@@ -43,7 +43,7 @@
             <StackPanel>
                 <!-- Batch Missing-Apps Download Live Progress & Results Panel (v2.2.0) -->
                 <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,16"
-                        BorderBrush="#4422D3EE"
+                        BorderBrush="{DynamicResource BrushCyanDim}"
                         Visibility="{Binding HasBatchPanelVisible, Converter={StaticResource BoolToVisibilityConverter}}">
                     <StackPanel>
                         <Grid Margin="0,0,0,8">
@@ -107,7 +107,7 @@
                 </Border>
 
                 <!-- Live Online App Search Panel (GitHub Releases + Microsoft winget-pkgs) -->
-                <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,16" BorderBrush="#448B5CF6">
+                <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,16" BorderBrush="{DynamicResource BrushPurpleDim}">
                     <StackPanel>
                         <Grid Margin="0,0,0,8">
                             <StackPanel>
@@ -150,7 +150,7 @@
                                      Style="{StaticResource ModernProgressBarStyle}"
                                      Visibility="{Binding IsOnlineSearching, Converter={StaticResource BoolToVisibilityConverter}}" />
 
-                        <TextBlock Text="{Binding OnlineSearchStatus}" FontSize="11" Foreground="#93C5FD" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding OnlineSearchStatus}" FontSize="11" Foreground="{DynamicResource BrushBlueSoft}" TextWrapping="Wrap" />
 
                         <ItemsControl ItemsSource="{Binding OnlineSearchResults}" Margin="0,10,0,0"
                                       Visibility="{Binding HasOnlineSearchResults, Converter={StaticResource BoolToVisibilityConverter}}">
@@ -167,7 +167,7 @@
                                             <StackPanel Margin="0,0,12,0">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
-                                                    <Border CornerRadius="4" Padding="6,1" Margin="7,0,0,0" Background="#241E293B">
+                                                    <Border CornerRadius="4" Padding="6,1" Margin="7,0,0,0" Background="{DynamicResource BrushNeutralDim}">
                                                         <TextBlock Text="{Binding SourceKind}" FontSize="9.5" FontWeight="Bold"
                                                                    Foreground="{Binding SourceKindHex, Converter={StaticResource HexToBrushConverter}}" />
                                                     </Border>
@@ -176,9 +176,9 @@
                                                         <TextBlock Text="{Binding FormatBadgeText}" FontSize="9.5" FontWeight="SemiBold"
                                                                    Foreground="{Binding FormatBadgeHex, Converter={StaticResource HexToBrushConverter}}" />
                                                     </Border>
-                                                    <Border CornerRadius="4" Padding="5,1" Margin="5,0,0,0" Background="#2210B981"
+                                                    <Border CornerRadius="4" Padding="5,1" Margin="5,0,0,0" Background="{DynamicResource BrushSuccessDim}"
                                                             Visibility="{Binding IsInCatalog, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                        <TextBlock Text="В каталоге" FontSize="9" Foreground="#34D399" FontWeight="Bold" />
+                                                        <TextBlock Text="В каталоге" FontSize="9" Foreground="{DynamicResource BrushSuccess}" FontWeight="Bold" />
                                                     </Border>
                                                 </StackPanel>
                                                 <TextBlock FontSize="10.5" Foreground="{DynamicResource BrushTextMuted}" Margin="0,2,0,0">
@@ -236,15 +236,15 @@
                                     <StackPanel Margin="0,0,10,0">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
-                                            <Border CornerRadius="4" Padding="5,1" Margin="7,0,0,0" Background="#201D2842">
+                                            <Border CornerRadius="4" Padding="5,1" Margin="7,0,0,0" Background="{DynamicResource BrushNeutralDim}">
                                                 <TextBlock Text="{Binding LicenseType}" FontSize="9.5" Foreground="{DynamicResource BrushTextMuted}" />
                                             </Border>
-                                            <Border CornerRadius="4" Padding="5,1" Margin="4,0,0,0" Background="#201D2842">
+                                            <Border CornerRadius="4" Padding="5,1" Margin="4,0,0,0" Background="{DynamicResource BrushNeutralDim}">
                                                 <TextBlock Text="{Binding Architecture}" FontSize="9.5" Foreground="{DynamicResource BrushTextMuted}" />
                                             </Border>
-                                            <Border CornerRadius="4" Padding="5,1" Margin="4,0,0,0" Background="#2210B981"
+                                            <Border CornerRadius="4" Padding="5,1" Margin="4,0,0,0" Background="{DynamicResource BrushSuccessDim}"
                                                     Visibility="{Binding HasExpectedSha256, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                <TextBlock Text="SHA-256" FontSize="9" Foreground="#34D399" FontWeight="Bold" />
+                                                <TextBlock Text="SHA-256" FontSize="9" Foreground="{DynamicResource BrushSuccess}" FontWeight="Bold" />
                                             </Border>
                                             <Border CornerRadius="4" Padding="6,1" Margin="4,0,0,0"
                                                     Background="{Binding DistributionBadgeBgHex, Converter={StaticResource HexToBrushConverter}}"
@@ -252,13 +252,13 @@
                                                 <TextBlock Text="{Binding DistributionBadgeText}" FontSize="9" FontWeight="SemiBold"
                                                            Foreground="{Binding DistributionBadgeHex, Converter={StaticResource HexToBrushConverter}}" />
                                             </Border>
-                                            <Border CornerRadius="4" Padding="5,1" Margin="4,0,0,0" Background="#228B5CF6"
+                                            <Border CornerRadius="4" Padding="5,1" Margin="4,0,0,0" Background="{DynamicResource BrushPurpleDim}"
                                                     Visibility="{Binding HasGitHubRepo, Converter={StaticResource BoolToVisibilityConverter}}">
                                                 <TextBlock Text="GitHub" FontSize="9" Foreground="{DynamicResource BrushPurpleSoft}" FontWeight="Bold" />
                                             </Border>
-                                            <Border CornerRadius="4" Padding="5,1" Margin="4,0,0,0" Background="#2210B981"
+                                            <Border CornerRadius="4" Padding="5,1" Margin="4,0,0,0" Background="{DynamicResource BrushSuccessDim}"
                                                     Visibility="{Binding HasWingetId, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                <TextBlock Text="winget" FontSize="9" Foreground="#6EE7B7" FontWeight="Bold" />
+                                                <TextBlock Text="winget" FontSize="9" Foreground="{DynamicResource BrushSuccess}" FontWeight="Bold" />
                                             </Border>
                                         </StackPanel>
                                         <TextBlock FontSize="11" Foreground="{DynamicResource BrushTextMuted}" Margin="0,2,0,0">
@@ -266,9 +266,9 @@
                                             <Run Text="{Binding Publisher, Mode=OneWay}" Foreground="{DynamicResource BrushTextSecondary}" />
                                         </TextBlock>
                                         <TextBlock Text="{Binding OfficialWebsite}" FontFamily="{StaticResource AppMonoFontFamily}" FontSize="10.5"
-                                                   Foreground="#60A5FA" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource BrushBlueSoft}" TextTrimming="CharacterEllipsis"
                                                    Visibility="{Binding HasOfficialWebsite, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                        <TextBlock Text="{Binding DistributionNote}" FontSize="10.5" Foreground="#FDE68A"
+                                        <TextBlock Text="{Binding DistributionNote}" FontSize="10.5" Foreground="{DynamicResource BrushWarning}"
                                                    TextWrapping="Wrap" Margin="0,2,0,0"
                                                    Visibility="{Binding HasDistributionNote, Converter={StaticResource BoolToVisibilityConverter}}" />
                                         <TextBlock Text="{Binding Notes}" FontSize="10.5" Foreground="{DynamicResource BrushTextSubtle}"
@@ -326,7 +326,7 @@
                                             Visibility="{Binding HasStatusMessage, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <ProgressBar Value="{Binding DownloadPercent, Mode=OneWay}" Style="{StaticResource ModernProgressBarStyle}" Height="5" Margin="0,0,0,4"
                                                  Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                    <TextBlock Text="{Binding StatusMessage}" FontSize="11" Foreground="#93C5FD" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding StatusMessage}" FontSize="11" Foreground="{DynamicResource BrushBlueSoft}" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Grid>
                         </Border>

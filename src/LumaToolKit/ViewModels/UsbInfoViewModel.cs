@@ -190,7 +190,7 @@ public sealed class UsbInfoViewModel : ObservableObject
     public bool HasMissingFolders => MissingFoldersCount > 0;
     public string FoldersSummary => HasMissingFolders
         ? $"Отсутствует папок: {MissingFoldersCount}"
-        : "Структура каталогов Programs/, Runtimes/, Drivers/ и Scripts/ полностью готова";
+        : "Структура каталогов Programs/, Runtimes/ и Scripts/ полностью готова";
 
     public string FeedbackText
     {
@@ -276,41 +276,22 @@ public sealed class UsbInfoViewModel : ObservableObject
 
         try
         {
-            string root = _paths.UsbContainerDirectory;
-            if (Directory.Exists(root))
-            {
-                // Rufus: common locations on USB
-                _rufusPath = FindFirstExisting(
-                    Path.Combine(root, "Programs", "Utilities", "Rufus", "Portable", "rufus.exe"),
-                    Path.Combine(root, "Programs", "Shared", "Utilities", "Rufus", "Portable", "rufus.exe"),
-                    Path.Combine(root, "Rufus", "rufus.exe"));
+            string launcherRoot = _paths.UsbContainerDirectory;
+            string[] programsRoots =
+            [
+                _paths.ProgramsDirectory,
+                Path.Combine(launcherRoot, "Programs")
+            ];
 
-                if (_rufusPath is null)
-                {
-                    // fallback: any rufus*.exe under Programs
-                    string programs = _paths.ProgramsDirectory;
-                    if (Directory.Exists(programs))
-                    {
-                        _rufusPath = Directory.EnumerateFiles(programs, "rufus*.exe", SearchOption.AllDirectories).FirstOrDefault();
-                    }
-                }
-
-                // Ventoy: common locations
-                _ventoyPath = FindFirstExisting(
-                    Path.Combine(root, "Ventoy", "Ventoy2Disk.exe"),
-                    Path.Combine(root, "Programs", "Utilities", "Ventoy", "Ventoy2Disk.exe"),
-                    Path.Combine(root, "Programs", "Shared", "Utilities", "Ventoy", "Ventoy2Disk.exe"),
-                    Path.Combine(root, "ventoy", "Ventoy2Disk.exe"));
-
-                if (_ventoyPath is null)
-                {
-                    _ventoyPath = Directory.EnumerateFiles(root, "Ventoy2Disk*.exe", SearchOption.AllDirectories).FirstOrDefault();
-                }
-            }
+            // Prioritize the active storage library (which may be E:\Programs while
+            // the portable launcher itself resides under the user's Downloads folder).
+            (string? rufusPath, string? ventoyPath) = UsbToolPathResolver.Find(programsRoots, launcherRoot);
+            _rufusPath = rufusPath;
+            _ventoyPath = ventoyPath;
         }
         catch
         {
-            // detection is best-effort
+            // Detection is best-effort; removable-volume errors must not block the overview.
         }
 
         RufusStatus = _rufusPath is not null ? $"Найден: {Path.GetFileName(_rufusPath)}" : "Не найден на USB";
@@ -320,14 +301,6 @@ public sealed class UsbInfoViewModel : ObservableObject
         RelayCommand.RaiseCanExecuteChanged();
     }
 
-    private static string? FindFirstExisting(params string[] paths)
-    {
-        foreach (string p in paths)
-        {
-            if (File.Exists(p)) return p;
-        }
-        return null;
-    }
 
     private void LaunchTool(string? path, string name)
     {

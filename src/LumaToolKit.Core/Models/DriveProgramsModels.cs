@@ -12,7 +12,9 @@ public sealed record DetectedDriveInfo(
     long TotalSpaceBytes,
     bool IsReady,
     bool IsLauncherDrive,
-    bool IsRemovable = false);
+    bool IsRemovableByOs = false,
+    bool HasPortableMarkers = false,
+    bool HasProgramsFolder = false);
 
 /// <summary>
 /// Audit and optional auto-creation outcome for a single drive's Programs/ hierarchy.
@@ -34,11 +36,15 @@ public sealed record DriveProgramsAuditResult(
     IReadOnlyList<string> FailedFolders,
     bool GuideFileCreated,
     string Summary,
-    string? ErrorMessage = null)
+    string? ErrorMessage = null,
+    IReadOnlyList<string>? EmptyProgramFolders = null)
 {
+    public IReadOnlyList<string> EmptyProgramFoldersSafe => EmptyProgramFolders ?? [];
     public int CreatedCount => CreatedFolders.Count;
     public int MissingCount => MissingFolders.Count;
     public int FailedCount => FailedFolders.Count;
+    public int EmptyProgramFolderCount => EmptyProgramFoldersSafe.Count;
+    public bool HasEmptyProgramFolders => EmptyProgramFolderCount > 0;
     public bool IsComplete => HasProgramsFolder && MissingFolders.Count == 0 && FailedFolders.Count == 0;
     public string DisplayTitle => string.IsNullOrWhiteSpace(VolumeLabel)
         ? DriveRoot
@@ -79,4 +85,5 @@ public sealed record AllDrivesAuditSummary(
     int TotalMissingAfter,
     int TotalFailedFolders,
     string ActiveStorageRoot,
-    string Summary);
+    string Summary,
+    int TotalEmptyProgramFolders = 0);

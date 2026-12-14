@@ -111,6 +111,14 @@ public sealed class AppEntry
     [JsonPropertyName("installedDetectPaths")]
     public List<string> InstalledDetectPaths { get; set; } = [];
 
+    /// <summary>
+    /// Optional alternative variants for the same app (e.g. Installer + Portable).
+    /// When present, the app can be launched/installed from any matching variant.
+    /// The top-level Path/MainExecutable/ProgramType remains the primary/default variant for backward compatibility.
+    /// </summary>
+    [JsonPropertyName("variants")]
+    public List<AppVariant> Variants { get; set; } = [];
+
     [JsonIgnore]
     public ProgramType ParsedProgramType => ProgramTypeHelper.Parse(ProgramType);
 
@@ -122,12 +130,58 @@ public sealed class AppEntry
     public string EffectiveSourceId =>
         !string.IsNullOrWhiteSpace(SourceId) ? SourceId : Id;
 
+    /// <summary>
+    /// Returns the primary variant plus any configured alternative variants.
+    /// The primary is always first (backward compat with single-variant entries).
+    /// </summary>
+    public IReadOnlyList<AppVariant> GetEffectiveVariants()
+    {
+        var result = new List<AppVariant>(1 + (Variants?.Count ?? 0));
+        result.Add(new AppVariant
+        {
+            ProgramType = ProgramType,
+            Path = Path,
+            MainExecutable = MainExecutable,
+            Label = ProgramTypeHelper.Parse(ProgramType) switch
+            {
+                Models.ProgramType.Installer => "Installer",
+                Models.ProgramType.Package => "Package",
+                _ => "Portable"
+            },
+            Arguments = Arguments,
+            SilentArguments = SilentArguments,
+            SupportsSilentInstall = SupportsSilentInstall,
+            RunAsAdmin = RunAsAdmin
+        });
+
+        if (Variants is null) return result;
+
+        foreach (AppVariant v in Variants)
+        {
+            if (v is null) continue;
+            bool duplicate = result.Any(x =>
+                string.Equals((x.MainExecutable ?? string.Empty).Trim(), (v.MainExecutable ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase) &&
+                string.Equals((x.Path ?? string.Empty).Trim(), (v.Path ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase) &&
+                string.Equals((x.ProgramType ?? string.Empty).Trim(), (v.ProgramType ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase));
+            if (!duplicate) result.Add(v);
+        }
+
+        return result;
+    }
+
     [JsonIgnore]
     public bool IsShared
     {
         get
         {
             if (Profiles is null || Profiles.Count == 0)
+            {
+                return true;
+            }
+
+            if (Profiles.Any(p =>
+                    string.Equals(p, ProfileKeys.Shared, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(p, ProfileKeys.All, StringComparison.OrdinalIgnoreCase)))
             {
                 return true;
             }
@@ -151,21 +205,31 @@ public sealed class AppEntry
             return true;
         }
 
-        // Advanced profile includes Basic (per product decision).
+        // Shared/All marker on the app means visible in every profile.
+        if (Profiles.Any(p =>
+                string.Equals(p, ProfileKeys.Shared, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(p, ProfileKeys.All, StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        // Built-in Advanced profile keeps legacy rule: includes Basic-tagged apps.
         if (string.Equals(target, ProfileKeys.Advanced, StringComparison.OrdinalIgnoreCase))
         {
             return Profiles.Any(p =>
                 string.Equals(p, ProfileKeys.Advanced, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(p, ProfileKeys.Basic, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(p, ProfileKeys.Shared, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(p, ProfileKeys.All, StringComparison.OrdinalIgnoreCase));
+                string.Equals(p, ProfileKeys.Basic, StringComparison.OrdinalIgnoreCase));
         }
 
-        // Basic profile: only Basic-tagged (and shared/all) apps.
-        return Profiles.Any(p =>
-            string.Equals(p, ProfileKeys.Basic, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(p, ProfileKeys.Shared, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(p, ProfileKeys.All, StringComparison.OrdinalIgnoreCase));
+        // Built-in Basic profile.
+        if (string.Equals(target, ProfileKeys.Basic, StringComparison.OrdinalIgnoreCase))
+        {
+            return Profiles.Any(p =>
+                string.Equals(p, ProfileKeys.Basic, StringComparison.OrdinalIgnoreCase));
+        }
+
+        // Custom profile: strict membership by key.
+        return Profiles.Any(p => string.Equals(p, target, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Preserves unknown custom JSON properties on user entries across load/migration/save.</summary>
@@ -199,6 +263,7 @@ public sealed class AppEntry
         IsRuntime = IsRuntime,
         IsRecommended = IsRecommended,
         InstalledDetectPaths = [.. InstalledDetectPaths],
+        Variants = Variants.Select(v => v.Clone()).ToList(),
         ExtensionData = ExtensionData is not null ? new Dictionary<string, JsonElement>(ExtensionData) : null
     };
 }

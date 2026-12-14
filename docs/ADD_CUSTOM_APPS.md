@@ -2,22 +2,18 @@
 
 Эта инструкция также доступна:
 - **Прямо в приложении** `Luma-ToolKit.exe` → левое меню **«Как добавить свои apps»** (3 вкладки: пошаговая инструкция, таблица 52 путей с поиском и кнопкой *«Копировать»*, полный текст `HOW_TO_ADD_APPS.txt`).
-- **На диске** в файле `<ДИСК>:\Programs\HOW_TO_ADD_APPS.txt` (создаётся автоматически, не перезаписывает ваши правки).
+- **На диске** в файле `<ДИСК>:\Programs\HOW_TO_ADD_APPS.txt` (создаётся только после явного ручного действия по созданию/исправлению структуры; существующий файл не перезаписывается).
 
 ---
 
-## 1. Автоматическая проверка дисков (`C:\Programs`, `G:\Programs` и др.)
+## 1. Ручная проверка дисков (`C:\Programs`, `G:\Programs` и др.)
 
-Начиная с **v2.1.0**, при запуске (и вручную по кнопке **«Проверить диски»** на странице *«Обзор и USB»* или в левом меню):
+Автоматическая проверка дисков при запуске и автоматическое заполнение папки `Programs` отключены. Старые ключи `autoCheckDrivesForPrograms` и `autoCreateMissingSubfolders` сохраняются для совместимости с `Data/Settings.json`, но при загрузке настроек принудительно выключаются.
 
-1. Лаунчер проверяет все подключённые готовые диски Windows (`C:\`, `D:\`, `E:\`, `G:\` и т.д.) на наличие папки **`Programs`**.
-2. **Если папка `Programs` на диске уже существует** — проверяются все 52 канонические папки программ (с подпапками `Installer\`, `Portable\`, `Package\`), `Runtimes\Visual-C-Runtimes-All-in-One-Jul-2025\`, `Drivers\{WiFi,Bluetooth,Chipset,Audio,GPU,Other}\`, `Scripts\` и папки всех ваших пользовательских приложений из `apps.json`. **Все недостающие папки создаются автоматически.**
-3. **Существующие файлы никогда не удаляются и не перезаписываются.**
-4. **На дисках, где папки `Programs` нет**, ничего самовольно не создаётся (только если вы сами нажмёте **«Создать Programs/»** и подтвердите).
-5. На странице **«Обзор и USB»** вы можете переключить активный диск (например, нажать **«Использовать»** рядом с `C:\Programs`). При этом все пути в `PortableLauncher\apps.json` **остаются 100% относительными** (`../Programs/...`) — привязки к букве диска нет.
-6. Поведение управляется двумя переключателями в **Настройках** (`Data/Settings.json`):
-   - `autoCheckDrivesForPrograms` (`true` по умолчанию)
-   - `autoCreateMissingSubfolders` (`true` по умолчанию)
+1. Проверка всех подключённых дисков запускается только после явного нажатия **«Проверить диски»** на странице *«Обзор и USB»* или в левом меню.
+2. Эта проверка работает в режиме только чтения: показывает найденные `Programs` и отсутствующие папки, но не создаёт папки или `HOW_TO_ADD_APPS.txt`.
+3. Создать или исправить структуру можно только отдельными явными командами пользователя. Существующая команда полного создания структуры запрашивает подтверждение; уже существующие файлы не перезаписываются.
+4. На странице **«Обзор и USB»** можно вручную переключить активный диск (например, нажать **«Использовать»** рядом с `C:\Programs`). Пути в `PortableLauncher\apps.json` остаются относительными (`../Programs/...`) — привязки к букве диска нет.
 
 Создать или дополнить структуру можно и из PowerShell:
 ```powershell
@@ -32,25 +28,19 @@
 
 ## 2. Формат размещения программ
 
+Единственная физическая иерархия приложений:
+
 ```text
-<ДИСК>:\Programs\<Профиль>\<Категория>\<ИмяПрограммы>\<Тип>\файл.exe
+<ДИСК>:\Programs\<Категория>\<Приложение>\<Installer|Portable|Package>\файл.exe
 ```
 
-| Сегмент | Допустимые значения | Назначение |
-|---|---|---|
-| `<Профиль>` | `Shared`, `Basic`, `Advanced` | `Shared` — одна физическая копия, отображается в обоих профилях; `Basic` — обычный; `Advanced` — продвинутый |
-| `<Категория>` | `Browsers`, `Utilities`, `Network`, `Development`, `Diagnostics`, `Archives`, `Multimedia`, `Other` | Группировка в каталоге и автосканере |
-| `<Тип>` | `Portable`, `Installer`, `Package` | См. таблицу ниже |
+- `<Категория>` — одна из физических папок-категорий (например `Browsers`, `Network`, `SystemTools`). Папка `Utilities` намеренно не создаётся; выбирайте фактическую категорию вроде `SystemTools` или `Development`.
+- `<Приложение>` — отдельная папка приложения.
+- Типовая папка выбирается по содержимому: `Installer`, `Portable` или `Package`. Встроенный каталог создаёт 127 папок приложений (103 Installer, 30 Portable, 0 Package); папка `Utilities` не создаётся. OCCT остаётся непосредственно в папке приложения.
+- Профили `Basic` / `Advanced` выбираются логически в приложении и никогда не образуют уровни папок на диске.
 
-### Как выбрать подпапку (`Portable` vs `Installer` vs `Package`)
-
-- **`Portable\`** — автономная портативная программа (один `.exe` или `.exe` + пара файлов). Запускается прямо с диска/флешки со своей папкой в качестве `WorkingDirectory`, не копируется на `C:`.
-- **`Installer\`** — официальный установщик `.exe` или `.msi`. Запускается только по вашему действию (или через подтверждённую очередь установки).
-- **`Package\`** — комплектная папка со множеством DLL, плагинов, INI-файлов или несколькими `.exe` (например *Office Pro Plus*, *DDU*, *Total Commander*, *Revo Uninstaller Pro*). **Копируйте папку целиком** — в карточке можно выбирать главный или вспомогательный `.exe`.
-
-> **Важно про приложения без Portable-версии (например, Steam):**
-> **Steam**, **Google Chrome**, **Mozilla Firefox**, **WinRAR**, **qBittorrent**, **MSI Afterburner**, **Obsidian**, **FileZilla** и др. **не имеют официальной Portable-версии**. В разделе *«Источники (sources)»* они отмечены бейджем **`Только Installer (нет Portable)`**. Размещайте их установщики в подпапке `Installer\` — например:
-> `Programs\Shared\Other\Steam\Installer\SteamSetup.exe`.
+Пример: `Programs\Browsers\Firefox\Installer\FirefoxSetup.exe`.
+`Package` подходит для комплектов с DLL, конфигурацией или несколькими EXE; копируйте папку целиком.
 
 ---
 
@@ -83,86 +73,20 @@
 
 ---
 
-## 4. Полная каноническая структура папок (52 программы)
-
-> **В v2.2.0** добавлено 13 новых программ (`Windhawk`, `Oracle VirtualBox`, `Victoria`, `AIDA64 Extreme`, `OCCT`, `Accent PDF Password Recovery`, `Accent ZIP Password Recovery`, `Passcovery Suite`, `MuMu Player`, `TgWsProxy`, `OBS Studio`, `HandBrake`, `Cinebench`), итого **54 записи каталога** (**52 папки в `Programs\`** + системный `Microsoft Edge` + `Visual C++ Runtimes` в `Runtimes\`). Отсутствующие файлы (**44 автозагружаемых приложения**) можно докачать строго по **HTTPS** кнопкой **«Докачать недостающие»**. Пользовательские файлы **`StarDeskSetup.exe`** (алиас `StarDesk.exe`), **`OfficeProPlus\Package\setup.exe`** (алиас `OfficeProPlus.exe`) и **`install_all.bat`** всегда пропускаются и копируются вручную. `Process Hacker` официально переименован в **System Informer** (`https://systeminformer.com/downloads`).
+## 4. Каноническая структура папок
 
 ```text
 <ДИСК>:\
 ├── PortableLauncher\
 │   ├── Luma-ToolKit.exe
 │   ├── apps.json
-│   ├── profiles.json
-│   ├── sources.json
-│   ├── README.txt
 │   └── Data\
-│       ├── Settings.json
-│       ├── Logs\
-│       ├── Backups\
-│       └── Cache\
 ├── Programs\
-│   ├── HOW_TO_ADD_APPS.txt
-│   ├── Shared\
-│   │   ├── Browsers\
-│   │   │   ├── YandexBrowser\Installer\Yandex.exe
-│   │   │   ├── Firefox\Installer\FirefoxSetup.exe
-│   │   │   ├── DuckDuckGo\Installer\DuckDuckGo.exe
-│   │   │   ├── TorBrowser\Installer\tor-browser-windows-x86_64.exe  (алиас: torbrowser-install-win64.exe)
-│   │   │   ├── Brave\Installer\BraveBrowserSetup.exe
-│   │   │   └── Chrome\Installer\ChromeSetup.exe
-│   │   ├── Utilities\
-│   │   │   └── MemReduct\Portable\memreduct.exe
-│   │   ├── Network\
-│   │   │   ├── StarDesk\Installer\StarDeskSetup.exe  (алиас: StarDesk.exe)
-│   │   │   ├── qBittorrent\Installer\qbittorrent_x64_setup.exe
-│   │   │   └── Telegram\Portable\Telegram.exe
-│   │   └── Other\
-│   │       ├── OfficeProPlus\Package\setup.exe  (алиас: OfficeProPlus.exe)
-│   │       └── Steam\Installer\SteamSetup.exe
-│   ├── Basic\
-│   │   ├── Utilities\Happ\Installer\setup-Happ.x64.exe
-│   │   └── Archives\WinRAR\Installer\winrar-x64.exe
-│   └── Advanced\
-│       ├── Utilities\
-│       │   ├── Rufus\Portable\rufus.exe
-│       │   ├── TinyTask\Portable\tinytask.exe
-│       │   ├── ADBAppControl\Portable\ADBAppControl.exe
-│       │   ├── DDU\Package\Display Driver Uninstaller.exe
-│       │   ├── MSIAfterburner\Installer\MSIAfterburnerSetup.exe
-│       │   ├── ProcessHacker\Portable\ProcessHacker.exe
-│       │   ├── NvidiaProfileInspector\Portable\nvidiaProfileInspector.exe
-│       │   ├── RevoUninstallerPro\Package\RevoUninPro.exe
-│       │   ├── TotalCommander\Package\TOTALCMD64.EXE
-│       │   ├── Recuva\Portable\recuva64.exe
-│       │   └── DrWeb\Portable\cureit.exe
-│       ├── Network\
-│       │   ├── Happ\Installer\setup-Happ.x64.exe
-│       │   ├── WinSCP\Portable\WinSCP.exe
-│       │   └── FileZilla\Installer\FileZilla_win64-setup.exe
-│       ├── Development\
-│       │   └── VSCode\Installer\VSCodeUserSetup-x64.exe
-│       ├── Diagnostics\
-│       │   ├── CrystalDiskInfo\Portable\DiskInfo64.exe
-│       │   ├── Speccy\Portable\Speccy64.exe
-│       │   ├── ValiDrive\Portable\ValiDrive.exe
-│       │   ├── H2testw\Portable\h2testw.exe
-│       │   ├── HeavenBenchmark\Installer\Unigine_Heaven-4.0.exe
-│       │   ├── GPU-Z\Portable\GPU-Z.exe
-│       │   ├── CPU-Z\Portable\cpuz_x64.exe
-│       │   ├── HWiNFO\Portable\HWiNFO64.exe
-│       │   └── 3DMark11\Installer\3DMark11-setup.exe
-│       └── Other\
-│           └── Obsidian\Installer\ObsidianSetup.exe
-├── Runtimes\
-│   └── Visual-C-Runtimes-All-in-One-Jul-2025\
-├── Drivers\
-│   ├── WiFi\
-│   ├── Bluetooth\
-│   ├── Chipset\
-│   ├── Audio\
-│   ├── GPU\
-│   └── Other\
+│   ├── Browsers\Firefox\Installer\FirefoxSetup.exe
+│   ├── Network\Telegram\Portable\Telegram.exe
+│   └── Utilities\TotalCommander\Package\TOTALCMD64.EXE
+├── Runtimes\Visual-C-Runtimes-All-in-One-Jul-2025\
 └── Scripts\
 ```
 
-*(Всего в каталоге `apps.json` v2.3.1 — **54 записи**: **52 папки программ** в `Programs\`, системный **Microsoft Edge** (`System`) без папки и пакет **Visual C++ Runtimes All-in-One (Jul 2025)** в `Runtimes\`. Полный актуальный список всех 52 папок доступен в `Programs\HOW_TO_ADD_APPS.txt` и во встроенном окне **«Инструкция (52 пути)»**.)*
+Аудит дисков работает без записи по умолчанию. Ремонт или инициализация структуры выполняются только отдельным подтверждённым действием. Папка `Drivers` не создаётся.

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Linq;
 using LumaToolKit.Core.Models;
 
 namespace LumaToolKit.Core.Services;
@@ -158,6 +159,53 @@ public sealed class AppAvailabilityService : IAppAvailabilityService
                     packageExecutables.Insert(0, rel);
                 }
             }
+        }
+
+        // Probe alternative variants (Installer/Portable/etc.) for the same app.
+        foreach (AppVariant variant in entry.GetEffectiveVariants().Skip(1))
+        {
+            string? vMain = !string.IsNullOrWhiteSpace(variant.MainExecutable)
+                ? _paths.TryResolvePath(variant.MainExecutable)
+                : null;
+            string? vPath = !string.IsNullOrWhiteSpace(variant.Path)
+                ? _paths.TryResolvePath(variant.Path)
+                : null;
+            string? vFile = (vMain is not null && File.Exists(vMain)) ? vMain
+                : (vPath is not null && File.Exists(vPath)) ? vPath
+                : null;
+
+            if (vFile is null)
+            {
+                // Try to find by folder + variant type.
+                string? vFolder = DetermineProgramFolder(vPath, vMain);
+                if (!string.IsNullOrWhiteSpace(vFolder) && Directory.Exists(vFolder))
+                {
+                    ProgramType vType = variant.ParsedProgramType;
+                    if (vType == ProgramType.Installer)
+                        vFile ??= FindBestExecutableInFolder(Path.Combine(vFolder, "Installer"), preferInstaller: true, maxDepth: 2)
+                               ?? FindBestExecutableInFolder(vFolder, preferInstaller: true, maxDepth: 1);
+                    else if (vType == ProgramType.Portable)
+                        vFile ??= FindBestExecutableInFolder(Path.Combine(vFolder, "Portable"), preferInstaller: false, maxDepth: 2)
+                               ?? FindBestExecutableInFolder(vFolder, preferInstaller: false, maxDepth: 1);
+                    else
+                        vFile ??= FindBestExecutableInFolder(vFolder, preferInstaller: false, maxDepth: 2);
+                }
+            }
+
+            if (vFile is null || !File.Exists(vFile)) continue;
+
+            ProgramType vt = variant.ParsedProgramType;
+            if (vt == ProgramType.Installer && installerExe is null) installerExe = vFile;
+            if (vt == ProgramType.Portable && portableExe is null) portableExe = vFile;
+            if (vt == ProgramType.Package)
+            {
+                packageFolder ??= Path.GetDirectoryName(vFile);
+                string rel = _paths.ToPortablePath(vFile).Path;
+                if (!packageExecutables.Contains(rel, StringComparer.OrdinalIgnoreCase))
+                    packageExecutables.Add(rel);
+            }
+
+            explicitFile ??= vFile;
         }
 
         // Choose the best primary executable without mutating apps.json.

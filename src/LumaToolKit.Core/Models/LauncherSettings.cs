@@ -21,6 +21,9 @@ public sealed class FolderPathOverrides
     [JsonPropertyName("programs")]
     public string Programs { get; set; } = "Programs";
 
+    [JsonPropertyName("drivers")]
+    public string Drivers { get; set; } = "Drivers";
+
     [JsonPropertyName("runtimes")]
     public string Runtimes { get; set; } = "Runtimes";
 
@@ -33,6 +36,7 @@ public sealed class FolderPathOverrides
     public void Normalize()
     {
         Programs = CleanRelative(Programs, "Programs");
+        Drivers = CleanRelative(Drivers, "Drivers");
         Runtimes = CleanRelative(Runtimes, "Runtimes");
         VcRuntimesSubfolder = CleanRelative(VcRuntimesSubfolder, "Visual-C-Runtimes-All-in-One-Jul-2025");
         Scripts = CleanRelative(Scripts, "Scripts");
@@ -41,6 +45,7 @@ public sealed class FolderPathOverrides
     public FolderPathOverrides Clone() => new()
     {
         Programs = Programs,
+        Drivers = Drivers,
         Runtimes = Runtimes,
         VcRuntimesSubfolder = VcRuntimesSubfolder,
         Scripts = Scripts
@@ -163,18 +168,16 @@ public sealed class LauncherSettings
     public bool AllowAlternativeSources { get; set; }
 
     /// <summary>
-    /// When true, checks all ready drives on startup for an existing Programs/ folder (e.g. C:\Programs, G:\Programs).
-    /// Never creates a brand-new Programs/ folder on drives that do not already have one.
+    /// Legacy setting retained for Settings.json compatibility. Automatic drive checks are now disabled.
     /// </summary>
     [JsonPropertyName("autoCheckDrivesForPrograms")]
-    public bool AutoCheckDrivesForPrograms { get; set; } = true;
+    public bool AutoCheckDrivesForPrograms { get; set; }
 
     /// <summary>
-    /// When true, automatically creates missing folders and subfolders inside any existing Programs/ directory
-    /// detected during drive check (without deleting or overwriting existing files).
+    /// Legacy setting retained for Settings.json compatibility. Automatic Programs/ hierarchy creation is now disabled.
     /// </summary>
     [JsonPropertyName("autoCreateMissingSubfolders")]
-    public bool AutoCreateMissingSubfolders { get; set; } = true;
+    public bool AutoCreateMissingSubfolders { get; set; }
 
     /// <summary>
     /// Default toggle for Install Center / Queue: when a selected file is absent on USB,
@@ -204,6 +207,14 @@ public sealed class LauncherSettings
     /// </summary>
     [JsonPropertyName("theme")]
     public string Theme { get; set; } = "LumaDark";
+
+    /// <summary>Persisted root folder chosen for the active Programs storage; empty means launcher storage.</summary>
+    [JsonPropertyName("selectedStorageRoot")]
+    public string SelectedStorageRoot { get; set; } = string.Empty;
+
+    /// <summary>UI language key: ru-RU or en-US.</summary>
+    [JsonPropertyName("language")]
+    public string Language { get; set; } = "ru-RU";
 
     [JsonPropertyName("usbRefreshIntervalSeconds")]
     public int UsbRefreshIntervalSeconds { get; set; } = 10;
@@ -264,6 +275,9 @@ public sealed class LauncherSettings
     public void Normalize()
     {
         SchemaVersion = CurrentSchemaVersion;
+        // Keep legacy JSON keys for backward compatibility, but never run automatic USB scans/structure writes.
+        AutoCheckDrivesForPrograms = false;
+        AutoCreateMissingSubfolders = false;
         ActiveProfile = ProfileKeys.NormalizeFilter(ActiveProfile);
 
         if (string.IsNullOrWhiteSpace(SelectedCategory))
@@ -291,6 +305,13 @@ public sealed class LauncherSettings
         }
 
         Theme = NormalizeTheme(Theme);
+        Language = string.Equals(Language, "en-US", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(Language, "en", StringComparison.OrdinalIgnoreCase)
+            ? "en-US"
+            : "ru-RU";
+        SelectedStorageRoot = string.IsNullOrWhiteSpace(SelectedStorageRoot)
+            ? string.Empty
+            : SelectedStorageRoot.Trim().Trim('"');
 
         FolderPaths ??= new FolderPathOverrides();
         FolderPaths.Normalize();
@@ -344,6 +365,9 @@ public sealed class LauncherSettings
             "Forest" => "Forest",
             "Rose" => "Rose",
             "MacOS" or "macOS" or "Macos" => "MacOS",
+            "MacOSDark" or "macOSDark" => "MacOSDark",
+            "MacOSAuto" or "macOSAuto" => "MacOSAuto",
+            "Cherry" or "cherry" => "Cherry",
             _ => "LumaDark"
         };
     }
@@ -369,6 +393,8 @@ public sealed class LauncherSettings
             ShowTrayNotifications = ShowTrayNotifications,
             ConfirmBeforeDelete = ConfirmBeforeDelete,
             Theme = Theme,
+            SelectedStorageRoot = SelectedStorageRoot,
+            Language = Language,
             UsbRefreshIntervalSeconds = UsbRefreshIntervalSeconds,
             LogRetentionDays = LogRetentionDays,
             WindowWidth = WindowWidth,

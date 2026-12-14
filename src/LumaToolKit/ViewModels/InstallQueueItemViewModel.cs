@@ -1,4 +1,5 @@
 using LumaToolKit.Core.Models;
+using LumaToolKit.Services;
 
 namespace LumaToolKit.ViewModels;
 
@@ -15,11 +16,11 @@ public sealed class InstallQueueItemViewModel : ObservableObject
     public InstallQueueItem Model { get; }
     public string QueueItemId => Model.QueueItemId;
     public string Name => Model.Entry.Name;
-    public string Category => Model.Entry.Category;
-    public string ProgramTypeLabel => ProgramTypeHelper.GetDisplayName(Model.Entry.ParsedProgramType);
+    public string Category => LocalizationService.Translate(Model.Entry.Category);
+    public string ProgramTypeLabel => LocalizationService.Translate(ProgramTypeHelper.GetDisplayName(Model.Entry.ParsedProgramType));
     public string RelativePath => Model.OverrideExecutableRelativePath ?? Model.Entry.EffectiveExecutablePath;
     public bool SupportsSilent => Model.Entry.SupportsSilentInstall && !string.IsNullOrWhiteSpace(Model.Entry.SilentArguments);
-    public string SilentArgsPreview => SupportsSilent ? Model.Entry.SilentArguments : "Только интерактивный режим";
+    public string SilentArgsPreview => LocalizationService.Translate(SupportsSilent ? Model.Entry.SilentArguments : "Только интерактивный режим");
 
     public bool UseSilentMode
     {
@@ -51,17 +52,31 @@ public sealed class InstallQueueItemViewModel : ObservableObject
 
     public string ModeBadge => UseSilentMode && SupportsSilent ? "Silent" : "Interactive";
     public InstallItemStatus Status => Model.Status;
-    public string StatusMessage => Model.StatusMessage;
+    public string StatusMessage => LocalizationService.Translate(Model.StatusMessage);
+
+    public void RefreshLocalizedProperties()
+    {
+        OnPropertyChanged(nameof(Category));
+        OnPropertyChanged(nameof(ProgramTypeLabel));
+        OnPropertyChanged(nameof(SilentArgsPreview));
+        OnPropertyChanged(nameof(StatusMessage));
+        OnPropertyChanged(nameof(StatusLabel));
+        OnPropertyChanged(nameof(ExitCodeText));
+        OnPropertyChanged(nameof(DurationText));
+    }
     public int? ExitCode => Model.ExitCode;
-    public string ExitCodeText => Model.ExitCode.HasValue ? $"Код: {Model.ExitCode.Value}" : string.Empty;
-    public string DurationText => Model.DurationSeconds > 0 ? $"{Model.DurationSeconds:F1} с" : string.Empty;
+    public string ExitCodeText => !Model.ExitCode.HasValue
+        ? string.Empty
+        : LocalizationService.IsEnglish ? $"Exit code: {Model.ExitCode.Value}" : $"Код: {Model.ExitCode.Value}";
+    public string DurationText => Model.DurationSeconds > 0
+        ? $"{Model.DurationSeconds:F1} {(LocalizationService.IsEnglish ? "sec" : "с")}" : string.Empty;
 
     public bool CanRetry => Model.Status is InstallItemStatus.Failed
         or InstallItemStatus.SkippedMissing
         or InstallItemStatus.CancelledByUser
         or InstallItemStatus.StoppedBeforeStart;
 
-    public string StatusLabel => Model.Status switch
+    public string StatusLabel => LocalizationService.Translate(Model.Status switch
     {
         InstallItemStatus.Queued => "В очереди",
         InstallItemStatus.Running => "Выполняется...",
@@ -74,7 +89,7 @@ public sealed class InstallQueueItemViewModel : ObservableObject
         InstallItemStatus.BlockedSecurity => "Заблокировано",
         InstallItemStatus.Failed => "Ошибка",
         _ => "Неизвестно"
-    };
+    });
 
     public string StatusAccentHex => Model.Status switch
     {

@@ -17,10 +17,26 @@ public partial class App : Application
     private DownloadService? _downloadService;
     private OnlineAppSearchService? _onlineSearchService;
     private MainViewModel? _mainViewModel;
+    private ThemeEnvironmentMonitor? _themeEnvironmentMonitor;
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Ensure WPF uses Russian language metrics/font fallback consistently.
+        FrameworkElement.LanguageProperty.OverrideMetadata(
+            typeof(FrameworkElement),
+            new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage("ru-RU")));
         base.OnStartup(e);
+        EventManager.RegisterClassHandler(
+            typeof(Window),
+            FrameworkElement.LoadedEvent,
+            new RoutedEventHandler((sender, args) =>
+            {
+                if (sender is Window window && ReferenceEquals(args.OriginalSource, window))
+                {
+                    LocalizationService.ApplyToWindow(window);
+                }
+            }),
+            handledEventsToo: true);
 
         var pathService = new PortablePathService();
 
@@ -44,11 +60,26 @@ public partial class App : Application
         }
 
         _logger = new FileLoggerService(pathService);
+        ThemeService.ConfigureLogger(_logger);
+        MotionSettings.Initialize(_logger);
+        _themeEnvironmentMonitor = new ThemeEnvironmentMonitor(_logger);
         RegisterGlobalExceptionHandlers();
 
         var settingsService = new SettingsService(pathService, _logger);
         LauncherSettings settings = settingsService.Load();
         pathService.ApplyFolderOverrides(settings.FolderPaths);
+        if (!string.IsNullOrWhiteSpace(settings.SelectedStorageRoot) &&
+            Directory.Exists(settings.SelectedStorageRoot) &&
+            Directory.Exists(Path.Combine(settings.SelectedStorageRoot, settings.FolderPaths.Programs)))
+        {
+            pathService.SetExternalStorageRoot(settings.SelectedStorageRoot);
+        }
+        else if (!string.IsNullOrWhiteSpace(settings.SelectedStorageRoot))
+        {
+            _logger.Warn("Storage", $"Сохранённая папка Programs недоступна: {settings.SelectedStorageRoot}. Используется папка рядом с лаунчером.");
+            settings.SelectedStorageRoot = string.Empty;
+        }
+        LocalizationService.SetLanguage(settings.Language);
         ThemeService.Apply(settings.Theme);
 
         _logger.Info("App", $"Запуск Luma-ToolKit {LumaToolKit.Core.Utilities.AppVersionInfo.Version} из каталога: {pathService.BaseDirectory}");
@@ -137,6 +168,8 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _logger?.Info("App", $"Завершение работы Luma-ToolKit {LumaToolKit.Core.Utilities.AppVersionInfo.DisplayVersion}.");
+        _themeEnvironmentMonitor?.Dispose();
+        MotionSettings.Shutdown();
         _onlineSearchService?.Dispose();
         _downloadService?.Dispose();
         _instanceGuard?.Dispose();

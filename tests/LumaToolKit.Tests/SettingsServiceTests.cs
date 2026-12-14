@@ -1,3 +1,4 @@
+using System.Text.Json;
 using LumaToolKit.Core.Models;
 using LumaToolKit.Core.Services;
 using Xunit;
@@ -29,6 +30,26 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.True(loaded.SortAscending);
         Assert.Equal("Cards", loaded.ViewMode);
         Assert.False(loaded.MinimizeToTrayOnClose);
+        Assert.False(loaded.AutoCheckDrivesForPrograms);
+        Assert.False(loaded.AutoCreateMissingSubfolders);
+    }
+
+    [Fact]
+    public void Load_DisablesLegacyAutomaticDriveScanAndProgramsFolderCreationFlags()
+    {
+        Directory.CreateDirectory(_paths.DataDirectory);
+        File.WriteAllText(_paths.SettingsPath, "{\"autoCheckDrivesForPrograms\":true,\"autoCreateMissingSubfolders\":true}");
+
+        LauncherSettings loaded = _service.Load();
+
+        Assert.False(loaded.AutoCheckDrivesForPrograms);
+        Assert.False(loaded.AutoCreateMissingSubfolders);
+        Assert.True(_service.Save(loaded, out string? error));
+        Assert.Null(error);
+
+        using JsonDocument saved = JsonDocument.Parse(File.ReadAllText(_paths.SettingsPath));
+        Assert.False(saved.RootElement.GetProperty("autoCheckDrivesForPrograms").GetBoolean());
+        Assert.False(saved.RootElement.GetProperty("autoCreateMissingSubfolders").GetBoolean());
     }
 
     [Fact]
@@ -63,6 +84,15 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.True(reloaded.MinimizeToTrayOnLaunch);
     }
 
+    [Theory]
+    [InlineData("Cherry", "Cherry")]
+    [InlineData("MacOSDark", "MacOSDark")]
+    [InlineData("MacOSAuto", "MacOSAuto")]
+    public void NormalizeTheme_PreservesEverySelectableTheme(string input, string expected)
+    {
+        Assert.Equal(expected, LauncherSettings.NormalizeTheme(input));
+    }
+
     [Fact]
     public void Load_FallsBackToDefaultsOnCorruptedJson()
     {
@@ -82,6 +112,8 @@ public sealed class SettingsServiceTests : IDisposable
             ActiveProfile = ProfileKeys.Advanced,
             PreferSilentInstall = true,
             AllowAlternativeSources = false,
+            Language = "en-US",
+            SelectedStorageRoot = Path.Combine(_tempDir, "ChosenDrive"),
             FolderPaths = new FolderPathOverrides
             {
                 Programs = "Apps"
@@ -110,6 +142,8 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Equal(ProfileKeys.Advanced, reloaded.ActiveProfile);
         Assert.True(reloaded.PreferSilentInstall);
         Assert.False(reloaded.AllowAlternativeSources);
+        Assert.Equal("en-US", reloaded.Language);
+        Assert.Equal(Path.Combine(_tempDir, "ChosenDrive"), reloaded.SelectedStorageRoot);
         Assert.Equal("Apps", reloaded.FolderPaths.Programs);
 
         var rBasic = reloaded.GetOrCreateProfileState(ProfileKeys.Basic);

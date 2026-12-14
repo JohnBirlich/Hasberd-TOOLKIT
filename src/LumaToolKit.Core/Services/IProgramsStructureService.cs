@@ -12,22 +12,20 @@ public interface IDriveEnumerator
 
 /// <summary>
 /// Scans connected drives for existing Programs/ directories (e.g. C:\Programs, G:\Programs),
-/// audits the full canonical hierarchy (all 52 built-in program folders + custom apps from apps.json +
-/// Runtimes/Drivers/Scripts), and automatically creates missing folders without touching existing files.
-/// Never creates a brand-new Programs/ root on unrelated drives unless explicitly requested by the user.
+/// audits the canonical Programs hierarchy plus Runtimes/Scripts. Audits are read-only by default;
+/// repair and initialization are explicit user actions. Drivers folders are never generated.
 /// </summary>
 public interface IProgramsStructureService
 {
     /// <summary>
     /// Checks all ready drives (plus the launcher's container directory if not already at a drive root)
-    /// for an existing Programs/ folder. When autoCreateMissingOnExistingPrograms is true, automatically
-    /// creates missing subfolders inside every drive where Programs/ already exists.
+    /// for an existing Programs/ folder. Folder creation and guide generation are opt-in.
     /// </summary>
     AllDrivesAuditSummary AuditAllDrives(
         IEnumerable<AppEntry>? apps = null,
-        bool autoCreateMissingOnExistingPrograms = true,
+        bool autoCreateMissingOnExistingPrograms = false,
         bool includeLauncherRootEvenIfMissing = false,
-        bool createGuideFile = true);
+        bool createGuideFile = false);
 
     /// <summary>
     /// Audits and optionally creates the complete folder hierarchy under a specific drive or folder root

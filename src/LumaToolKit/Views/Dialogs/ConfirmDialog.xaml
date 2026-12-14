@@ -8,7 +8,7 @@
         WindowStyle="None"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
-        Background="{DynamicResource BrushBgShell}"
+        Background="{DynamicResource BrushDialogBackground}"
         Foreground="{DynamicResource BrushTextPrimary}"
         FontFamily="{StaticResource AppFontFamily}"
         UseLayoutRounding="True"
@@ -22,7 +22,7 @@
                       ResizeBorderThickness="0" />
     </WindowChrome.WindowChrome>
 
-    <Border BorderBrush="{DynamicResource BrushBorderStrong}" BorderThickness="1" Background="{DynamicResource BrushBgShell}">
+    <Border Style="{StaticResource DialogSurfaceBorderStyle}">
         <StackPanel>
             <Rectangle x:Name="TopAccentBar" Height="2" Fill="{DynamicResource BrushAccentGradient}" />
 

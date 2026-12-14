@@ -23,11 +23,11 @@ public sealed class DriveMonitorService : IDriveMonitorService
 
     public DriveStatusInfo GetStatus(bool includeDetails = false)
     {
-        string driveRoot = _paths.DriveRoot;
+        string driveRoot = Path.GetPathRoot(_paths.ActiveStorageRoot) ?? _paths.DriveRoot;
 
         try
         {
-            if (string.IsNullOrWhiteSpace(driveRoot) || !Directory.Exists(_paths.BaseDirectory))
+            if (string.IsNullOrWhiteSpace(driveRoot) || !Directory.Exists(_paths.ActiveStorageRoot))
             {
                 return BuildUnavailableStatus(driveRoot, "Каталог лаунчера недоступен. Проверьте подключение USB-накопителя.");
             }
@@ -47,28 +47,33 @@ public sealed class DriveMonitorService : IDriveMonitorService
 
             bool isCritical = total > 0 && freePercent <= CriticalSpaceThresholdPercent;
             bool isLow = total > 0 && !isCritical && freePercent <= LowSpaceThresholdPercent;
-            bool isRemovable = drive.DriveType == DriveType.Removable;
+            bool isRemovableByOs = drive.DriveType == DriveType.Removable;
+            bool hasPortableMarkers = HasPortableMarkers(driveRoot);
+            // Removable by OS type (not a physical USB-bus guarantee). Fixed+markers = portable layout, not confirmed USB bus.
 
             string volumeLabel = string.IsNullOrWhiteSpace(drive.VolumeLabel) ? "Без метки" : drive.VolumeLabel.Trim();
             string fileSystem = string.IsNullOrWhiteSpace(drive.DriveFormat) ? "—" : drive.DriveFormat.Trim();
 
             string driveTypeLabel = drive.DriveType switch
             {
-                DriveType.Removable => "USB-флешка",
-                DriveType.Fixed => "Локальный диск (не поддерживается)",
-                DriveType.Network => "Сетевой диск (не поддерживается)",
-                DriveType.CDRom => "Оптический привод (не поддерживается)",
-                DriveType.Ram => "RAM-диск (не поддерживается)",
-                _ => "Накопитель (не поддерживается)"
+                DriveType.Removable => "Съёмный накопитель (Removable)",
+                DriveType.Fixed when hasPortableMarkers => "Диск (Fixed) с портативной структурой",
+                DriveType.Fixed => "Локальный диск (Fixed)",
+                DriveType.Network => "Сетевой диск",
+                DriveType.CDRom => "Оптический привод",
+                DriveType.Ram => "RAM-диск",
+                _ => "Накопитель"
             };
 
             string shortRoot = driveRoot.TrimEnd('\\', '/');
-            if (!isRemovable)
-            {
-                return BuildUnavailableStatus(driveRoot, $"Обнаружен {drive.DriveType switch { DriveType.Fixed => "локальный диск/SSD/HDD", DriveType.Network => "сетевой диск", _ => "неподдерживаемый накопитель" }} ({shortRoot}). Luma-ToolKit работает только с USB-флешками.");
-            }
 
-            string statusText = $"USB-флешка {shortRoot} ({fileSystem})";
+            string statusText = drive.DriveType switch
+            {
+                DriveType.Removable => $"Съёмный накопитель {shortRoot} ({fileSystem})",
+                DriveType.Fixed when hasPortableMarkers => $"Портативный накопитель {shortRoot} ({fileSystem}, тип: Fixed)",
+                DriveType.Fixed => $"Локальный диск {shortRoot} ({fileSystem})",
+                _ => $"Накопитель {shortRoot} ({fileSystem})"
+            };
 
             IReadOnlyList<IsoImageInfo> isos = DiscoverIsoImages();
             IReadOnlyList<UsbFolderStatus> folders = includeDetails ? CheckExpectedFolders() : [];
@@ -89,7 +94,7 @@ public sealed class DriveMonitorService : IDriveMonitorService
 
             return new DriveStatusInfo(
                 IsAvailable: true,
-                IsRemovable: isRemovable,
+                IsRemovableByOs: isRemovableByOs,
                 DriveRoot: driveRoot,
                 VolumeLabel: volumeLabel,
                 FileSystem: fileSystem,
@@ -108,7 +113,8 @@ public sealed class DriveMonitorService : IDriveMonitorService
                 IsVentoyDetected: isVentoy,
                 VentoyStatusText: ventoyStatus,
                 RuntimesReady: runtimesReady,
-                ScriptFilesCount: scriptFilesCount);
+                ScriptFilesCount: scriptFilesCount,
+                HasPortableMarkers: hasPortableMarkers);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or DriveNotFoundException)
         {
@@ -228,13 +234,60 @@ public sealed class DriveMonitorService : IDriveMonitorService
         }
     }
 
+    private bool HasPortableMarkers(string driveRoot)
+    {
+        try
+        {
+            string root = driveRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string portableLauncherDir = Path.Combine(root, "PortableLauncher");
+            string programsDir = Path.Combine(root, _paths.CurrentFolderOverrides.Programs);
+
+            // Strong signals: launcher package or an existing Programs structure on this drive.
+            if (File.Exists(Path.Combine(portableLauncherDir, "apps.json"))) return true;
+            if (File.Exists(Path.Combine(portableLauncherDir, "Luma-ToolKit.exe"))) return true;
+            if (Directory.Exists(programsDir)) return true;
+
+            // Also treat the drive as the active portable target when the launcher is running from it.
+            string launcherRoot = NormalizeRoot(_paths.DriveRoot);
+            string candidateRoot = NormalizeRoot(driveRoot);
+            StringComparison cmp = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (string.Equals(launcherRoot, candidateRoot, cmp) && Directory.Exists(_paths.BaseDirectory))
+            {
+                // Launcher is located here; if it looks like a portable layout, accept.
+                if (Directory.Exists(_paths.ProgramsDirectory) || Directory.Exists(_paths.DataDirectory) || File.Exists(Path.Combine(_paths.BaseDirectory, "apps.json")))
+                {
+                    return true;
+                }
+            }
+        }
+        catch
+        {
+            // Best-effort heuristic only.
+        }
+
+        return false;
+    }
+
+    private static string NormalizeRoot(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return string.Empty;
+        string full = Path.GetFullPath(path.Trim());
+        string? root = Path.GetPathRoot(full);
+        if (string.Equals(full, root, StringComparison.OrdinalIgnoreCase))
+        {
+            return full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+
+        return full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+    }
+
     private static DriveStatusInfo BuildUnavailableStatus(string driveRoot, string errorMessage) => new(
         IsAvailable: false,
-        IsRemovable: true,
+        IsRemovableByOs: false,
         DriveRoot: driveRoot,
         VolumeLabel: "Недоступен",
         FileSystem: "—",
-        DriveTypeLabel: "Накопитель отключён",
+        DriveTypeLabel: "Накопитель недоступен",
         TotalBytes: 0,
         FreeBytes: 0,
         UsedBytes: 0,
@@ -242,12 +295,12 @@ public sealed class DriveMonitorService : IDriveMonitorService
         FreePercent: 0,
         IsLowSpace: false,
         IsCriticalSpace: true,
-        StatusText: "USB недоступен",
+        StatusText: "Накопитель недоступен",
         ErrorMessage: errorMessage,
         IsoImages: [],
         ExpectedFolders: [],
         IsVentoyDetected: false,
-        VentoyStatusText: "Накопитель отключён",
+        VentoyStatusText: "Накопитель недоступен",
         RuntimesReady: false,
         ScriptFilesCount: 0);
 }

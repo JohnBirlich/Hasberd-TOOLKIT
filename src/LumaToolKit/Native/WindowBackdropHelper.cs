@@ -5,60 +5,121 @@ using System.Windows.Interop;
 namespace LumaToolKit.Native;
 
 /// <summary>
-/// Best-effort "liquid glass" / acrylic backdrop for the macOS Glass theme.
-/// Uses DWM attributes on Windows 10/11; safely no-ops on unsupported systems.
+/// Best-effort acrylic/Mica backdrop for the macOS-inspired theme. Windows 11 22H2+
+/// uses the supported DWM system backdrop; older Windows versions fall back to the
+/// Acrylic accent policy. WPF surfaces remain usable if either API is unavailable.
 /// </summary>
 internal static class WindowBackdropHelper
 {
-    private enum DWMWINDOWATTRIBUTE
+    private enum DwmWindowAttribute
     {
-        DWMWA_USE_IMMERSIVE_DARK_MODE = 20,
-        DWMWA_SYSTEMBACKDROP_TYPE = 38,
-        DWMWA_WINDOW_CORNER_PREFERENCE = 33
+        UseImmersiveDarkMode = 20,
+        WindowCornerPreference = 33,
+        SystemBackdropType = 38
     }
 
-    private enum DWM_SYSTEMBACKDROP_TYPE
+    private enum SystemBackdropType { None = 1, TransientWindow = 3 }
+    private enum WindowCornerPreference { Default = 0, Round = 2 }
+    private enum WindowCompositionAttribute { AccentPolicy = 19 }
+    private enum AccentState { Disabled = 0, EnableGradient = 1, EnableBlurBehind = 3, EnableAcrylicBlurBehind = 4 }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AccentPolicy
     {
-        DWMSBT_AUTO = 0,
-        DWMSBT_NONE = 1,
-        DWMSBT_MAINWINDOW = 2,      // Mica
-        DWMSBT_TRANSIENTWINDOW = 3, // Acrylic
-        DWMSBT_TABBEDWINDOW = 4     // Tabbed
+        public AccentState State;
+        public int Flags;
+        public uint GradientColor;
+        public int AnimationId;
     }
 
-    private enum DWM_WINDOW_CORNER_PREFERENCE
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowCompositionAttributeData
     {
-        DWMWCP_DEFAULT = 0,
-        DWMWCP_DONOTROUND = 1,
-        DWMWCP_ROUND = 2,
-        DWMWCP_ROUNDSMALL = 3
+        public WindowCompositionAttribute Attribute;
+        public IntPtr Data;
+        public int SizeOfData;
     }
 
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, DWMWINDOWATTRIBUTE attr, ref int attrValue, int attrSize);
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, DwmWindowAttribute attribute, ref int value, int valueSize);
 
-    public static void Apply(Window window, bool enableGlass)
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowCompositionAttribute(IntPtr hwnd, ref WindowCompositionAttributeData data);
+
+    public static bool Apply(Window window, bool enableGlass, bool darkMode)
     {
+        if (!OperatingSystem.IsWindows()) return false;
         try
         {
             IntPtr hwnd = new WindowInteropHelper(window).Handle;
-            if (hwnd == IntPtr.Zero) return;
+            if (hwnd == IntPtr.Zero) return false;
 
-            // Rounded corners (Win11)
-            int corner = (int)(enableGlass ? DWM_WINDOW_CORNER_PREFERENCE.DWMWCP_ROUND : DWM_WINDOW_CORNER_PREFERENCE.DWMWCP_DEFAULT);
-            DwmSetWindowAttribute(hwnd, DWMWINDOWATTRIBUTE.DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
+            bool supportsSystemBackdrop = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621);
+            Set(hwnd, DwmWindowAttribute.UseImmersiveDarkMode, enableGlass && darkMode ? 1 : 0);
+            Set(hwnd, DwmWindowAttribute.WindowCornerPreference,
+                enableGlass && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)
+                    ? (int)WindowCornerPreference.Round
+                    : (int)WindowCornerPreference.Default);
 
-            // Dark mode off for glass (light), on otherwise
-            int dark = enableGlass ? 0 : 1;
-            DwmSetWindowAttribute(hwnd, DWMWINDOWATTRIBUTE.DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
+            if (supportsSystemBackdrop)
+            {
+                int backdrop = enableGlass ? (int)SystemBackdropType.TransientWindow : (int)SystemBackdropType.None;
+                if (Set(hwnd, DwmWindowAttribute.SystemBackdropType, backdrop) && enableGlass)
+                {
+                    SetAccentPolicy(hwnd, AccentState.Disabled, 0);
+                    return true;
+                }
+            }
 
-            // Backdrop: Acrylic/Transient for glass, None for normal dark themes
-            int backdrop = (int)(enableGlass ? DWM_SYSTEMBACKDROP_TYPE.DWMSBT_TRANSIENTWINDOW : DWM_SYSTEMBACKDROP_TYPE.DWMSBT_NONE);
-            DwmSetWindowAttribute(hwnd, DWMWINDOWATTRIBUTE.DWMWA_SYSTEMBACKDROP_TYPE, ref backdrop, sizeof(int));
+            if (!enableGlass)
+            {
+                SetAccentPolicy(hwnd, AccentState.Disabled, 0);
+                return false;
+            }
+
+            // Accent acrylic keeps the translucent WPF title bar/sidebar visibly glassy
+            // on Windows 10 and on Windows 11 builds where DWM system backdrops fail.
+            uint tint = darkMode ? 0xE8221D1CU : 0xE8F7F5F5U; // AABBGGRR
+            return SetAccentPolicy(hwnd, AccentState.EnableAcrylicBlurBehind, tint)
+                || SetAccentPolicy(hwnd, AccentState.EnableBlurBehind, tint)
+                || SetAccentPolicy(hwnd, AccentState.EnableGradient, tint);
         }
-        catch
+        catch (DllNotFoundException) { return false; }
+        catch (EntryPointNotFoundException) { return false; }
+        catch { return false; }
+    }
+
+    private static bool Set(IntPtr hwnd, DwmWindowAttribute attribute, int value)
+    {
+        int result = DwmSetWindowAttribute(hwnd, attribute, ref value, sizeof(int));
+        return result == 0;
+    }
+
+    private static bool SetAccentPolicy(IntPtr hwnd, AccentState state, uint tint)
+    {
+        var policy = new AccentPolicy
         {
-            // Unsupported OS / DWM - ignore.
+            State = state,
+            Flags = state == AccentState.EnableAcrylicBlurBehind ? 2 : 0,
+            GradientColor = tint
+        };
+        int size = Marshal.SizeOf<AccentPolicy>();
+        IntPtr pointer = Marshal.AllocHGlobal(size);
+        try
+        {
+            Marshal.StructureToPtr(policy, pointer, fDeleteOld: false);
+            var data = new WindowCompositionAttributeData
+            {
+                Attribute = WindowCompositionAttribute.AccentPolicy,
+                Data = pointer,
+                SizeOfData = size
+            };
+            return SetWindowCompositionAttribute(hwnd, ref data);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(pointer);
         }
     }
 }

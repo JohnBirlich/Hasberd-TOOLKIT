@@ -101,6 +101,9 @@ public sealed class DialogService : IDialogService
 
     public void ShowMessage(string title, string message, string? detail = null, DialogTone tone = DialogTone.Info)
     {
+        title = LocalizationService.Translate(title);
+        message = LocalizationService.Translate(message);
+        detail = string.IsNullOrWhiteSpace(detail) ? detail : LocalizationService.Translate(detail);
         var dialog = new MessageDialog(title, message, detail, tone);
         AttachOwner(dialog);
         dialog.ShowDialog();
@@ -108,7 +111,7 @@ public sealed class DialogService : IDialogService
 
     public LauncherSettings? ShowSettings(LauncherSettings currentSettings)
     {
-        var vm = new SettingsViewModel(currentSettings, _paths, _driveMonitor, _launcher);
+        var vm = new SettingsViewModel(currentSettings, _paths, _driveMonitor, _launcher, _programsStructure);
         var dialog = new SettingsDialog(vm);
         AttachOwner(dialog);
         return dialog.ShowDialog() == true ? vm.BuildResult() : null;
@@ -135,6 +138,14 @@ public sealed class DialogService : IDialogService
         var dialog = new AddAppsGuideDialog(_launcher, _programsStructure, _paths.ActiveStorageRoot);
         AttachOwner(dialog);
         dialog.ShowDialog();
+    }
+
+    public ProfilesConfig? ShowProfileManager(ProfilesConfig currentConfig)
+    {
+        var vm = new ProfileManagerViewModel(currentConfig);
+        var dialog = new ProfileManagerDialog(vm);
+        AttachOwner(dialog);
+        return dialog.ShowDialog() == true && vm.TryBuildResult(out var result, out _) ? result : null;
     }
 
     public IReadOnlyList<AppEntry>? ShowScanPrograms(IReadOnlyList<AppEntry> existingEntries)

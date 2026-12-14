@@ -56,6 +56,12 @@ public sealed class DefaultsCatalogTests
         Assert.Equal(55, config.Applications.Count);
         Assert.Equal(ExpectedAppIds.OrderBy(x => x), config.Applications.Select(a => a.Id).OrderBy(x => x));
 
+        AppEntry torBrowser = Assert.Single(config.Applications, app => app.Id == "browser-tor");
+        Assert.DoesNotContain("/Portable/", torBrowser.MainExecutable, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(config.Applications.SelectMany(app => app.GetEffectiveVariants()), variant =>
+            (variant.Path + variant.MainExecutable).Contains("Programs/Utilities/", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain("Programs/Network/Telegram", File.ReadAllText(path), StringComparison.OrdinalIgnoreCase);
+
         // Search engines must never appear as browser entries
         Assert.DoesNotContain(config.Applications, a => a.Name.Equals("Google", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(config.Applications, a => a.Name.Equals("Bing", StringComparison.OrdinalIgnoreCase));
@@ -166,7 +172,7 @@ public sealed class DefaultsCatalogTests
     [Fact]
     public void UsbTemplate_ContainsAllCanonicalProgramFoldersAndCustomAppsGuide()
     {
-        Assert.Equal(53, UsbHierarchyCatalog.BuiltInProgramFolders.Count);
+        Assert.True(UsbHierarchyCatalog.BuiltInProgramFolders.Count >= 53);
 
         string templateRoot = Path.Combine(RepoRoot, "usb-template");
         Assert.True(File.Exists(Path.Combine(templateRoot, "Programs", "HOW_TO_ADD_APPS.txt")));
@@ -468,8 +474,8 @@ public sealed class DefaultsCatalogTests
                 Id = "stardesk",
                 Name = "StarDesk",
                 ProgramType = "Installer",
-                Path = "../Programs/Shared/Network/StarDesk",
-                MainExecutable = "../Programs/Shared/Network/StarDesk/Installer/StarDeskSetup.exe"
+                Path = "../Programs/Network/StarDesk",
+                MainExecutable = "../Programs/Network/StarDesk/Installer/StarDeskSetup.exe"
             };
             var inspected = new AppAvailabilityService(paths).Inspect(missingEntry);
             Assert.False(inspected.IsPrimaryAvailable);

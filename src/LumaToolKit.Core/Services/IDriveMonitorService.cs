@@ -11,8 +11,8 @@ public interface IDriveMonitorService
     DriveStatusInfo GetStatus(bool includeDetails = false);
 
     /// <summary>
-    /// Creates any missing expected folders under Programs/ and Drivers/ without overwriting existing data.
-    /// Returns the number of newly created directories.
+    /// Creates the canonical expected folders under Programs/ plus companion Runtimes/Scripts folders.
+    /// Drivers is never created. Existing data is not overwritten; returns the number of new directories.
     /// </summary>
     int EnsureUsbFolderStructure(out string? errorMessage);
 }

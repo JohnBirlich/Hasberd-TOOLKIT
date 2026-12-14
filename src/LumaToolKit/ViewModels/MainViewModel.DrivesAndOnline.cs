@@ -29,6 +29,7 @@ public sealed partial class MainViewModel
     private string _driveAuditAccentHex = "#94A3B8";
     private bool _hasExternalStorageActive;
     private string _activeStorageRootLabel = string.Empty;
+    private bool _isStorageSwitching;
     private int _detectedProgramsDrivesCount;
     private int _lastAuditCreatedFoldersCount;
 
@@ -62,6 +63,12 @@ public sealed partial class MainViewModel
     {
         get => _activeStorageRootLabel;
         private set => SetProperty(ref _activeStorageRootLabel, value);
+    }
+
+    public bool IsStorageSwitching
+    {
+        get => _isStorageSwitching;
+        private set => SetProperty(ref _isStorageSwitching, value);
     }
 
     public int DetectedProgramsDrivesCount
@@ -130,15 +137,15 @@ public sealed partial class MainViewModel
 
     private void InitDrivesAndOnlineCommands()
     {
-        AuditAllDrivesCommand = new RelayCommand(() =>
-            RunMultiDriveProgramsAudit(
-                autoCreate: _settings.AutoCreateMissingSubfolders,
+        AuditAllDrivesCommand = new AsyncRelayCommand(() =>
+            RunMultiDriveProgramsAuditAsync(
+                autoCreate: UsbStructureAutomationPolicy.ShouldCreateMissingFoldersDuringAudit(_settings),
                 showToast: true));
 
         RepairDriveStructureCommand = new RelayCommand<DriveProgramsAuditResult>(RepairDriveStructure);
         InitializeDriveStructureCommand = new RelayCommand<DriveProgramsAuditResult>(InitializeDriveStructure);
-        ActivateDriveStorageCommand = new RelayCommand<DriveProgramsAuditResult>(ActivateDriveStorage);
-        ResetToLauncherStorageCommand = new RelayCommand(ResetToLauncherStorage, () => _paths.IsUsingExternalStorageRoot);
+        ActivateDriveStorageCommand = new AsyncRelayCommand<DriveProgramsAuditResult>(ActivateDriveStorageAsync);
+        ResetToLauncherStorageCommand = new AsyncRelayCommand(ResetToLauncherStorageAsync, () => _paths.IsUsingExternalStorageRoot);
         OpenAuditedDriveProgramsCommand = new RelayCommand<DriveProgramsAuditResult>(OpenAuditedDrivePrograms);
         OpenAddAppsGuideCommand = new RelayCommand(() => _dialogs.ShowAddAppsGuide());
 
@@ -170,68 +177,28 @@ public sealed partial class MainViewModel
     /// When autoCreate is true, automatically creates any missing subfolders inside drives that ALREADY have Programs/.
     /// Never creates Programs/ on drives where it doesn't exist without explicit user click.
     /// </summary>
-    private void RunMultiDriveProgramsAudit(bool autoCreate, bool showToast, bool autoActivateIfLauncherMissing = false)
+    private void RunMultiDriveProgramsAudit(bool autoCreate, bool showToast) =>
+        _ = RunMultiDriveProgramsAuditAsync(autoCreate, showToast);
+
+    private async Task RunMultiDriveProgramsAuditAsync(bool autoCreate, bool showToast)
     {
         try
         {
-            var entries = _allCards.Select(c => c.Entry).ToArray();
-            AllDrivesAuditSummary summary = _programsStructure.AuditAllDrives(
+            AppEntry[] entries = _allCards.Select(card => card.Entry).ToArray();
+            AllDrivesAuditSummary summary = await Task.Run(() => _programsStructure.AuditAllDrives(
                 apps: entries,
                 autoCreateMissingOnExistingPrograms: autoCreate,
                 includeLauncherRootEvenIfMissing: false,
-                createGuideFile: true);
+                createGuideFile: false));
 
             AuditedDrives.Clear();
-            foreach (var d in summary.Drives)
-            {
-                AuditedDrives.Add(d);
-            }
-
+            foreach (DriveProgramsAuditResult drive in summary.Drives) AuditedDrives.Add(drive);
             DetectedProgramsDrivesCount = summary.DrivesWithProgramsCount;
             LastAuditCreatedFoldersCount = summary.TotalCreatedFolders;
             DriveAuditSummaryText = summary.Summary;
             DriveAuditAccentHex = summary.TotalFailedFolders > 0
                 ? "#FBBF24"
-                : summary.DrivesWithProgramsCount > 0
-                    ? "#34D399"
-                    : "#94A3B8";
-
-            // On startup: if the launcher's own USB root doesn't have Programs/ yet,
-            // offer automatic transparent activation if exactly one external drive (e.g. C:\Programs) exists.
-            if (autoActivateIfLauncherMissing && !_paths.IsUsingExternalStorageRoot)
-            {
-                bool launcherHasPrograms = summary.Drives.Any(d => d.IsLauncherDrive && d.HasProgramsFolder);
-                if (!launcherHasPrograms)
-                {
-                    var externalCandidate = summary.Drives.FirstOrDefault(d => !d.IsLauncherDrive && d.HasProgramsFolder);
-                    if (externalCandidate is not null)
-                    {
-                        _paths.SetExternalStorageRoot(externalCandidate.DriveRoot);
-                        _logger.Info("Structure", $"Автоматически подключено найденное хранилище: {externalCandidate.ProgramsPath}");
-                        UpdateActiveStorageIndicators();
-
-                        // Refresh badges and card availability for the activated root
-                        AllDrivesAuditSummary refreshed = _programsStructure.AuditAllDrives(
-                            apps: entries,
-                            autoCreateMissingOnExistingPrograms: false,
-                            createGuideFile: false);
-                        AuditedDrives.Clear();
-                        foreach (var d in refreshed.Drives) AuditedDrives.Add(d);
-
-                        ReinspectAllCards(reloadIcons: true);
-                        SyncSourcesLinkedCards();
-                        RefreshVcRuntimes();
-                        RefreshScripts();
-
-                        DriveAuditSummaryText = summary.TotalCreatedFolders > 0
-                            ? $"Подключена папка {externalCandidate.ProgramsPath}. Автоматически создано недостающих подпапок: {summary.TotalCreatedFolders}."
-                            : $"Подключена существующая папка {externalCandidate.ProgramsPath} — структура полная.";
-                        ShowToast(DriveAuditSummaryText, "#10B981");
-                        return;
-                    }
-                }
-            }
-
+                : summary.DrivesWithProgramsCount > 0 ? "#34D399" : "#94A3B8";
             UpdateActiveStorageIndicators();
 
             if (summary.TotalCreatedFolders > 0)
@@ -274,7 +241,7 @@ public sealed partial class MainViewModel
         bool confirmed = _dialogs.ShowConfirm(
             "Создать структуру папок на диске?",
             $"Создать полную иерархию папок Luma-ToolKit в «{drive.DriveRoot}»?",
-            $"Будут созданы папки Programs\\ (все {UsbHierarchyCatalog.BuiltInProgramFolders.Count} программ Shared / Basic / Advanced с подпапками Installer, Portable, Package), Runtimes\\Visual-C-Runtimes-All-in-One-Jul-2025, Drivers\\, Scripts\\ и файл HOW_TO_ADD_APPS.txt.\nСуществующие файлы не затрагиваются.",
+            $"Будет создана точная структура Programs\\ (34 физические категории, 127 папок приложений; Utilities не создаётся), Runtimes\\Visual-C-Runtimes-All-in-One-Jul-2025, Scripts\\ и файл HOW_TO_ADD_APPS.txt. Папка Drivers не создаётся.\nСуществующие файлы не затрагиваются.",
             "Создать структуру",
             "Отмена");
 
@@ -293,39 +260,24 @@ public sealed partial class MainViewModel
         ShowToast(result.Summary, result.FailedCount > 0 ? "#F59E0B" : "#10B981");
     }
 
-    private void ActivateDriveStorage(DriveProgramsAuditResult? drive)
+    private async Task ActivateDriveStorageAsync(DriveProgramsAuditResult? drive)
     {
-        if (drive is null || !drive.HasProgramsFolder) return;
-
-        if (drive.IsLauncherDrive)
-        {
-            _paths.SetExternalStorageRoot(null);
-        }
-        else
-        {
-            _paths.SetExternalStorageRoot(drive.DriveRoot);
-        }
-
-        _logger.Info("Structure", $"Переключён активный корень хранилища: {_paths.ActiveStorageRoot}");
-        UpdateActiveStorageIndicators();
-        RunMultiDriveProgramsAudit(autoCreate: _settings.AutoCreateMissingSubfolders, showToast: false);
-        ReinspectAllCards(reloadIcons: true);
-        SyncSourcesLinkedCards();
-        RefreshVcRuntimes();
-        RefreshScripts();
+        if (drive is null || !drive.HasProgramsFolder || IsStorageSwitching) return;
+        _paths.SetExternalStorageRoot(drive.IsLauncherDrive ? null : drive.DriveRoot);
+        _settings.SelectedStorageRoot = _paths.ActiveStorageRoot;
+        PersistSettingsSafely();
+        _logger.Info("Structure", $"Пользователь выбрал активное хранилище: {_paths.ActiveStorageRoot}");
+        await RefreshStorageContextAsync(reloadIcons: true);
         ShowToast($"Активное хранилище: {_paths.ProgramsDirectory}", "#22D3EE");
     }
 
-    private void ResetToLauncherStorage()
+    private async Task ResetToLauncherStorageAsync()
     {
-        if (!_paths.IsUsingExternalStorageRoot) return;
+        if (!_paths.IsUsingExternalStorageRoot || IsStorageSwitching) return;
         _paths.SetExternalStorageRoot(null);
-        UpdateActiveStorageIndicators();
-        RunMultiDriveProgramsAudit(autoCreate: false, showToast: false);
-        ReinspectAllCards(reloadIcons: true);
-        SyncSourcesLinkedCards();
-        RefreshVcRuntimes();
-        RefreshScripts();
+        _settings.SelectedStorageRoot = _paths.UsbContainerDirectory;
+        PersistSettingsSafely();
+        await RefreshStorageContextAsync(reloadIcons: true);
         ShowToast($"Возвращено хранилище USB рядом с Luma-ToolKit.exe: {_paths.ProgramsDirectory}", "#22D3EE");
     }
 
@@ -673,8 +625,10 @@ public sealed partial class MainViewModel
         else
         {
             string safeFolder = UsbHierarchyCatalog.SanitizeFolderSegment(appName);
-            string safeCat = string.IsNullOrWhiteSpace(suggestedCategory) ? "Other" : suggestedCategory;
-            targetFolder = Path.Combine(_paths.ProgramsDirectory, "Shared", safeCat, safeFolder, subfolder);
+            string requestedCategory = string.IsNullOrWhiteSpace(suggestedCategory) ? "Utilities" : suggestedCategory;
+            string safeCat = UsbHierarchyCatalog.KnownCategorySubfolders.FirstOrDefault(category =>
+                string.Equals(category, requestedCategory, StringComparison.OrdinalIgnoreCase)) ?? "Utilities";
+            targetFolder = Path.Combine(_paths.ProgramsDirectory, safeCat, safeFolder, subfolder);
         }
 
         string destPath = Path.Combine(targetFolder, targetFileName);
@@ -876,13 +830,15 @@ public sealed partial class MainViewModel
         }
 
         string safeFolder = UsbHierarchyCatalog.SanitizeFolderSegment(result.Title);
-        string safeCat = string.IsNullOrWhiteSpace(result.SuggestedCategory) ? "Other" : result.SuggestedCategory;
+        string requestedCategory = string.IsNullOrWhiteSpace(result.SuggestedCategory) ? "Utilities" : result.SuggestedCategory;
+        string safeCat = UsbHierarchyCatalog.KnownCategorySubfolders.FirstOrDefault(category =>
+            string.Equals(category, requestedCategory, StringComparison.OrdinalIgnoreCase)) ?? "Utilities";
         ProgramType pType = result.HasPortableVersion == false ? ProgramType.Installer : result.SuggestedProgramType;
         string sub = UsbHierarchyCatalog.GetStorageSubfolder(pType);
         string defaultFile = !string.IsNullOrWhiteSpace(result.SuggestedFileName)
             ? result.SuggestedFileName
             : $"{safeFolder}.exe";
-        string relPath = $"../Programs/Shared/{safeCat}/{safeFolder}/{sub}/{defaultFile}";
+        string relPath = $"../Programs/{safeCat}/{safeFolder}/{sub}/{defaultFile}";
 
         var draft = new AppEntry
         {

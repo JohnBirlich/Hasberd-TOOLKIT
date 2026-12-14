@@ -5,145 +5,307 @@ namespace LumaToolKit.Core.Utilities;
 
 /// <summary>
 /// Canonical description of one built-in program directory inside Programs/.
+/// Physical layout is profile-agnostic: Programs/{Category}/{AppFolder}/{StorageSubfolder}/
 /// </summary>
 public sealed record ProgramFolderSpec(
     string AppId,
     string DisplayName,
-    string ProfileFolder,
     string CategoryFolder,
     string AppFolder,
     string StorageSubfolder,
     string ExampleExecutable)
 {
-    public string RelativeToPrograms => $"{ProfileFolder}/{CategoryFolder}/{AppFolder}/{StorageSubfolder}";
-    public string ExampleWindowsPath => $@"{ProfileFolder}\{CategoryFolder}\{AppFolder}\{StorageSubfolder}\{ExampleExecutable}";
+    public string RelativeToPrograms => string.IsNullOrWhiteSpace(StorageSubfolder)
+        ? $"{CategoryFolder}/{AppFolder}"
+        : $"{CategoryFolder}/{AppFolder}/{StorageSubfolder}";
+    public string ExampleWindowsPath => string.IsNullOrWhiteSpace(StorageSubfolder)
+        ? $@"{CategoryFolder}\{AppFolder}\{ExampleExecutable}"
+        : $@"{CategoryFolder}\{AppFolder}\{StorageSubfolder}\{ExampleExecutable}";
 }
 
 /// <summary>
-/// Single source of truth for the exact Luma-ToolKit USB/drive folder hierarchy,
-/// including all 52 built-in program folders (Installer / Portable / Package), Runtimes, Drivers, Scripts,
-/// plus dynamic custom-app folders derived from apps.json and the built-in Russian guide text.
+/// Single source of truth for the Luma-ToolKit USB/drive folder hierarchy.
+/// Physical storage is flat under Programs/ (no Shared/Basic/Advanced profile folders).
+/// Profiles are logical (app-level tags) and do not affect on-disk layout.
+/// Includes the canonical built-in program folders (Installer / Portable / Package where applicable),
+/// Runtimes and Scripts. Drivers and profile folders are never generated.
 /// </summary>
 public static class UsbHierarchyCatalog
 {
     public const string HowToAddAppsFileName = "HOW_TO_ADD_APPS.txt";
 
-    public static readonly IReadOnlyList<string> SharedCategorySubfolders =
+    /// <summary>
+    /// Default category subfolders created under Programs/.
+    /// </summary>
+    public static readonly IReadOnlyList<string> DefaultCategorySubfolders =
     [
+        "AI",
+        "AndroidTools",
+        "Archives",
+        "Automation",
+        "Benchmarks",
+        "BootTools",
         "Browsers",
-        "Utilities",
-        "Network",
-        "Other"
-    ];
-
-    public static readonly IReadOnlyList<string> BasicCategorySubfolders =
-    [
-        "Utilities",
-        "Archives"
-    ];
-
-    public static readonly IReadOnlyList<string> AdvancedCategorySubfolders =
-    [
-        "Utilities",
-        "Network",
+        "Codecs",
+        "Communication",
+        "ControllerTools",
+        "DesignTools",
         "Development",
         "Diagnostics",
+        "DiskImages",
+        "Documents",
+        "DriverManagement",
+        "Emulators",
+        "FileManagement",
+        "FileTransfer",
+        "Gaming",
+        "HardwareControl",
         "Multimedia",
-        "Other"
+        "Network",
+        "NetworkDiagnostics",
+        "PasswordRecovery",
+        "Personalization",
+        "Productivity",
+        "Recovery",
+        "RemoteAccess",
+        "Security",
+        "SoftwareManagement",
+        "Storage",
+        "SystemTools",
+        "Virtualization"
     ];
 
     /// <summary>
-    /// Exact 52 program directory specifications under Programs/ matching the canonical Ventoy hierarchy (v2.2.0).
-    /// (The remaining 2 of the 54 apps.json entries are Visual C++ Runtimes under Runtimes/ and Microsoft Edge as System.)
+    /// Categories understood by scanners and existing user libraries. Utilities remains readable for
+    /// backward compatibility, but is deliberately excluded from any generated folder tree.
+    /// </summary>
+    public static readonly IReadOnlyList<string> KnownCategorySubfolders =
+        DefaultCategorySubfolders.Append("Utilities").OrderBy(category => category, StringComparer.OrdinalIgnoreCase).ToArray();
+
+    // Legacy aliases kept for backward compatibility with older code paths.
+    public static readonly IReadOnlyList<string> SharedCategorySubfolders = KnownCategorySubfolders;
+    public static readonly IReadOnlyList<string> BasicCategorySubfolders = KnownCategorySubfolders;
+    public static readonly IReadOnlyList<string> AdvancedCategorySubfolders = KnownCategorySubfolders;
+
+    /// <summary>
+    /// Canonical built-in program directory specifications (flat layout).
+    /// Apps with multiple storage types have multiple specs.
     /// </summary>
     public static readonly IReadOnlyList<ProgramFolderSpec> BuiltInProgramFolders =
     [
-        // Shared -> Browsers (6)
-        new("browser-yandex", "Yandex Browser", "Shared", "Browsers", "YandexBrowser", "Installer", "Yandex.exe"),
-        new("browser-firefox", "Mozilla Firefox", "Shared", "Browsers", "Firefox", "Installer", "FirefoxSetup.exe"),
-        new("browser-duckduckgo", "DuckDuckGo Browser", "Shared", "Browsers", "DuckDuckGo", "Installer", "DuckDuckGo.exe"),
-        new("browser-tor", "Tor Browser", "Shared", "Browsers", "TorBrowser", "Installer", "tor-browser-windows-x86_64.exe"),
-        new("browser-brave", "Brave", "Shared", "Browsers", "Brave", "Installer", "BraveBrowserSetup.exe"),
-        new("browser-chrome", "Google Chrome", "Shared", "Browsers", "Chrome", "Installer", "ChromeSetup.exe"),
+        // AI
+        new("chatgpt", "ChatGPT", "AI", "ChatGPT", "Installer", "ChatGPT.exe"),
+        new("claude", "Claude", "AI", "Claude", "Installer", "Claude.exe"),
+        new("gemini", "Gemini", "AI", "Gemini", "Installer", "GeminiSetup.exe"),
+        new("grok", "Grok", "AI", "Grok", "Installer", "Grok.exe"),
+        new("lm-studio", "LM Studio", "AI", "LM Studio", "Installer", "LMStudio.exe"),
+        new("qwen", "Qwen", "AI", "Qwen", "Installer", "Qwen.exe"),
 
-        // Shared -> Utilities (1)
-        new("mem-reduct", "Mem Reduct", "Shared", "Utilities", "MemReduct", "Portable", "memreduct.exe"),
+        // AndroidTools
+        new("adb-appcontrol", "ADB AppControl", "AndroidTools", "ADB AppControl", "Installer", "ADBAppControl.exe"),
+        new("adb-appcontrol-portable", "ADB AppControl", "AndroidTools", "ADB AppControl", "Portable", "ADBAppControl.exe"),
 
-        // Shared -> Network (3)
-        new("stardesk", "StarDesk", "Shared", "Network", "StarDesk", "Installer", "StarDeskSetup.exe"),
-        new("qbittorrent", "qBittorrent", "Shared", "Network", "qBittorrent", "Installer", "qbittorrent_x64_setup.exe"),
-        new("telegram", "Telegram", "Shared", "Network", "Telegram", "Portable", "Telegram.exe"),
+        // Archives
+        new("7zip", "7-Zip", "Archives", "7-Zip", "Installer", "7z.exe"),
+        new("winrar", "WinRAR", "Archives", "WinRAR", "Installer", "winrar-x64.exe"),
 
-        // Shared -> Other (2)
-        new("office-pro-plus", "Office Pro Plus", "Shared", "Other", "OfficeProPlus", "Package", "setup.exe"),
-        new("steam", "Steam", "Shared", "Other", "Steam", "Installer", "SteamSetup.exe"),
+        // Automation
+        new("autohotkey", "AutoHotkey", "Automation", "AutoHotkey", "Installer", "AutoHotkey.exe"),
+        new("gs-auto-clicker", "GS Auto Clicker", "Automation", "GS Auto Clicker", "Portable", "GSAutoClicker.exe"),
+        new("natro-macro", "Natro Macro", "Automation", "Natro Macro", "Portable", "NatroMacro.exe"),
+        new("op-auto-clicker", "OP Auto Clicker", "Automation", "OP Auto Clicker", "Portable", "OPAutoClicker.exe"),
+        new("revolution-macro", "Revolution Macro", "Automation", "Revolution Macro", "Portable", "RevolutionMacro.exe"),
+        new("tinytask", "TinyTask", "Automation", "TinyTask", "Portable", "TinyTask.exe"),
 
-        // Basic -> Utilities / Archives (2)
-        new("happ", "Happ (Basic)", "Basic", "Utilities", "Happ", "Installer", "setup-Happ.x64.exe"),
-        new("winrar", "WinRAR", "Basic", "Archives", "WinRAR", "Installer", "winrar-x64.exe"),
+        // Benchmarks
+        new("furmark", "FurMark", "Benchmarks", "FurMark", "Installer", "FurMark.exe"),
+        new("heaven-benchmark", "Heaven Benchmark", "Benchmarks", "HeavenBenchmark", "Installer", "Unigine_Heaven-4.0.exe"),
 
-        // Advanced -> Utilities (12)
-        new("rufus", "Rufus", "Advanced", "Utilities", "Rufus", "Portable", "rufus.exe"),
-        new("ventoy", "Ventoy", "Advanced", "Utilities", "Ventoy", "Portable", "Ventoy2Disk.exe"),
-        new("tinytask", "TinyTask", "Advanced", "Utilities", "TinyTask", "Portable", "tinytask.exe"),
-        new("adb-appcontrol", "ADB AppControl", "Advanced", "Utilities", "ADBAppControl", "Portable", "ADBAppControl.exe"),
-        new("ddu", "DDU", "Advanced", "Utilities", "DDU", "Package", "Display Driver Uninstaller.exe"),
-        new("msi-afterburner", "MSI Afterburner", "Advanced", "Utilities", "MSIAfterburner", "Installer", "MSIAfterburnerSetup.exe"),
-        new("process-hacker", "Process Hacker", "Advanced", "Utilities", "ProcessHacker", "Portable", "ProcessHacker.exe"),
-        new("nvidia-profile-inspector", "NVIDIA Profile Inspector", "Advanced", "Utilities", "NvidiaProfileInspector", "Portable", "nvidiaProfileInspector.exe"),
-        new("revo-uninstaller-pro", "Revo Uninstaller Pro", "Advanced", "Utilities", "RevoUninstallerPro", "Package", "RevoUninPro.exe"),
-        new("total-commander", "Total Commander", "Advanced", "Utilities", "TotalCommander", "Package", "TOTALCMD64.EXE"),
-        new("recuva", "Recuva", "Advanced", "Utilities", "Recuva", "Portable", "recuva64.exe"),
-        new("drweb-online", "Dr.Web", "Advanced", "Utilities", "DrWeb", "Portable", "cureit.exe"),
+        // BootTools
+        new("easybcd", "EasyBCD", "BootTools", "EasyBCD", "Installer", "EasyBCD.exe"),
+        new("rufus", "Rufus", "BootTools", "Rufus", "Portable", "rufus.exe"),
+        new("ventoy", "Ventoy", "BootTools", "Ventoy", "Portable", "Ventoy2Disk.exe"),
 
-        // Advanced -> Network (3)
-        new("happ-setup", "Happ (Advanced)", "Advanced", "Network", "Happ", "Installer", "setup-Happ.x64.exe"),
-        new("winscp", "WinSCP", "Advanced", "Network", "WinSCP", "Portable", "WinSCP.exe"),
-        new("filezilla", "FileZilla", "Advanced", "Network", "FileZilla", "Installer", "FileZilla_win64-setup.exe"),
+        // Browsers
+        new("browser-brave", "Brave", "Browsers", "Brave", "Installer", "BraveBrowserSetup.exe"),
+        new("browser-chrome", "Google Chrome", "Browsers", "Chrome", "Installer", "ChromeSetup.exe"),
+        new("browser-comet", "Comet", "Browsers", "Comet", "Installer", "CometSetup.exe"),
+        new("browser-duckduckgo", "DuckDuckGo", "Browsers", "DuckDuckGo", "Installer", "DuckDuckGo.exe"),
+        new("browser-edge", "Microsoft Edge", "Browsers", "Edge", "Installer", "MicrosoftEdgeSetup.exe"),
+        new("browser-firefox", "Mozilla Firefox", "Browsers", "Firefox", "Installer", "FirefoxSetup.exe"),
+        new("browser-opera", "Opera", "Browsers", "Opera", "Installer", "OperaSetup.exe"),
+        new("browser-tor", "Tor Browser", "Browsers", "Tor", "", "tor-browser-windows-x86_64.exe"),
+        new("browser-yandex", "Yandex Browser", "Browsers", "Yandex", "Installer", "Yandex.exe"),
 
-        // Advanced -> Development (1)
-        new("vscode", "VS Code", "Advanced", "Development", "VSCode", "Installer", "VSCodeUserSetup-x64.exe"),
+        // Codecs
+        new("k-lite-codec-pack-full", "K-Lite Codec Pack 2020 Full", "Codecs", "K-Lite Codec Pack 2020 Full", "Installer", "K-Lite_Codec_Pack.exe"),
+        new("k-lite-codec-pack-standard", "K-Lite Codec Pack 2020 Standard", "Codecs", "K-Lite Codec Pack 2020 Standard", "Installer", "K-Lite_Codec_Pack.exe"),
 
-        // Advanced -> Diagnostics (9)
-        new("crystaldiskinfo", "CrystalDiskInfo", "Advanced", "Diagnostics", "CrystalDiskInfo", "Portable", "DiskInfo64.exe"),
-        new("speccy", "Speccy", "Advanced", "Diagnostics", "Speccy", "Portable", "Speccy64.exe"),
-        new("validrive", "ValiDrive", "Advanced", "Diagnostics", "ValiDrive", "Portable", "ValiDrive.exe"),
-        new("h2testw", "H2testw", "Advanced", "Diagnostics", "H2testw", "Portable", "h2testw.exe"),
-        new("heaven-benchmark", "Heaven Benchmark", "Advanced", "Diagnostics", "HeavenBenchmark", "Installer", "Unigine_Heaven-4.0.exe"),
-        new("gpu-z", "GPU-Z", "Advanced", "Diagnostics", "GPU-Z", "Portable", "GPU-Z.exe"),
-        new("cpu-z", "CPU-Z", "Advanced", "Diagnostics", "CPU-Z", "Portable", "cpuz_x64.exe"),
-        new("hwinfo", "HWiNFO", "Advanced", "Diagnostics", "HWiNFO", "Portable", "HWiNFO64.exe"),
-        new("3dmark-11", "3DMark 11", "Advanced", "Diagnostics", "3DMark11", "Installer", "3DMark11-setup.exe"),
+        // Communication
+        new("ayugram", "AyuGram", "Communication", "AyuGram", "Portable", "AyuGram.exe"),
+        new("discord", "Discord", "Communication", "Discord", "Installer", "DiscordSetup.exe"),
+        new("telegram", "Telegram", "Communication", "Telegram", "Installer", "TelegramSetup.exe"),
+        new("telegram-portable", "Telegram", "Communication", "Telegram", "Portable", "Telegram.exe"),
 
-        // Advanced -> Other (2)
-        new("obsidian", "Obsidian", "Advanced", "Other", "Obsidian", "Installer", "ObsidianSetup.exe"),
-        new("mumu-player", "MuMu Player", "Advanced", "Other", "MuMuPlayer", "Installer", "MuMuPlayerSetup.exe"),
+        // ControllerTools
+        new("joytokey", "JoyToKey", "ControllerTools", "JoyToKey", "Installer", "JoyToKeySetup.exe"),
 
-        // Advanced -> Additional Utilities (v2.2.0) (5)
-        new("windhawk", "Windhawk", "Advanced", "Utilities", "Windhawk", "Installer", "windhawk_setup.exe"),
-        new("virtualbox", "Oracle VirtualBox", "Advanced", "Utilities", "OracleVirtualBox", "Installer", "VirtualBox-win.exe"),
-        new("accent-ppr", "Accent PDF Password Recovery", "Advanced", "Utilities", "AccentPDFPasswordRecovery", "Installer", "AccentPDFPasswordRecovery.exe"),
-        new("accent-zpr", "Accent ZIP Password Recovery", "Advanced", "Utilities", "AccentZPR", "Installer", "AccentZPR.exe"),
-        new("passcovery-suite", "Passcovery Suite", "Advanced", "Utilities", "PasscoverySuite", "Installer", "PasscoverySuite.exe"),
+        // DesignTools
+        new("color-mania", "Color Mania", "DesignTools", "Color Mania", "Installer", "ColorManiaSetup.exe"),
 
-        // Advanced -> Additional Network (v2.2.0) (1)
-        new("tg-ws-proxy", "TgWsProxy", "Advanced", "Network", "TgWsProxy", "Portable", "TgWsProxy_windows.exe"),
+        // Development
+        new("git-for-windows", "Git For Windows", "Development", "Git For Windows", "Installer", "Git-Setup.exe"),
+        new("git-for-windows-portable", "Git For Windows", "Development", "Git For Windows", "Portable", "PortableGit.exe"),
+        new("java", "Java", "Development", "Java", "Installer", "JavaSetup.exe"),
+        new("msys2", "MSYS2", "Development", "MSYS2", "Installer", "msys2-setup.exe"),
+        new("notepadpp", "Notepad++", "Development", "Notepad++", "Installer", "npp.Installer.exe"),
+        new("pycharm", "PyCharm", "Development", "PyCharm", "Installer", "pycharm-setup.exe"),
+        new("python", "Python", "Development", "Python", "Installer", "python-setup.exe"),
+        new("vscode", "VSCode", "Development", "VSCode", "Installer", "VSCodeUserSetup-x64.exe"),
 
-        // Advanced -> Additional Diagnostics (v2.2.0) (4)
-        new("victoria", "Victoria", "Advanced", "Diagnostics", "Victoria", "Portable", "Victoria.exe"),
-        new("aida64-extreme", "AIDA64 Extreme", "Advanced", "Diagnostics", "AIDA64Extreme", "Installer", "aida64extreme.exe"),
-        new("occt", "OCCT", "Advanced", "Diagnostics", "OCCT", "Portable", "OCCT.exe"),
-        new("cinebench", "Cinebench", "Advanced", "Diagnostics", "Cinebench", "Package", "Cinebench.exe"),
+        // Diagnostics
+        new("aida64-extreme", "AIDA64Extreme", "Diagnostics", "AIDA64Extreme", "Installer", "aida64extreme.exe"),
+        new("occt", "OCCT", "Diagnostics", "OCCT", "", "OCCT.exe"),
+        new("app-crash-view",  "App Crash View", "Diagnostics", "App Crash View", "Portable", "AppCrashView.exe"),
+        new("battery-info-view", "Battery Info View", "Diagnostics", "Battery Info View", "Portable", "BatteryInfoView.exe"),
+        new("bios-beep-codes", "BIOS Beep Codes", "Diagnostics", "BIOS Beep Codes", "Portable", "BIOSBeepCodes.exe"),
+        new("blue-screen-view", "Blue Screen View", "Diagnostics", "Blue Screen View", "Portable", "BlueScreenView.exe"),
+        new("cpu-z", "CPU-Z", "Diagnostics", "CPU-Z", "Installer", "cpu-z.exe"),
+        new("crystaldiskinfo", "CrystalDiskInfo", "Diagnostics", "CrystalDiskInfo", "Installer", "DiskInfo64.exe"),
+        new("crystaldiskmark", "CrystalDiskMark", "Diagnostics", "CrystalDiskMark", "Installer", "DiskMark64.exe"),
+        new("gpu-z", "GPU-Z", "Diagnostics", "GPU-Z", "Installer", "GPU-Z.exe"),
+        new("gpu-z-portable", "GPU-Z", "Diagnostics", "GPU-Z", "Portable", "GPU-Z.exe"),
+        new("h2testw", "H2testw", "Diagnostics", "H2testw", "Portable", "h2testw.exe"),
+        new("hwinfo", "HWiNFO", "Diagnostics", "HWiNFO", "Installer", "HWiNFO.exe"),
+        new("speccy", "Speccy", "Diagnostics", "Speccy", "Installer", "spsetup.exe"),
+        new("validrive", "ValiDrive", "Diagnostics", "ValiDrive", "Portable", "ValiDrive.exe"),
+        new("victoria", "Victoria", "Diagnostics", "Victoria", "Portable", "Victoria.exe"),
 
-        // Advanced -> Multimedia (v2.2.0) (2)
-        new("obs-studio", "OBS Studio", "Advanced", "Multimedia", "OBSStudio", "Installer", "OBS-Studio-Windows-x64-Installer.exe"),
-        new("handbrake", "HandBrake", "Advanced", "Multimedia", "HandBrake", "Installer", "HandBrake-x86_64-Win_GUI.exe")
+        // DiskImages
+        new("ultraiso", "UltraISO", "DiskImages", "UltraISO", "Installer", "UltraISO.exe"),
+
+        // Documents
+        new("sumatrapdf", "SumatraPDF", "Documents", "SumatraPDF", "Installer", "SumatraPDF-setup.exe"),
+        new("sumatrapdf-portable", "SumatraPDF", "Documents", "SumatraPDF", "Portable", "SumatraPDF.exe"),
+        new("winedt", "WinEdt", "Documents", "WinEdt", "Installer", "WinEdtSetup.exe"),
+
+        // DriverManagement
+        new("ddu", "DDU", "DriverManagement", "DDU", "Installer", "Display Driver Uninstaller.exe"),
+
+        // Emulators
+        new("bluestacks", "BlueStacks", "Emulators", "BlueStacks", "Installer", "BlueStacksInstaller.exe"),
+        new("ldplayer14", "LDPlayer14", "Emulators", "LDPlayer14", "Installer", "LDPlayerSetup.exe"),
+        new("ldplayer9", "LDPlayer9", "Emulators", "LDPlayer9", "Installer", "LDPlayer9Setup.exe"),
+        new("mumu-player", "MuMuPlayer", "Emulators", "MuMuPlayer", "Installer", "MuMuPlayerSetup.exe"),
+
+        // FileManagement
+        new("everything", "Everything", "FileManagement", "Everything", "Installer", "Everything-Setup.exe"),
+        new("foldersizes", "FolderSizes", "FileManagement", "FolderSizes", "Installer", "FolderSizesSetup.exe"),
+        new("iobit-unlocker", "IObit Unlocker", "FileManagement", "IObit Unlocker", "Installer", "IObitUnlockerSetup.exe"),
+        new("minibin", "MiniBin", "FileManagement", "MiniBin", "Installer", "MiniBinSetup.exe"),
+        new("total-commander", "TotalCommander", "FileManagement", "TotalCommander", "Installer", "TOTALCMD64.EXE"),
+
+        // FileTransfer
+        new("filezilla", "FileZilla", "FileTransfer", "FileZilla", "Installer", "FileZilla_win64-setup.exe"),
+        new("winscp", "WinSCP", "FileTransfer", "WinSCP", "Installer", "WinSCP-Setup.exe"),
+
+        // Gaming
+        new("faceit", "FACEIT", "Gaming", "FACEIT", "Installer", "FACEIT-setup.exe"),
+        new("reshade", "ReShade", "Gaming", "ReShade", "Installer", "ReShade_Setup.exe"),
+        new("roblox", "Roblox", "Gaming", "Roblox", "Installer", "RobloxPlayerInstaller.exe"),
+        new("steam", "Steam", "Gaming", "Steam", "Installer", "SteamSetup.exe"),
+        new("wand", "Wand", "Gaming", "Wand", "Installer", "WandSetup.exe"),
+
+        // HardwareControl
+        new("msi-afterburner", "MSI Afterburner", "HardwareControl", "MSI Afterburner", "Installer", "MSIAfterburnerSetup.exe"),
+        new("nvidia-profile-inspector", "NvidiaProfileInspector", "HardwareControl", "NvidiaProfileInspector", "Portable", "nvidiaProfileInspector.exe"),
+        new("openrgb", "OpenRGB", "HardwareControl", "OpenRGB", "Installer", "OpenRGBSetup.exe"),
+        new("thunder-master", "Thunder Master", "HardwareControl", "Thunder Master", "Installer", "ThunderMaster.exe"),
+
+        // Multimedia
+        new("aimp", "AIMP", "Multimedia", "AIMP", "Installer", "aimp.exe"),
+        new("audacity", "Audacity", "Multimedia", "Audacity", "Installer", "audacity-win-setup.exe"),
+        new("handbrake", "HandBrake", "Multimedia", "HandBrake", "Installer", "HandBrake-x86_64-Win_GUI.exe"),
+        new("mpc-hc", "MPC-HC", "Multimedia", "MPC-HC", "Installer", "MPC-HC.exe"),
+        new("obs-studio", "OBS Studio", "Multimedia", "OBS Studio", "Installer", "OBS-Studio-Windows-x64-Installer.exe"),
+        new("spotify", "Spotify", "Multimedia", "Spotify", "Installer", "SpotifySetup.exe"),
+        new("vlc", "VLC", "Multimedia", "VLC", "Installer", "vlc-win64.exe"),
+
+        // Network
+        new("cloudflare-warp", "Cloudflare WARP", "Network", "Cloudflare WARP", "Installer", "Cloudflare_WARP_Release-x64.msi"),
+        new("dns-jumper", "DNS Jumper", "Network", "DNS Jumper", "Portable", "DnsJumper.exe"),
+        new("hamachi", "Hamachi", "Network", "Hamachi", "Installer", "hamachi.msi"),
+        new("happ", "Happ", "Network", "Happ", "Installer", "setup-Happ.x64.exe"),
+        new("qbittorrent", "qBittorrent", "Network", "qBittorrent", "Installer", "qbittorrent_x64_setup.exe"),
+        new("tg-ws-proxy", "TgWsProxy", "Network", "TgWsProxy", "Portable", "TgWsProxy_windows.exe"),
+        new("wireguard", "WireGuard", "Network", "WireGuard", "Installer", "wireguard-installer.exe"),
+
+        // NetworkDiagnostics
+        new("winmtr", "WinMTR", "NetworkDiagnostics", "WinMTR", "Portable", "WinMTR.exe"),
+        new("wireshark", "Wireshark", "NetworkDiagnostics", "Wireshark", "Installer", "Wireshark-Installer.exe"),
+        new("wireshark-portable", "Wireshark", "NetworkDiagnostics", "Wireshark", "Portable", "WiresharkPortable.exe"),
+
+        // PasswordRecovery
+        new("accent-epr", "AccentEPR", "PasswordRecovery", "AccentEPR", "Installer", "AccentEPR.exe"),
+        new("accent-opr", "AccentOPR", "PasswordRecovery", "AccentOPR", "Installer", "AccentOPR.exe"),
+        new("accent-ppr", "AccentPPR", "PasswordRecovery", "AccentPPR", "Installer", "AccentPPR.exe"),
+        new("accent-rpr", "AccentRPR", "PasswordRecovery", "AccentRPR", "Installer", "AccentRPR.exe"),
+        new("accent-wrp", "AccentWRP", "PasswordRecovery", "AccentWRP", "Installer", "AccentWRP.exe"),
+        new("accent-zpr", "AccentZPR", "PasswordRecovery", "AccentZPR", "Installer", "AccentZPR.exe"),
+        new("passcovery-suite", "PasscoverySuite", "PasswordRecovery", "PasscoverySuite", "Installer", "PasscoverySuite.exe"),
+
+        // Personalization
+        new("seelenui", "SeelenUI", "Personalization", "SeelenUI", "Installer", "SeelenUI.exe"),
+        new("stardock-fences", "StardockFences", "Personalization", "StardockFences", "Installer", "Fences.exe"),
+        new("windhawk", "Windhawk", "Personalization", "Windhawk", "Installer", "windhawk_setup.exe"),
+
+        // Productivity
+        new("obsidian", "Obsidian", "Productivity", "Obsidian", "Installer", "ObsidianSetup.exe"),
+        new("office-pro-plus-2007", "Office Pro Plus 2007", "Productivity", "Office Pro Plus 2007", "Installer", "setup.exe"),
+        new("office-pro-plus-2016", "Office Pro Plus 2016", "Productivity", "Office Pro Plus 2016", "Installer", "setup.exe"),
+        new("office-pro-plus-2024", "Office Pro Plus 2024", "Productivity", "Office Pro Plus 2024", "Installer", "setup.exe"),
+
+        // Recovery
+        new("dm-disk-editor", "DM Disk Editor", "Recovery", "DM Disk Editor", "Installer", "DMDiskEditorSetup.exe"),
+        new("dm-disk-editor-portable", "DM Disk Editor", "Recovery", "DM Disk Editor", "Portable", "DMDiskEditor.exe"),
+        new("hetman-partition-recovery", "Hetman Partition Recovery", "Recovery", "Hetman Partition Recovery", "Portable", "HetmanPartitionRecovery.exe"),
+        new("recuva", "Recuva", "Recovery", "Recuva", "Installer", "rcsetup.exe"),
+
+        // RemoteAccess
+        new("putty", "PuTTY", "RemoteAccess", "PuTTY", "Installer", "putty-64bit-installer.msi"),
+        new("rustdesk", "RustDesk", "RemoteAccess", "RustDesk", "Installer", "rustdesk-setup.exe"),
+        new("stardesk", "StarDesk", "RemoteAccess", "StarDesk", "Installer", "StarDeskSetup.exe"),
+        new("ultraviewer", "UltraViewer", "RemoteAccess", "UltraViewer", "Installer", "UltraViewer_setup.exe"),
+
+        // Security
+        new("drweb", "DrWeb", "Security", "DrWeb", "Portable", "cureit.exe"),
+        new("malwarebytes", "Malwarebytes", "Security", "Malwarebytes", "Installer", "MBSetup.exe"),
+
+        // SoftwareManagement
+        new("revo-uninstaller-pro", "Revo Uninstaller Pro", "SoftwareManagement", "Revo Uninstaller Pro", "Installer", "RevoUninProSetup.exe"),
+
+        // Storage
+        new("minitool-partition-wizard", "MiniTool Partition Wizard", "Storage", "MiniTool Partition Wizard", "Installer", "pw.exe"),
+
+        // SystemTools
+        new("dismplusplus", "DISM++", "SystemTools", "DISM++", "Portable", "Dism++x64.exe"),
+        new("mem-reduct", "MemReduct", "SystemTools", "MemReduct", "Installer", "memreduct-setup.exe"),
+        new("system-informer", "SystemInformer", "SystemTools", "SystemInformer", "Installer", "systeminformer-setup.exe"),
+        new("system-informer-portable", "SystemInformer", "SystemTools", "SystemInformer", "Portable", "SystemInformer.exe"),
+
+        // Virtualization
+        new("virtualbox", "OracleVirtualBox", "Virtualization", "OracleVirtualBox", "Installer", "VirtualBox-win.exe")
     ];
 
+    public static int BuiltInProgramAppCount => BuiltInProgramFolders
+        .Select(spec => $"{spec.CategoryFolder}/{spec.AppFolder}")
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .Count();
+
     /// <summary>
-    /// Returns the complete ordered list of relative directories under a drive root (e.g. G:\ or C:\),
-    /// including base folders, all 52 built-in program leaf folders (Installer/Portable/Package), Runtimes,
-    /// Scripts, and any extra folders referenced by custom applications in apps.json.
+    /// Returns the complete ordered list of relative directories under a drive root (e.g. E:\),
+    /// including the exact canonical Programs hierarchy plus Runtimes and Scripts.
+    /// Drivers are intentionally excluded; profile-specific folders are never created.
     /// </summary>
     public static IReadOnlyList<string> GetExpectedRelativeFolders(
         FolderPathOverrides? overrides = null,
@@ -159,7 +321,7 @@ public static class UsbHierarchyCatalog
         string s = cfg.Scripts;
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var folders = new List<string>(128);
+        var folders = new List<string>(256);
 
         void Add(string rel)
         {
@@ -171,21 +333,17 @@ public static class UsbHierarchyCatalog
         }
 
         Add(p);
-        Add($"{p}/Shared");
-        foreach (string sub in SharedCategorySubfolders) Add($"{p}/Shared/{sub}");
-
-        Add($"{p}/Basic");
-        foreach (string sub in BasicCategorySubfolders) Add($"{p}/Basic/{sub}");
-
-        Add($"{p}/Advanced");
-        foreach (string sub in AdvancedCategorySubfolders) Add($"{p}/Advanced/{sub}");
+        foreach (string sub in DefaultCategorySubfolders) Add($"{p}/{sub}");
 
         if (includeProgramLeafFolders)
         {
             foreach (ProgramFolderSpec spec in BuiltInProgramFolders)
             {
-                Add($"{p}/{spec.ProfileFolder}/{spec.CategoryFolder}/{spec.AppFolder}");
-                Add($"{p}/{spec.ProfileFolder}/{spec.CategoryFolder}/{spec.AppFolder}/{spec.StorageSubfolder}");
+                Add($"{p}/{spec.CategoryFolder}/{spec.AppFolder}");
+                if (!string.IsNullOrWhiteSpace(spec.StorageSubfolder))
+                {
+                    Add($"{p}/{spec.CategoryFolder}/{spec.AppFolder}/{spec.StorageSubfolder}");
+                }
             }
         }
 
@@ -198,10 +356,10 @@ public static class UsbHierarchyCatalog
                     continue;
                 }
 
-                string? extracted = TryExtractRootRelativeFolder(app, cfg);
-                if (!string.IsNullOrWhiteSpace(extracted))
+                string? customFolder = TryExtractRootRelativeFolder(app, cfg);
+                if (!string.IsNullOrWhiteSpace(customFolder))
                 {
-                    Add(extracted);
+                    Add(customFolder);
                 }
             }
         }
@@ -210,6 +368,7 @@ public static class UsbHierarchyCatalog
         {
             Add(r);
             Add($"{r}/{cfg.VcRuntimesSubfolder}");
+
             Add(s);
         }
 
@@ -217,7 +376,7 @@ public static class UsbHierarchyCatalog
     }
 
     /// <summary>
-    /// Extracts the drive-root-relative target folder (e.g. "Programs/Advanced/Utilities/MyTool/Portable")
+    /// Extracts the drive-root-relative target folder (e.g. "Programs/Development/MyTool/Portable")
     /// from an AppEntry's relative path or mainExecutable. Returns null for absolute or escaping paths.
     /// </summary>
     public static string? TryExtractRootRelativeFolder(AppEntry app, FolderPathOverrides? overrides = null)
@@ -262,6 +421,7 @@ public static class UsbHierarchyCatalog
         }
 
         string ext = Path.GetExtension(norm);
+        string folder = norm;
         if (ext.Equals(".exe", StringComparison.OrdinalIgnoreCase) ||
             ext.Equals(".msi", StringComparison.OrdinalIgnoreCase) ||
             ext.Equals(".bat", StringComparison.OrdinalIgnoreCase) ||
@@ -269,10 +429,40 @@ public static class UsbHierarchyCatalog
             ext.Equals(".ps1", StringComparison.OrdinalIgnoreCase))
         {
             int slash = norm.LastIndexOf('/');
-            return slash > 0 ? norm[..slash].Trim('/') : null;
+            if (slash <= 0) return null;
+            folder = norm[..slash].Trim('/');
+        }
+        else
+        {
+            folder = norm.Trim('/');
         }
 
-        return norm.Trim('/');
+        // Do not create physical profile folders (Shared/Basic/Advanced). Map legacy
+        // Programs/<Profile>/<...> to flat Programs/<...> for folder creation.
+        string[] parts = folder.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length >= 3 &&
+            string.Equals(parts[0], cfg.Programs, StringComparison.OrdinalIgnoreCase) &&
+            CategoryCatalog.IsProfileSegment(parts[1]))
+        {
+            folder = string.Join('/', parts.Where((_, i) => i != 1));
+            parts = folder.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        if (parts.Length > 0 && string.Equals(parts[0], cfg.Programs, StringComparison.OrdinalIgnoreCase))
+        {
+            string[] programParts = parts.Skip(1).ToArray();
+            bool validCategory = programParts.Length >= 2 &&
+                DefaultCategorySubfolders.Contains(programParts[0], StringComparer.OrdinalIgnoreCase);
+            bool validStoragePath = programParts.Length < 3 ||
+                new[] { "Installer", "Portable", "Package" }.Contains(programParts[2], StringComparer.OrdinalIgnoreCase);
+            if (!validCategory || !validStoragePath)
+            {
+                return null;
+            }
+        }
+
+        // Never rename/move existing folders. Only return a canonical Programs target path.
+        return folder;
     }
 
     /// <summary>
@@ -306,6 +496,7 @@ public static class UsbHierarchyCatalog
 
             if (char.IsWhiteSpace(ch))
             {
+                sb.Append(' ');
                 continue;
             }
 
@@ -334,90 +525,39 @@ public static class UsbHierarchyCatalog
         sb.AppendLine("   включите опцию докачки перед запуском очереди установки.");
         sb.AppendLine("   • Источники (ТОЛЬКО HTTPS): GitHub Releases API -> Microsoft winget-pkgs -> оф. URL.");
         sb.AppendLine("   • HTTP и редиректы HTTPS->HTTP блокируются; проверяются SHA-256 и подпись Windows.");
-        sb.AppendLine("   • Файлы с несовпадающим SHA-256, отозванной или недействительной подписью удаляются.");
-        sb.AppendLine("   • Неподписанные файлы не считаются вредоносными, но требуют подтверждения на каждый файл.");
-        sb.AppendLine("   • При недоступности сервера одного приложения оно автоматически");
-        sb.AppendLine("     пропускается, и загрузка/установка переходит к следующему.");
-        sb.AppendLine("   • Пользовательские файлы (StarDeskSetup.exe / StarDesk.exe,");
-        sb.AppendLine("     OfficeProPlus\\Package\\setup.exe / OfficeProPlus.exe, install_all.bat)");
-        sb.AppendLine("     всегда пропускаются — поместите их на флешку вручную.");
-        sb.AppendLine("   • Process Hacker официально переименован в System Informer");
-        sb.AppendLine("     (https://systeminformer.com/downloads).");
+        sb.AppendLine("   • Файлы с несовпадающим SHA-256/подписью удаляются; неподписанные требуют подтверждения.");
+        sb.AppendLine("   • При недоступности сервера одного приложения оно пропускается, очередь продолжается.");
         sb.AppendLine();
-        sb.AppendLine("1. КАК ВЫБИРАТЬ ПОДПАПКУ ДЛЯ ПРОГРАММЫ");
-        sb.AppendLine("   <ДИСК>:\\Programs\\<Профиль>\\<Категория>\\<ИмяПрограммы>\\<Тип>\\");
+        sb.AppendLine("1. СТРОГАЯ ИЕРАРХИЯ (единая физическая структура)");
+        sb.AppendLine("   <ДИСК>:\\Programs\\<Категория>\\<ИмяПрограммы>\\<Installer|Portable|Package>\\");
         sb.AppendLine();
-        sb.AppendLine("   • <Профиль>:");
-        sb.AppendLine("     - Shared   — общие программы (видны в Basic и Advanced, 1 копия на диске)");
-        sb.AppendLine("     - Basic    — только профиль «Обычный пользователь»");
-        sb.AppendLine("     - Advanced — только профиль «Продвинутый пользователь»");
+        sb.AppendLine("   • Профили (Basic/Advanced/пользовательские) настраиваются в приложении и");
+        sb.AppendLine("     НЕ создают физических папок Shared/Basic/Advanced.");
+        sb.AppendLine("   • Встроенный каталог: 34 физические категории, 127 папок приложений; 103 Installer, 30 Portable, 0 Package.");
+        sb.AppendLine("   • OCCT хранится прямо в папке приложения: Programs\\Diagnostics\\OCCT\\OCCT.exe.");
+        sb.AppendLine("   • Имена папок с уже существующими файлами не переименовываются автоматически.");
         sb.AppendLine();
-        sb.AppendLine("   • <Категория>:");
-        sb.AppendLine("     Browsers | Utilities | Network | Development | Diagnostics | Archives | Multimedia | Other");
-        sb.AppendLine("     (Важно: названия Shared / Basic / Advanced НЕ являются категориями.)");
+        sb.AppendLine("2. КОРНЕВЫЕ ПАПКИ");
+        sb.AppendLine("   PortableLauncher\\  — Luma-ToolKit.exe, apps.json, profiles.json, sources.json, README.txt, Data\\");
+        sb.AppendLine("   Programs\\<Категория>\\<Приложение>\\<Installer|Portable|Package>");
+        sb.AppendLine("   Runtimes\\Visual-C-Runtimes-All-in-One-Jul-2025\\install_all.bat");
+        sb.AppendLine("   Scripts\\ (ваши .bat/.cmd/.ps1)");
         sb.AppendLine();
-        sb.AppendLine("   • <Тип> (внутренняя подпапка программы):");
-        sb.AppendLine("     - Portable\\  — портативная программа, запускается напрямую с диска/USB.");
-        sb.AppendLine("     - Installer\\ — установщик .exe / .msi (например, Steam НЕ имеет официальной");
-        sb.AppendLine("                    Portable-версии — положите SteamSetup.exe в Installer\\!).");
-        sb.AppendLine("     - Package\\   — комплект из нескольких файлов/DLL/конфигов (Office Pro Plus,");
-        sb.AppendLine("                    DDU, Total Commander, Revo Uninstaller Pro). Копируйте ВСЮ папку целиком!");
+        sb.AppendLine("3. КАТЕГОРИИ PROGRAMS");
+        sb.AppendLine("   " + string.Join(" | ", DefaultCategorySubfolders));
         sb.AppendLine();
-        sb.AppendLine("2. ТРИ СПОСОБА ДОБАВИТЬ СВОЁ ПРИЛОЖЕНИЕ");
+        sb.AppendLine("4. КАК ДОБАВИТЬ СВОЁ ПРИЛОЖЕНИЕ");
+        sb.AppendLine("   Способ А — вручную: создайте папку Programs\\<Категория>\\<Имя>\\<Тип>\\ и нажмите «Сканировать». ");
+        sb.AppendLine("   Способ Б — в приложении: «+ Добавить» (Ctrl+N).");
+        sb.AppendLine("   Способ В — «Источники» / онлайн-поиск.");
         sb.AppendLine();
-        sb.AppendLine("   Способ А — Вручную через папку + автосканер (самый быстрый):");
-        sb.AppendLine("     1) Создайте папку, например:");
-        sb.AppendLine("        Programs\\Advanced\\Utilities\\MyTool\\Portable\\");
-        sb.AppendLine("     2) Скопируйте туда MyTool.exe (и все нужные .dll / .ini файлы).");
-        sb.AppendLine("     3) В Luma-ToolKit нажмите «Сканировать USB» в левом меню.");
-        sb.AppendLine("     4) Сканер сам определит профиль, категорию, тип и сгруппирует все EXE.");
-        sb.AppendLine("        Отметьте нужные программы (для Package выберите главный EXE) и нажмите «Добавить».");
+        sb.AppendLine("5. СОВМЕСТИМОСТЬ");
+        sb.AppendLine("   Новые записи, сканирование и создаваемые папки используют только указанную плоскую структуру.");
+        sb.AppendLine("   Профили Basic/Advanced задаются в приложении и не добавляются в путь на диске.");
         sb.AppendLine();
-        sb.AppendLine("   Способ Б — Через кнопку «+ Добавить» (Ctrl+N):");
-        sb.AppendLine("     1) Нажмите «Добавить» в правом верхнем углу окна.");
-        sb.AppendLine("     2) Введите название, категорию, профиль (Basic / Advanced / оба) и тип.");
-        sb.AppendLine("     3) Укажите файл через «Обзор...» (путь автоматически станет относительным,");
-        sb.AppendLine("        например ../Programs/Shared/Utilities/MyTool/Portable/MyTool.exe).");
-        sb.AppendLine("     4) Если папка ещё не создана — лаунчер создаст её автоматически при сохранении.");
-        sb.AppendLine();
-        sb.AppendLine("   Способ В — Найти и скачать приложение из интернета:");
-        sb.AppendLine("     1) Откройте раздел «Источники (sources)» в левом меню.");
-        sb.AppendLine("     2) Для программ из каталога (например Steam, Rufus, Firefox, VS Code, Telegram)");
-        sb.AppendLine("        нажмите «Найти в сети» — лаунчер запросит официальный релиз (GitHub Releases,");
-        sb.AppendLine("        Microsoft winget-pkgs или проверенный URL), покажет версию, размер, SHA-256 и");
-        sb.AppendLine("        после вашего подтверждения сохранит файл прямо в нужную папку Installer\\/Portable\\.");
-        sb.AppendLine("        ZIP-архивы можно безопасно распаковать одной кнопкой.");
-        sb.AppendLine("     3) Для ЛЮБОЙ новой программы введите её название (или Winget ID, например 7zip.7zip)");
-        sb.AppendLine("        в строку онлайн-поиска — выберите найденный репозиторий/пакет и нажмите");
-        sb.AppendLine("        «Добавить в каталог» или откройте официальный поиск в браузере.");
-        sb.AppendLine();
-        sb.AppendLine("3. ПРОВЕРКА ДИСКОВ (НАПРИМЕР C:\\Programs И G:\\Programs)");
-        sb.AppendLine("   • При запуске (и по кнопке «Проверить диски» в разделе «Обзор и USB»)");
-        sb.AppendLine("     Luma-ToolKit проверяет все подключённые диски на наличие папки Programs.");
-        sb.AppendLine("   • Если на диске уже есть X:\\Programs (например C:\\Programs), лаунчер проверяет");
-        sb.AppendLine("     все папки и подпапки и автоматически создаёт недостающие — БЕЗ удаления");
-        sb.AppendLine("     и перезаписи ваших файлов.");
-        sb.AppendLine("   • На дисках, где папки Programs нет, ничего самовольно не создаётся");
-        sb.AppendLine("     (создание доступно только по вашей отдельной кнопке).");
-        sb.AppendLine("   • В разделе «Обзор и USB» можно переключить активное хранилище на C:\\Programs");
-        sb.AppendLine("     (или любой другой найденный диск) без изменения относительных путей в apps.json.");
-        sb.AppendLine();
-        sb.AppendLine("4. ПРИМЕРЫ ПУТЕЙ ШТАТНОГО КАТАЛОГА (относительно папки Programs\\)");
-        sb.AppendLine("------------------------------------------------------------------------");
-        foreach (ProgramFolderSpec spec in BuiltInProgramFolders)
-        {
-            sb.AppendLine($"   {spec.DisplayName,-26} -> {spec.ExampleWindowsPath}");
-        }
-        sb.AppendLine("------------------------------------------------------------------------");
-        sb.AppendLine("   Visual C++ Runtimes        -> ..\\Runtimes\\Visual-C-Runtimes-All-in-One-Jul-2025\\install_all.bat");
-        sb.AppendLine("   Microsoft Edge             -> Определяется автоматически в Windows (тип System)");
-        sb.AppendLine("   Скрипты                    -> ..\\Scripts\\");
-        sb.AppendLine();
-        sb.AppendLine("5. БЕЗОПАСНОСТЬ");
+        sb.AppendLine("6. БЕЗОПАСНОСТЬ");
         sb.AppendLine("   • Удаление карточки в лаунчере НЕ удаляет файлы программы с диска.");
-        sb.AppendLine("   • Скачанные установщики НИКОГДА не запускаются автоматически без вашего согласия.");
-        sb.AppendLine("   • Все программы по умолчанию запускаются без прав администратора (runAsAdmin: false).");
-        sb.AppendLine("   • Не указывайте абсолютные пути вроде G:\\Programs\\... — используйте ../Programs/...");
+        sb.AppendLine("   • Не используйте абсолютные пути (G:\\...). Используйте относительные ../Programs/...");
         sb.AppendLine("========================================================================");
         return sb.ToString();
     }

@@ -121,7 +121,7 @@
       "githubRepo": "telegramdesktop/tdesktop",
       "wingetId": "Telegram.TelegramDesktop",
       "hasPortableVersion": true,
-      "distributionNote": "Официальная GPLv3 Portable ZIP-версия (tportable-x64.*.zip / td-portable) на GitHub Releases. Распакуйте Telegram.exe в Shared\\Network\\Telegram\\Portable\\.",
+      "distributionNote": "Официальная GPLv3 Portable ZIP-версия (tportable-x64.*.zip / td-portable) на GitHub Releases. Распакуйте Telegram.exe в Programs\\Communication\\Telegram\\Portable\\.",
       "fallbackDownloadUrls": [
         "https://telegram.org/dl/desktop/win64"
       ],
