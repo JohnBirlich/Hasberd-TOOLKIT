@@ -193,8 +193,8 @@ public static class LocalizationService
                 if (headered.Header is string header) TranslateProperty(headered, HeaderedContentControl.HeaderProperty, header);
                 if (headered.Content is string content) TranslateProperty(headered, ContentControl.ContentProperty, content);
                 break;
-            case ContentControl contentControl when contentControl.Content is string content:
-                TranslateProperty(contentControl, ContentControl.ContentProperty, content);
+            case ContentControl contentControl when contentControl.Content is string controlContent:
+                TranslateProperty(contentControl, ContentControl.ContentProperty, controlContent);
                 break;
         }
 
@@ -241,7 +241,7 @@ public static class LocalizationService
             saved.Values[property] = original;
         }
 
-        string translated = IsEnglish && English.TryGetValue(original, out string? english) ? english : original;
+        string translated = Translate(original);
         if (!string.Equals(current, translated, StringComparison.Ordinal))
         {
             target.SetCurrentValue(property, translated);
