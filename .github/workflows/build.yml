@@ -130,11 +130,14 @@ jobs:
           New-Item -ItemType Directory -Force -Path $diagnosticDir | Out-Null
           $stdoutPath = Join-Path $diagnosticDir "stdout.txt"
           $stderrPath = Join-Path $diagnosticDir "stderr.txt"
+          $tracePath = Join-Path $diagnosticDir "startup-trace.txt"
+          "Smoke-test script started for $exe" | Set-Content -Path $tracePath -Encoding UTF8
           $process = $null
           $deadline = [DateTime]::UtcNow.AddSeconds(20)
           $windowReady = $false
           try {
             $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+            "Process launched; PID=$($process.Id)" | Add-Content -Path $tracePath -Encoding UTF8
             while ([DateTime]::UtcNow -lt $deadline) {
               $process.Refresh()
               if ($process.HasExited) { break }
@@ -162,6 +165,7 @@ jobs:
               $failure = "Published app stayed alive but created no expected main window within 20 seconds (handle=$($process.MainWindowHandle), title='$($process.MainWindowTitle)')."
             }
             if ($failure) {
+              "Startup check failed: $failure" | Add-Content -Path $tracePath -Encoding UTF8
               Write-Host "::error::$failure"
               $diagnostics = @(
                 "### WPF startup smoke test failed"
@@ -169,7 +173,7 @@ jobs:
                 "- Executable: $exe"
                 "- Failure: $failure"
               )
-              foreach ($capture in @($stdoutPath, $stderrPath)) {
+              foreach ($capture in @($tracePath, $stdoutPath, $stderrPath, (Join-Path $diagnosticDir "startup-exception.txt"))) {
                 if (Test-Path $capture) {
                   $captureText = Get-Content $capture -Raw
                   if ($captureText) { $diagnostics += "`n```text`n$capture`n$captureText`n```" }
@@ -193,6 +197,9 @@ jobs:
             Write-Host "Published WPF app created its Luma-ToolKit main window successfully."
           }
           catch {
+            $exceptionText = ($_ | Out-String).Trim()
+            $exceptionText | Set-Content -Path (Join-Path $diagnosticDir "startup-exception.txt") -Encoding UTF8
+            "PowerShell exception: $exceptionText" | Add-Content -Path $tracePath -Encoding UTF8
             $detail = $_.Exception.ToString() -replace '[\r\n]+', ' '
             Write-Host "::error::WPF startup smoke exception: $detail"
             throw
