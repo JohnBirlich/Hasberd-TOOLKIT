@@ -85,7 +85,7 @@ public sealed class ProgramsStructureServiceTests : IDisposable
         Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Communication", "Telegram", "Portable")));
         Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Archives", "WinRAR", "Installer")));
         Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "BootTools", "Rufus", "Portable")));
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Diagnostics", "HWiNFO", "Portable")));
+        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Diagnostics", "HWiNFO", "Installer")));
         Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Development", "VSCode", "Installer")));
         Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Utilities", "MyCustomTool", "Portable")));
         Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Runtimes", "Visual-C-Runtimes-All-in-One-Jul-2025")));

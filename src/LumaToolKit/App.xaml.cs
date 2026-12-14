@@ -20,6 +20,10 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Ensure WPF uses Russian language metrics/font fallback consistently.
+        FrameworkElement.LanguageProperty.OverrideMetadata(
+            typeof(FrameworkElement),
+            new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage("ru-RU")));
         base.OnStartup(e);
 
         var pathService = new PortablePathService();

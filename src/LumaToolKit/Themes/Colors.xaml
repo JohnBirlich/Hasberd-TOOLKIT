@@ -187,8 +187,19 @@
     <SolidColorBrush x:Key="BrushBadgeAdvancedFg" Color="#C084FC" />
 
     <!-- Font Families -->
-    <FontFamily x:Key="AppFontFamily">Segoe UI Variable Text, Segoe UI, Arial</FontFamily>
-    <FontFamily x:Key="AppDisplayFontFamily">Segoe UI Variable Display, Segoe UI, Arial</FontFamily>
+    <!-- Cyrillic-safe font stack: Segoe UI first guarantees correct Russian glyphs on Win10/11. -->
+    <FontFamily x:Key="AppFontFamily">Segoe UI, Segoe UI Variable Text, Tahoma, Arial</FontFamily>
+    <FontFamily x:Key="AppDisplayFontFamily">Segoe UI, Segoe UI Variable Display, Tahoma, Arial</FontFamily>
     <FontFamily x:Key="AppMonoFontFamily">Cascadia Code, Consolas, Courier New</FontFamily>
+
+    <!-- Glass overlay resources (overridden by ThemeService for light/liquid-glass themes) -->
+    <LinearGradientBrush x:Key="BrushGlassHighlight" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#18FFFFFF" Offset="0.0" />
+        <GradientStop Color="#00FFFFFF" Offset="1.0" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrushGlassBorder" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#30FFFFFF" Offset="0.0" />
+        <GradientStop Color="#10FFFFFF" Offset="1.0" />
+    </LinearGradientBrush>
 
 </ResourceDictionary>

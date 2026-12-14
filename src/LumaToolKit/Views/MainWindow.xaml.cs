@@ -118,8 +118,12 @@ public partial class MainWindow : Window
 
     private void OnMainWindowLoaded(object sender, RoutedEventArgs e)
     {
-        _viewModel.Initialize();
         _usbPollTimer.Start();
+        // Let the window render first, then run heavy initialization.
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            _viewModel.Initialize();
+        }), DispatcherPriority.Loaded);
     }
 
     private void RestoreSavedWindowBounds(LauncherSettings settings)

@@ -1250,10 +1250,21 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         if (_settings.AutoCheckDrivesForPrograms)
         {
-            RunMultiDriveProgramsAudit(
-                autoCreate: _settings.AutoCreateMissingSubfolders,
-                showToast: false,
-                autoActivateIfLauncherMissing: true);
+            // Defer drive audit so the first UI frame renders without blocking.
+            System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                try
+                {
+                    RunMultiDriveProgramsAudit(
+                        autoCreate: _settings.AutoCreateMissingSubfolders,
+                        showToast: false,
+                        autoActivateIfLauncherMissing: true);
+                }
+                catch (Exception ex)
+                {
+                    _logger.Warn("Startup", $"Отложенная проверка структуры дисков завершилась ошибкой: {ex.Message}");
+                }
+            }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         }
     }
 
@@ -1447,7 +1458,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             if (!stillExists)
             {
                 SaveCurrentProfileStateToSettings();
-                ActiveProfileKey = ProfileKeys.NormalizeFilter(_profilesConfig.DefaultProfile);
+                // Fall back to "All" so the full catalog remains visible.
+                ActiveProfileKey = ProfileKeys.All;
                 _settings.ActiveProfile = ActiveProfileKey;
                 ApplyActiveProfileState();
             }

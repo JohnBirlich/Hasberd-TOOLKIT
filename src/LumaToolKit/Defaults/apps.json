@@ -99,14 +99,14 @@
       "id": "qbittorrent",
       "name": "qBittorrent",
       "description": "Свободный торрент-клиент с открытым исходным кодом без рекламы.",
-      "category": "P2P",
+      "category": "Network",
       "profiles": [
         "Basic",
         "Advanced"
       ],
       "programType": "Installer",
-      "path": "../Programs/P2P/qBittorrent/Installer/qbittorrent_x64_setup.exe",
-      "mainExecutable": "../Programs/P2P/qBittorrent/Installer/qbittorrent_x64_setup.exe",
+      "path": "../Programs/Network/qBittorrent/Installer/qbittorrent_x64_setup.exe",
+      "mainExecutable": "../Programs/Network/qBittorrent/Installer/qbittorrent_x64_setup.exe",
       "additionalExecutables": [],
       "arguments": "",
       "silentArguments": "/S",
@@ -133,9 +133,9 @@
         "Basic",
         "Advanced"
       ],
-      "programType": "Portable",
-      "path": "../Programs/SystemTools/MemReduct/Portable/memreduct.exe",
-      "mainExecutable": "../Programs/SystemTools/MemReduct/Portable/memreduct.exe",
+      "programType": "Installer",
+      "path": "../Programs/SystemTools/MemReduct/Installer/memreduct.exe",
+      "mainExecutable": "../Programs/SystemTools/MemReduct/Installer/memreduct.exe",
       "additionalExecutables": [],
       "arguments": "",
       "silentArguments": "",
@@ -429,13 +429,13 @@
       "id": "happ",
       "name": "Happ",
       "description": "Сетевой прокси-клиент Happ для повседневной работы.",
-      "category": "Utilities",
+      "category": "Network",
       "profiles": [
         "Basic"
       ],
       "programType": "Installer",
-      "path": "../Programs/Utilities/Happ/Installer/setup-Happ.x64.exe",
-      "mainExecutable": "../Programs/Utilities/Happ/Installer/setup-Happ.x64.exe",
+      "path": "../Programs/Network/Happ/Installer/setup-Happ.x64.exe",
+      "mainExecutable": "../Programs/Network/Happ/Installer/setup-Happ.x64.exe",
       "additionalExecutables": [],
       "arguments": "",
       "silentArguments": "",
@@ -570,8 +570,8 @@
         "Advanced"
       ],
       "programType": "Installer",
-      "path": "../Programs/Network/Happ/Installer/setup-Happ.x64.exe",
-      "mainExecutable": "../Programs/Network/Happ/Installer/setup-Happ.x64.exe",
+      "path": "../Programs/Network/Happ-Setup/Installer/setup-Happ.x64.exe",
+      "mainExecutable": "../Programs/Network/Happ-Setup/Installer/setup-Happ.x64.exe",
       "additionalExecutables": [],
       "arguments": "",
       "silentArguments": "",
@@ -626,9 +626,9 @@
       "profiles": [
         "Advanced"
       ],
-      "programType": "Package",
-      "path": "../Programs/DriverManagement/DDU/Portable/Display Driver Uninstaller.exe",
-      "mainExecutable": "../Programs/DriverManagement/DDU/Portable/Display Driver Uninstaller.exe",
+      "programType": "Installer",
+      "path": "../Programs/DriverManagement/DDU/Installer/Display Driver Uninstaller.exe",
+      "mainExecutable": "../Programs/DriverManagement/DDU/Installer/Display Driver Uninstaller.exe",
       "additionalExecutables": [],
       "arguments": "",
       "silentArguments": "",
@@ -712,9 +712,9 @@
       "profiles": [
         "Advanced"
       ],
-      "programType": "Portable",
-      "path": "../Programs/FileTransfer/WinSCP/Portable/WinSCP.exe",
-      "mainExecutable": "../Programs/FileTransfer/WinSCP/Portable/WinSCP.exe",
+      "programType": "Installer",
+      "path": "../Programs/FileTransfer/WinSCP/Installer/WinSCP-Setup.exe",
+      "mainExecutable": "../Programs/FileTransfer/WinSCP/Installer/WinSCP-Setup.exe",
       "additionalExecutables": [],
       "arguments": "",
       "silentArguments": "",
@@ -763,13 +763,13 @@
       "id": "crystaldiskinfo",
       "name": "CrystalDiskInfo",
       "description": "Диагностика состояния SMART, износа и температуры HDD/SSD/NVMe.",
-      "category": "Storage",
+      "category": "Diagnostics",
       "profiles": [
         "Advanced"
       ],
-      "programType": "Portable",
-      "path": "../Programs/Storage/CrystalDiskInfo/Portable/DiskInfo64.exe",
-      "mainExecutable": "../Programs/Storage/CrystalDiskInfo/Portable/DiskInfo64.exe",
+      "programType": "Installer",
+      "path": "../Programs/Diagnostics/CrystalDiskInfo/Installer/DiskInfo64.exe",
+      "mainExecutable": "../Programs/Diagnostics/CrystalDiskInfo/Installer/DiskInfo64.exe",
       "additionalExecutables": [],
       "arguments": "",
       "silentArguments": "",
@@ -851,9 +851,9 @@
       "profiles": [
         "Advanced"
       ],
-      "programType": "Portable",
-      "path": "../Programs/Diagnostics/Speccy/Portable/Speccy64.exe",
-      "mainExecutable": "../Programs/Diagnostics/Speccy/Portable/Speccy64.exe",
+      "programType": "Installer",
+      "path": "../Programs/Diagnostics/Speccy/Installer/spsetup.exe",
+      "mainExecutable": "../Programs/Diagnostics/Speccy/Installer/spsetup.exe",
       "additionalExecutables": [],
       "arguments": "",
       "silentArguments": "",
@@ -987,9 +987,9 @@
       "profiles": [
         "Advanced"
       ],
-      "programType": "Portable",
-      "path": "../Programs/Diagnostics/CPU-Z/Portable/cpuz_x64.exe",
-      "mainExecutable": "../Programs/Diagnostics/CPU-Z/Portable/cpuz_x64.exe",
+      "programType": "Installer",
+      "path": "../Programs/Diagnostics/CPU-Z/Installer/cpu-z.exe",
+      "mainExecutable": "../Programs/Diagnostics/CPU-Z/Installer/cpu-z.exe",
       "additionalExecutables": [],
       "arguments": "",
       "silentArguments": "",
@@ -1015,9 +1015,9 @@
       "profiles": [
         "Advanced"
       ],
-      "programType": "Portable",
-      "path": "../Programs/Diagnostics/HWiNFO/Portable/HWiNFO64.exe",
-      "mainExecutable": "../Programs/Diagnostics/HWiNFO/Portable/HWiNFO64.exe",
+      "programType": "Installer",
+      "path": "../Programs/Diagnostics/HWiNFO/Installer/HWiNFO.exe",
+      "mainExecutable": "../Programs/Diagnostics/HWiNFO/Installer/HWiNFO.exe",
       "additionalExecutables": [],
       "arguments": "",
       "silentArguments": "",
@@ -1043,9 +1043,9 @@
       "profiles": [
         "Advanced"
       ],
-      "programType": "Portable",
-      "path": "../Programs/Recovery/Recuva/Portable/recuva64.exe",
-      "mainExecutable": "../Programs/Recovery/Recuva/Portable/recuva64.exe",
+      "programType": "Installer",
+      "path": "../Programs/Recovery/Recuva/Installer/rcsetup.exe",
+      "mainExecutable": "../Programs/Recovery/Recuva/Installer/rcsetup.exe",
       "additionalExecutables": [],
       "arguments": "",
       "silentArguments": "",
@@ -1287,9 +1287,9 @@
       "profiles": [
         "Advanced"
       ],
-      "programType": "Portable",
-      "path": "../Programs/Benchmarks/OCCT/Portable/OCCT.exe",
-      "mainExecutable": "../Programs/Benchmarks/OCCT/Portable/OCCT.exe",
+      "programType": "Installer",
+      "path": "../Programs/Benchmarks/OCCT/Installer/OCCT.exe",
+      "mainExecutable": "../Programs/Benchmarks/OCCT/Installer/OCCT.exe",
       "additionalExecutables": [],
       "arguments": "",
       "silentArguments": "",
