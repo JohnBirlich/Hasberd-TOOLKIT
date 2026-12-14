@@ -297,6 +297,7 @@ public static class LocalizationService
         ["Установлен"] = "Installed",
         ["Требуется обновление"] = "Update available",
         ["Файл не найден"] = "File not found",
+        ["Открыть пакет"] = "Open package", ["Не найден"] = "Not found", ["Нет файла"] = "No file", ["Нет пакета"] = "No package",
         ["Встроен в Windows"] = "Built into Windows",
         ["Не найден в Windows"] = "Not found in Windows",
         ["Неизвестно"] = "Unknown",
@@ -484,7 +485,62 @@ public static class LocalizationService
         ["Проверить SHA-256 и подпись локального файла"] = "Verify local file SHA-256 and signature",
         ["Системные параметры Windows. Применяются по нажатию, резервная копия сохраняется автоматически."] = "Windows system settings. Changes are applied only when clicked, and a backup is saved automatically.",
         ["Скачать только отсутствующие на флешке из отмеченных приложений без немедленного запуска установки."] = "Download only the selected apps missing from USB without starting their installation.",
-        ["Файлы внутри пакета"] = "Files in package"
+        ["Файлы внутри пакета"] = "Files in package",
+        ["Пакет Microsoft Office Professional Plus (сохраняйте всю папку пакета с DLL и конфигурацией). Пользовательский файл (лицензионный пакет пользователя)."] = "Microsoft Office Professional Plus bundle (keep the entire folder with its DLLs and configuration). User-supplied licensed package.",
+        ["Удалённый рабочий стол и дистанционный доступ StarDesk Remote. Пользовательский файл (добавляется на USB вручную)."] = "StarDesk Remote desktop and remote access. User-supplied files must be copied to USB manually.",
+        ["Игровой клиент и библиотека Steam (Valve)."] = "Steam game client and library by Valve.",
+        ["Свободный торрент-клиент с открытым исходным кодом без рекламы."] = "Free, open-source BitTorrent client with no ads.",
+        ["Лёгкая утилита мониторинга и очистки системного кэша ОЗУ."] = "Lightweight utility for monitoring and clearing the system memory cache.",
+        ["Быстрый мессенджер Telegram Desktop (портативная версия или установщик)."] = "Fast Telegram Desktop messenger (portable version or installer).",
+        ["Яндекс Браузер на базе Chromium с защитой Protect."] = "Yandex Browser, based on Chromium and featuring Protect security.",
+        ["Свободный браузер Mozilla Firefox с усиленной защитой приватности."] = "Free Mozilla Firefox browser with enhanced privacy protection.",
+        ["Приватный браузер DuckDuckGo для Windows с блокировкой трекеров."] = "DuckDuckGo privacy browser for Windows with tracker blocking.",
+        ["Браузер для анонимного доступа через сеть Tor."] = "Browser for anonymous access through the Tor network.",
+        ["Быстрый Chromium-браузер со встроенной защитой Brave Shields."] = "Fast Chromium browser with built-in Brave Shields protection.",
+        ["Браузер Google Chrome (автономный или онлайн-установщик)."] = "Google Chrome browser (offline or online installer).",
+        ["Встроенный системный браузер Windows 10/11 (определяется автоматически)."] = "Built-in Windows 10/11 browser (detected automatically).",
+        ["Архиватор WinRAR для форматов RAR, ZIP, 7Z и других архивов."] = "WinRAR archiver for RAR, ZIP, 7Z, and other archive formats.",
+        ["Сетевой прокси-клиент Happ для повседневной работы."] = "Happ proxy client for everyday networking.",
+        ["Комплект Microsoft Visual C++ Redistributable All-in-One (Jul 2025) — запуск install_all.bat из собственной папки после просмотра. Пользовательский скрипт install_all.bat (добавляется на USB вручную)."] = "Microsoft Visual C++ Redistributable All-in-One (July 2025). Review install_all.bat, then run it from its folder. The user-supplied script must be copied to USB manually.",
+        ["Портативная утилита для форматирования и создания загрузочных USB-накопителей."] = "Portable utility for formatting USB drives and creating bootable media.",
+        ["Минималистичная портативная утилита записи и повтора действий мыши и клавиатуры."] = "Minimal portable utility for recording and replaying mouse and keyboard actions.",
+        ["Редактор исходного кода Visual Studio Code (Microsoft)."] = "Visual Studio Code source code editor by Microsoft.",
+        ["Установщик Happ Desktop x64 для продвинутой сетевой настройки."] = "Happ Desktop x64 installer for advanced network configuration.",
+        ["Менеджер приложений Android для Windows через ADB."] = "Android app manager for Windows using ADB.",
+        ["Display Driver Uninstaller — чистое удаление драйверов видеокарт NVIDIA/AMD/Intel."] = "Display Driver Uninstaller cleanly removes NVIDIA, AMD, and Intel graphics drivers.",
+        ["Мониторинг, управление вентиляторами и настройка видеокарты."] = "GPU monitoring, fan control, and graphics card tuning.",
+        ["Мощный диспетчер задач, анализ процессов, служб, потоков и сетевой активности. Официально переименован в System Informer (systeminformer.com)."] = "Powerful task manager for analyzing processes, services, threads, and network activity. Renamed to System Informer (systeminformer.com).",
+        ["Графический клиент SFTP, FTP, WebDAV, S3 и SCP для Windows."] = "Graphical Windows client for SFTP, FTP, WebDAV, S3, and SCP.",
+        ["Просмотр и тонкая настройка профилей драйвера NVIDIA."] = "View and fine-tune NVIDIA driver profiles.",
+        ["Диагностика состояния SMART, износа и температуры HDD/SSD/NVMe."] = "Check SMART health, wear, and temperature for HDDs, SSDs, and NVMe drives.",
+        ["Удаление программ с поиском остаточных файлов и ключей (сохраняйте комплект целиком)."] = "Uninstalls programs and searches for leftover files and registry keys (keep the complete package).",
+        ["Двухпанельный файловый менеджер (сохраняйте плагины, DLL и wincmd.ini)."] = "Dual-pane file manager (keep its plugins, DLLs, and wincmd.ini).",
+        ["Сводная информация о комплектующих и датчиках ПК."] = "Summary of PC components and sensors.",
+        ["Быстрая проверка USB-флешек на поддельный объём (GRC)."] = "Quickly test USB flash drives for counterfeit capacity (GRC).",
+        ["Полная проверка реального объёма и битых блоков USB/SD-накопителей."] = "Verify the actual capacity of USB/SD drives and detect bad blocks.",
+        ["Графический стресс-тест и бенчмарк Unigine Heaven."] = "Unigine Heaven graphics stress test and benchmark.",
+        ["Подробная диагностика и сенсоры видеокарты (TechPowerUp)."] = "Detailed GPU diagnostics and sensors (TechPowerUp).",
+        ["Диагностика процессора, материнской платы, таймингов ОЗУ и кэша (CPUID)."] = "Diagnose the CPU, motherboard, memory timings, and cache (CPUID).",
+        ["Глубокий аппаратный анализ, логирование датчиков и мониторинг системы."] = "In-depth hardware analysis, sensor logging, and system monitoring.",
+        ["Восстановление случайно удалённых файлов с дисков и USB-карт."] = "Recover accidentally deleted files from drives and USB cards.",
+        ["Классический графический бенчмарк DirectX 11 (Futuremark / UL)."] = "Classic DirectX 11 graphics benchmark (Futuremark / UL).",
+        ["Лечащая утилита Dr.Web CureIt! для разовой антивирусной проверки (требует свежей загрузки с сайта)."] = "Dr.Web CureIt! on-demand antivirus scanner (download the latest copy from the website before use).",
+        ["База знаний и редактор локальных Markdown-заметок Obsidian."] = "Obsidian knowledge base and local Markdown note editor.",
+        ["Свободный кроссплатформенный клиент FTP, FTPS и SFTP."] = "Free cross-platform FTP, FTPS, and SFTP client.",
+        ["Платформа модов и тонкой настройки интерфейса и поведения Windows 10/11."] = "Modding platform for customizing the interface and behavior of Windows 10/11.",
+        ["Гипервизор для запуска виртуальных машин Windows, Linux и тестовых образов."] = "Hypervisor for running Windows and Linux virtual machines and test images.",
+        ["Диагностика, тестирование поверхности, S.M.A.R.T. и обслуживание HDD/SSD/NVMe накопителей."] = "Drive diagnostics, surface testing, S.M.A.R.T. monitoring, and maintenance for HDDs, SSDs, and NVMe drives.",
+        ["Полная диагностика оборудования, датчиков, кэша/памяти и стресс-тест стабильности ПК (официальная пробная/лицензионная версия)."] = "Comprehensive hardware, sensor, cache, and memory diagnostics plus PC stability stress tests (official trial/licensed edition).",
+        ["Комплексный стресс-тест CPU, GPU, VRAM, RAM и блока питания с мониторингом ошибок (OCCT Personal)."] = "Comprehensive CPU, GPU, VRAM, RAM, and power supply stress test with error monitoring (OCCT Personal).",
+        ["Официальная утилита Passcovery для восстановления паролей PDF-документов с ускорением на GPU (коммерческое ПО)."] = "Official Passcovery utility for recovering PDF document passwords with GPU acceleration (commercial software).",
+        ["Официальная утилита Passcovery для восстановления паролей ZIP-архивов с ускорением на CPU/GPU (коммерческое ПО)."] = "Official Passcovery utility for recovering ZIP archive passwords with CPU/GPU acceleration (commercial software).",
+        ["Универсальный официальный пакет Passcovery для восстановления паролей Office, PDF, ZIP/RAR и резервных копий."] = "Official Passcovery suite for recovering passwords from Office, PDF, ZIP/RAR files, and backups.",
+        ["Эмулятор Android для Windows от NetEase с аппаратным ускорением и высокой частотой кадров."] = "NetEase Android emulator for Windows with hardware acceleration and high frame rates.",
+        ["Лёгкий портативный WebSocket-прокси для стабильного подключения Telegram Desktop (GitHub Flowseal/tg-ws-proxy)."] = "Lightweight portable WebSocket proxy for reliable Telegram Desktop connectivity (GitHub Flowseal/tg-ws-proxy).",
+        ["Свободная программа для записи экрана, захвата видео и онлайн-трансляций."] = "Free software for screen recording, video capture, and live streaming.",
+        ["Свободный видеоконвертер и транскодер с поддержкой NVENC, QSV, VCN, x264, x265 и AV1."] = "Free video converter and transcoder supporting NVENC, QSV, VCN, x264, x265, and AV1.",
+        ["Кроссплатформенный бенчмарк производительности CPU (и GPU в 2024+) от Maxon."] = "Cross-platform CPU (and, since 2024, GPU) performance benchmark by Maxon.",
+        ["Инструмент для создания мультизагрузочной USB-флешки с ISO/WIM/IMG/VHD(x)/EFI."] = "Tool for creating multiboot USB drives with ISO/WIM/IMG/VHD(x)/EFI files."
     };
 
     private static string _language = "ru-RU";
@@ -522,6 +578,78 @@ public static class LocalizationService
         Match catalogCount = Regex.Match(russianText, @"^Показано (\d+) из (\d+) программ профиля (.+)$");
         if (catalogCount.Success)
             return $"Showing {catalogCount.Groups[1].Value} of {catalogCount.Groups[2].Value} apps in profile {catalogCount.Groups[3].Value}";
+
+        Match cardTooltip = Regex.Match(russianText, @"^Файл не найден: (.+)$");
+        if (cardTooltip.Success) return $"File not found: {cardTooltip.Groups[1].Value}";
+        cardTooltip = Regex.Match(russianText, @"^Запустить встроенный в Windows «(.+)»$");
+        if (cardTooltip.Success) return $"Launch built-in Windows app “{cardTooltip.Groups[1].Value}”";
+        cardTooltip = Regex.Match(russianText, @"^Запустить «(.+)» от имени администратора$");
+        if (cardTooltip.Success) return $"Run “{cardTooltip.Groups[1].Value}” as administrator";
+        cardTooltip = Regex.Match(russianText, @"^Запустить «(.+)» \((.+)\)$");
+        if (cardTooltip.Success) return $"Launch “{cardTooltip.Groups[1].Value}” ({cardTooltip.Groups[2].Value})";
+        Match argsTooltip = Regex.Match(russianText, @"^Аргументы запуска: (.*)$");
+        if (argsTooltip.Success) return $"Launch arguments: {argsTooltip.Groups[1].Value}";
+
+        Match toast = Regex.Match(russianText, @"^Добавлено в очередь: (.+)$");
+        if (toast.Success) return $"Added to queue: {toast.Groups[1].Value}";
+        toast = Regex.Match(russianText, @"^«(.+)» уже находится в очереди\.$");
+        if (toast.Success) return $"{toast.Groups[1].Value} is already in the queue.";
+        toast = Regex.Match(russianText, @"^Не удалось открыть папку (.+)\.$");
+        if (toast.Success) return $"Could not open folder {toast.Groups[1].Value}.";
+        toast = Regex.Match(russianText, @"^Активное хранилище: (.+)$");
+        if (toast.Success) return $"Active storage: {toast.Groups[1].Value}";
+        toast = Regex.Match(russianText, @"^Ошибка чтения выбранного диска: (.+)$");
+        if (toast.Success) return $"Error reading the selected drive: {toast.Groups[1].Value}";
+        toast = Regex.Match(russianText, @"^Ошибка онлайн-поиска: (.+)$");
+        if (toast.Success) return $"Online search error: {toast.Groups[1].Value}";
+        toast = Regex.Match(russianText, @"^Обновлено: (\d+) из (\d+) доступно \((.+)\)\.$");
+        if (toast.Success) return $"Updated: {toast.Groups[1].Value} of {toast.Groups[2].Value} available ({toast.Groups[3].Value}).";
+        toast = Regex.Match(russianText, @"^На дисках с Programs/ автоматически создано недостающих папок: (\d+)\.$");
+        if (toast.Success) return $"Created {toast.Groups[1].Value} missing folders on drives with Programs/.";
+        toast = Regex.Match(russianText, @"^Возвращено хранилище USB рядом с Luma-ToolKit\.exe: (.+)$");
+        if (toast.Success) return $"Switched back to USB storage beside Luma-ToolKit.exe: {toast.Groups[1].Value}";
+        toast = Regex.Match(russianText, @"^«(.+)» уже есть в каталоге apps\.json\.$");
+        if (toast.Success) return $"“{toast.Groups[1].Value}” is already in apps.json.";
+        toast = Regex.Match(russianText, @"^Добавлено в каталог и sources\.json: (.+)$");
+        if (toast.Success) return $"Added to the catalog and sources.json: {toast.Groups[1].Value}";
+        toast = Regex.Match(russianText, @"^«(.+)» добавлено в каталог!$");
+        if (toast.Success) return $"“{toast.Groups[1].Value}” added to the catalog!";
+        toast = Regex.Match(russianText, @"^Запуск «(.+)» уже выполняется\.\.\.$");
+        if (toast.Success) return $"“{toast.Groups[1].Value}” is already running...";
+        toast = Regex.Match(russianText, @"^Запуск (.+)\.\.\.$");
+        if (toast.Success) return $"Launching {toast.Groups[1].Value}...";
+        toast = Regex.Match(russianText, @"^Скопировано: (.+)$");
+        if (toast.Success) return $"Copied: {toast.Groups[1].Value}";
+        toast = Regex.Match(russianText, @"^Добавлено: (.+)$");
+        if (toast.Success) return $"Added: {toast.Groups[1].Value}";
+        toast = Regex.Match(russianText, @"^Сохранено: (.+)$");
+        if (toast.Success) return $"Saved: {toast.Groups[1].Value}";
+        toast = Regex.Match(russianText, @"^Удалено из каталога: (.+) \(файлы сохранены\)$");
+        if (toast.Success) return $"Removed from catalog: {toast.Groups[1].Value} (files kept)";
+        toast = Regex.Match(russianText, @"^Добавлено программ: (\d+)$");
+        if (toast.Success) return $"Apps added: {toast.Groups[1].Value}";
+        toast = Regex.Match(russianText, @"^Очередь остановится после текущего установщика \(активный процесс не прерывается\)\.$");
+        if (toast.Success) return "The queue will stop after the current installer (the active process will not be interrupted).";
+        toast = Regex.Match(russianText, @"^«(.+)» возвращена в очередь для повтора\.$");
+        if (toast.Success) return $"“{toast.Groups[1].Value}” has been returned to the queue for retry.";
+        toast = Regex.Match(russianText, @"^Ошибка: (.+)$");
+        if (toast.Success) return $"Error: {toast.Groups[1].Value}";
+        toast = Regex.Match(russianText, @"^Применено: (.+)$");
+        if (toast.Success) return $"Applied: {toast.Groups[1].Value}";
+        toast = Regex.Match(russianText, @"^Восстановлено: (.+)$");
+        if (toast.Success) return $"Restored: {toast.Groups[1].Value}";
+        toast = Regex.Match(russianText, @"^Ошибка отката: (.+)$");
+        if (toast.Success) return $"Rollback error: {toast.Groups[1].Value}";
+        toast = Regex.Match(russianText, @"^Ошибка применения твика\.$");
+        if (toast.Success) return "Failed to apply tweak.";
+        toast = Regex.Match(russianText, @"^Точка восстановления создана\.$");
+        if (toast.Success) return "Restore point created.";
+        toast = Regex.Match(russianText, @"^Брандмауэр включён\.$");
+        if (toast.Success) return "Firewall enabled.";
+        toast = Regex.Match(russianText, @"^Настройки сохранены в (.+)\.$");
+        if (toast.Success) return $"Settings saved to {toast.Groups[1].Value}.";
+        toast = Regex.Match(russianText, @"^Профиль «(.+)»");
+        if (toast.Success) return $"Profile “{toast.Groups[1].Value}”" + russianText[toast.Length..];
 
         Match profileBadge = Regex.Match(russianText, @"^Профиль: (.+)$");
         if (profileBadge.Success) return $"Profile: {profileBadge.Groups[1].Value}";

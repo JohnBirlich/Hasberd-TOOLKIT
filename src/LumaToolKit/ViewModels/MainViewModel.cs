@@ -4158,7 +4158,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void ShowToast(string message, string accentHex = "#8B5CF6")
     {
-        ToastMessage = message;
+        ToastMessage = LocalizationService.Translate(message);
         ToastAccentHex = accentHex;
         IsToastVisible = true;
         _toastTimer.Stop();
