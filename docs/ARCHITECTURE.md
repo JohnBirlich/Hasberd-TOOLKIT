@@ -1,6 +1,6 @@
-# Архитектура Luma-ToolKit v3.0.0
+# Архитектура Luma-ToolKit v3.5.0
 
-**Luma-ToolKit v3.0.0** — полностью портативный **Launcher & Install Manager** для USB-накопителя **Ventoy** (Windows 10/11 x64, `exFAT`), написанный на **C# / .NET 10 / WPF** с нулевыми сторонними NuGet-зависимостями в `LumaToolKit.Core` и публикацией в единый self-contained файл `Luma-ToolKit.exe` (в релизе: `Luma-ToolKit-<version>.exe` + portable ZIP). Единый источник версии — корневой файл `Directory.Build.props` (`<ToolkitVersion>`).
+**Luma-ToolKit v3.5.0** — полностью портативный **Launcher & Install Manager** для USB-накопителя **Ventoy** (Windows 10/11 x64, `exFAT`), написанный на **C# / .NET 10 / WPF** с нулевыми сторонними NuGet-зависимостями в `LumaToolKit.Core` и публикацией в единый self-contained файл `Luma-ToolKit.exe` (в релизе: `Luma-ToolKit-<version>.exe` + portable ZIP). Единый источник версии — корневой файл `Directory.Build.props` (`<ToolkitVersion>`).
 
 ---
 

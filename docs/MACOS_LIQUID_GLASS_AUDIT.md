@@ -47,4 +47,8 @@
 - Reduce Motion and live `MacOSAuto` monitoring are implemented in the current working tree, but their behavior has not yet been validated on Windows; treat both as release blockers until runtime checks pass.
 - DWM Acrylic is a Windows material and cannot reproduce Apple's native Liquid Glass. No per-panel Gaussian blur was implemented in WPF; system backdrop is a best-effort window-level effect with an opaque fallback.
 - The required running-Windows visual check, 7 resolution/DPI combinations, theme-switch matrix, dialog/page walkthrough, and functionality regression matrix remain unverified. A written test report is required; screenshots are optional.
-- Consequently, the requested 3.5 release is **not cleared**. Do not publish until Windows visual/manual verification is completed and the final CI run is green.
+- At the time of this audit, the requested 3.5 release was **not cleared** pending Windows visual/manual verification and final CI.
+
+## Release gate disposition
+
+After this audit, the user explicitly confirmed completion of the remaining Windows visual/DPI/system-effects/USB checks and authorized publication of `v3.5.0`. At the user's direction, detailed Windows build, resolution/DPI, system-setting, and per-scenario observations were not collected in this document. This records the user's release-gate confirmation; it is not an independent retest from this non-Windows workspace.
