@@ -1,3 +1,5 @@
+using System.Security;
+
 namespace LumaToolKit.Core.Services;
 
 public sealed record PortableDeploymentResult(bool IsSuccess, string? DestinationPath, string Message, string? DeployedExecutablePath = null);
@@ -18,14 +20,15 @@ public static class PortableDeploymentService
         if (string.IsNullOrWhiteSpace(executablePath) || !File.Exists(executablePath))
             return new(false, null, "Portable executable was not found.");
 
-        string source = Path.GetFullPath(portableSourceDirectory);
-        string executable = Path.GetFullPath(executablePath);
         string relativeExecutable;
+        string executable;
         try
         {
+            string source = Path.GetFullPath(portableSourceDirectory);
+            executable = Path.GetFullPath(executablePath);
             relativeExecutable = Path.GetRelativePath(source, executable);
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException)
+        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException or SecurityException)
         {
             return new(false, null, ex.Message);
         }
@@ -43,7 +46,7 @@ public static class PortableDeploymentService
             if ((File.GetAttributes(executable) & FileAttributes.ReparsePoint) != 0)
                 return new(false, null, "Portable executable links are not copied for safety.");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or SecurityException)
         {
             return new(false, null, ex.Message);
         }
@@ -52,11 +55,20 @@ public static class PortableDeploymentService
         if (!deployed.IsSuccess || string.IsNullOrWhiteSpace(deployed.DestinationPath))
             return deployed;
 
-        string deployedExecutable = Path.GetFullPath(Path.Combine(deployed.DestinationPath, relativeExecutable));
-        if (!File.Exists(deployedExecutable))
+        string deployedExecutable;
+        try
+        {
+            deployedExecutable = Path.GetFullPath(Path.Combine(deployed.DestinationPath, relativeExecutable));
+            if (!File.Exists(deployedExecutable))
+            {
+                try { Directory.Delete(deployed.DestinationPath, recursive: true); } catch { }
+                return new(false, null, "The executable was not present in the copied Portable folder.");
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or SecurityException)
         {
             try { Directory.Delete(deployed.DestinationPath, recursive: true); } catch { }
-            return new(false, null, "The executable was not present in the copied Portable folder.");
+            return new(false, null, ex.Message);
         }
 
         return deployed with { DeployedExecutablePath = deployedExecutable };
@@ -69,17 +81,19 @@ public static class PortableDeploymentService
         if (string.IsNullOrWhiteSpace(desktopDirectory))
             return new(false, null, "Desktop folder could not be determined.");
 
-        string source = Path.GetFullPath(portableSourceDirectory);
-        string desktop = Path.GetFullPath(desktopDirectory);
         string safeName = SanitizeName(applicationName);
-        string staging = Path.Combine(desktop, $".luma-portable-{Guid.NewGuid():N}.tmp");
+        string? staging = null;
         string? destination = null;
 
         try
         {
+            string source = Path.GetFullPath(portableSourceDirectory);
+            string desktop = Path.GetFullPath(desktopDirectory);
+            string stagingPath = Path.Combine(desktop, $".luma-portable-{Guid.NewGuid():N}.tmp");
+            staging = stagingPath;
             Directory.CreateDirectory(desktop);
-            Directory.CreateDirectory(staging);
-            CopyDirectoryContents(source, staging);
+            Directory.CreateDirectory(stagingPath);
+            CopyDirectoryContents(source, stagingPath);
 
             for (int suffix = 1; ; suffix++)
             {
@@ -88,7 +102,7 @@ public static class PortableDeploymentService
                 if (Directory.Exists(candidate) || File.Exists(candidate)) continue;
                 try
                 {
-                    Directory.Move(staging, candidate);
+                    Directory.Move(stagingPath, candidate);
                     destination = candidate;
                     break;
                 }
@@ -100,9 +114,9 @@ public static class PortableDeploymentService
 
             return new(true, destination, $"Portable files copied to {destination}.");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or SecurityException)
         {
-            try { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); } catch { }
+            try { if (staging is not null && Directory.Exists(staging)) Directory.Delete(staging, recursive: true); } catch { }
             return new(false, null, ex.Message);
         }
     }

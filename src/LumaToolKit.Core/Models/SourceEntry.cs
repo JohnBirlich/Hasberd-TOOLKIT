@@ -154,7 +154,8 @@ public enum SignatureStatus
     UnsupportedOnPlatform = 5,
     Error = 6,
     Revoked = 7,
-    UntrustedPublisher = 8
+    UntrustedPublisher = 8,
+    RevocationStatusUnknown = 9
 }
 
 /// <summary>
@@ -174,7 +175,8 @@ public sealed record FileVerificationResult(
     string Summary,
     uint? NativeTrustCode = null,
     string? TrustDiagnostic = null,
-    bool ExpectedHashMalformed = false);
+    bool ExpectedHashMalformed = false,
+    string? ExpectedPublisher = null);
 
 /// <summary>
 /// Result of an explicit HTTP HEAD/metadata probe prior to downloading a file.

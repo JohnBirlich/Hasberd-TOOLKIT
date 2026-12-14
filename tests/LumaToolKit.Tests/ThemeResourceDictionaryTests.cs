@@ -49,10 +49,46 @@ public sealed class ThemeResourceDictionaryTests
             (string?)element.Attribute("Text") == "Браузеры и поиск");
 
         XDocument catalog = XDocument.Load(Path.Combine(RepoRoot, "src", "LumaToolKit", "Views", "Pages", "CatalogPage.xaml"));
-        Assert.True(catalog.Descendants().Count(element => element.Name.LocalName == "TextBlock" &&
-            (string?)element.Attribute("Text") == "{Binding VersionInfoText}") >= 2);
-        Assert.True(catalog.Descendants().Count(element => element.Name.LocalName == "Button" &&
-            (string?)element.Attribute("Command") == "{Binding DataContext.VerifyAppFileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}") >= 2);
+        Assert.Equal(2, catalog.Descendants().Count(element => element.Name.LocalName == "TextBlock" &&
+            (string?)element.Attribute("Text") == "{Binding VersionInfoText}"));
+        Assert.Equal(2, catalog.Descendants().Count(element => element.Name.LocalName == "Button" &&
+            (string?)element.Attribute("Command") == "{Binding DataContext.VerifyAppFileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"));
+    }
+
+    [Fact]
+    public void LaunchAuthorization_IsAsyncAndManifestUsesPerProcessElevation()
+    {
+        string mainViewModel = File.ReadAllText(Path.Combine(RepoRoot, "src", "LumaToolKit", "ViewModels", "MainViewModel.cs"));
+        Assert.Contains("await AuthorizeExecutableLaunchAsync", mainViewModel, StringComparison.Ordinal);
+        Assert.Contains("private async Task<bool> AuthorizeExecutableLaunchAsync", mainViewModel, StringComparison.Ordinal);
+        Assert.Contains("requirePublisherMatch: !string.IsNullOrWhiteSpace(expectedPublisher)", mainViewModel, StringComparison.Ordinal);
+        Assert.DoesNotContain("GetAwaiter().GetResult()", mainViewModel, StringComparison.Ordinal);
+
+        XDocument manifest = XDocument.Load(Path.Combine(RepoRoot, "src", "LumaToolKit", "app.manifest"));
+        XNamespace asmV3 = "urn:schemas-microsoft-com:asm.v3";
+        XElement requestedLevel = Assert.Single(manifest.Descendants(asmV3 + "requestedExecutionLevel"));
+        Assert.Equal("asInvoker", (string?)requestedLevel.Attribute("level"));
+        Assert.Equal("false", (string?)requestedLevel.Attribute("uiAccess"));
+
+        string launcher = File.ReadAllText(Path.Combine(RepoRoot, "src", "LumaToolKit.Core", "Services", "ProgramLauncherService.cs"));
+        Assert.Contains("Verb = elevate ? \"runas\" : string.Empty", launcher, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AuthenticodeVerification_RequiresWholeChainRevocationAndDoesNotUseCacheOnlyMode()
+    {
+        string verifier = File.ReadAllText(Path.Combine(RepoRoot, "src", "LumaToolKit.Core", "Services", "FileVerificationService.cs"));
+        Assert.Contains("fdwRevocationChecks = WtdRevokeWholeChain", verifier, StringComparison.Ordinal);
+        Assert.Contains("WtdRevocationCheckChainExcludeRoot | WtdDisableMd2AndMd4", verifier, StringComparison.Ordinal);
+        Assert.DoesNotContain("WtdCacheOnlyUrlRetrieval", verifier, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReleasePublish_EnablesReadyToRunForWindowsX64()
+    {
+        string publishScript = File.ReadAllText(Path.Combine(RepoRoot, "scripts", "publish.ps1"));
+        Assert.Contains("-p:PublishReadyToRun=true", publishScript, StringComparison.Ordinal);
+        Assert.Contains("-r win-x64", publishScript, StringComparison.Ordinal);
     }
 
     [Fact]

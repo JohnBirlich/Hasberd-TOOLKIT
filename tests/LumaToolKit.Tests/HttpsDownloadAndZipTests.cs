@@ -85,6 +85,35 @@ public sealed class HttpsDownloadAndZipTests : IDisposable
     }
 
     [Fact]
+    public async Task Download_ReturnsFailureForInvalidDestinationPathInsteadOfThrowing()
+    {
+        using var http = new HttpClient(new MockHttpHandler(req => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent("PAYLOAD"u8.ToArray()),
+            RequestMessage = req
+        }));
+        using var svc = new DownloadService(_paths, _logger, http);
+
+        DownloadResult result = await svc.DownloadFileAsync("https://download.example/tool.exe", "\0invalid.exe");
+
+        Assert.False(result.Success);
+        Assert.False(string.IsNullOrWhiteSpace(result.ErrorMessage));
+    }
+
+    [Fact]
+    public void ExtractZipSafely_ReturnsFailureForInvalidDestinationPathInsteadOfThrowing()
+    {
+        using var svc = new DownloadService(_paths, _logger);
+        string archive = Path.Combine(_tempRoot, "valid.zip");
+        using (ZipFile.Open(archive, ZipArchiveMode.Create)) { }
+
+        ZipExtractResult result = svc.ExtractZipSafely(archive, "\0invalid");
+
+        Assert.False(result.Success);
+        Assert.False(string.IsNullOrWhiteSpace(result.ErrorMessage));
+    }
+
+    [Fact]
     public async Task Download_AllowsHttpsToHttpsAndRelativeRedirects()
     {
         byte[] payload = [0x4D, 0x5A, 0x90, 0x00, 0x03, 0x00];

@@ -289,7 +289,9 @@ public sealed class InstallationQueueService : IInstallationQueueService
                     }
 
                     item.VerificationResult = verification;
-                    FileSecurityAssessment assessment = SecurityGatePolicy.Evaluate(verification);
+                    FileSecurityAssessment assessment = SecurityGatePolicy.Evaluate(
+                        verification,
+                        requirePublisherMatch: !string.IsNullOrWhiteSpace(expectedPublisher));
 
                     if (assessment.IsHardBlocked)
                     {

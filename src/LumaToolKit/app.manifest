@@ -2,7 +2,7 @@
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
   <assemblyIdentity version="2.2.1.0" name="Luma-ToolKit.app" />
 
-  <!-- Always run without elevation by default (asInvoker) -->
+  <!-- Keep the portable launcher unelevated; ProgramLauncherService requests runas only for explicitly admin-marked apps. -->
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">

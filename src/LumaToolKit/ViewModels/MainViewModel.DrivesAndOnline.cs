@@ -701,7 +701,9 @@ public sealed partial class MainViewModel
 
             bool isArchive = FileVerificationService.IsArchiveContainer(dl.SavedFilePath);
             bool badHash = verify.ExpectedHashMalformed || verify.HashMatches == false;
-            FileSecurityAssessment? directAssessment = isArchive ? null : SecurityGatePolicy.Evaluate(verify);
+            FileSecurityAssessment? directAssessment = isArchive
+                ? null
+                : SecurityGatePolicy.Evaluate(verify, requirePublisherMatch: !string.IsNullOrWhiteSpace(publisher));
 
             if (badHash || directAssessment?.IsHardBlocked == true)
             {
@@ -740,7 +742,8 @@ public sealed partial class MainViewModel
                     "Распаковать сейчас",
                     "Оставить ZIP"))
                 {
-                    ZipExtractResult exRes = _downloader.ExtractZipSafely(dl.SavedFilePath, targetFolder, deleteArchiveAfterExtract: false);
+                    ZipExtractResult exRes = await Task.Run(() =>
+                        _downloader.ExtractZipSafely(dl.SavedFilePath, targetFolder, deleteArchiveAfterExtract: false));
                     if (exRes.Success)
                     {
                         extractInfo = $"\nРаспаковано файлов: {exRes.ExtractedFileCount}.";
@@ -753,7 +756,9 @@ public sealed partial class MainViewModel
                                 finalExecutablePath,
                                 expectedSha256: null,
                                 publisher);
-                            FileSecurityAssessment innerAssessment = SecurityGatePolicy.Evaluate(innerVerify);
+                            FileSecurityAssessment innerAssessment = SecurityGatePolicy.Evaluate(
+                                innerVerify,
+                                requirePublisherMatch: !string.IsNullOrWhiteSpace(publisher));
                             if (innerAssessment.IsHardBlocked)
                             {
                                 foreach (string badExe in exRes.DiscoveredExecutables)

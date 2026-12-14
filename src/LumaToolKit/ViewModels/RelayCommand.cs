@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows.Input;
 
 namespace LumaToolKit.ViewModels;
@@ -79,12 +80,14 @@ public sealed class AsyncRelayCommand : ICommand
 {
     private readonly Func<Task> _execute;
     private readonly Func<bool>? _canExecute;
+    private readonly Action<Exception>? _onError;
     private bool _isExecuting;
 
-    public AsyncRelayCommand(Func<Task> execute, Func<bool>? canExecute = null)
+    public AsyncRelayCommand(Func<Task> execute, Func<bool>? canExecute = null, Action<Exception>? onError = null)
     {
         _execute = execute ?? throw new ArgumentNullException(nameof(execute));
         _canExecute = canExecute;
+        _onError = onError;
     }
 
     public event EventHandler? CanExecuteChanged
@@ -97,21 +100,46 @@ public sealed class AsyncRelayCommand : ICommand
 
     public async void Execute(object? parameter)
     {
-        if (!CanExecute(parameter))
-        {
-            return;
-        }
-
-        _isExecuting = true;
-        CommandManager.InvalidateRequerySuggested();
         try
         {
+            if (!CanExecute(parameter))
+            {
+                return;
+            }
+
+            _isExecuting = true;
+            CommandManager.InvalidateRequerySuggested();
             await _execute();
+        }
+        catch (Exception ex)
+        {
+            ReportExecutionFailure(ex);
         }
         finally
         {
-            _isExecuting = false;
-            CommandManager.InvalidateRequerySuggested();
+            if (_isExecuting)
+            {
+                _isExecuting = false;
+                CommandManager.InvalidateRequerySuggested();
+            }
+        }
+    }
+
+    private void ReportExecutionFailure(Exception exception)
+    {
+        if (_onError is null)
+        {
+            Trace.TraceError("Unhandled asynchronous command exception: {0}", exception);
+            return;
+        }
+
+        try
+        {
+            _onError(exception);
+        }
+        catch (Exception handlerException)
+        {
+            Trace.TraceError("Async command error handler failed: {0}; original exception: {1}", handlerException, exception);
         }
     }
 }
@@ -123,12 +151,14 @@ public sealed class AsyncRelayCommand<T> : ICommand
 {
     private readonly Func<T?, Task> _execute;
     private readonly Predicate<T?>? _canExecute;
+    private readonly Action<Exception>? _onError;
     private bool _isExecuting;
 
-    public AsyncRelayCommand(Func<T?, Task> execute, Predicate<T?>? canExecute = null)
+    public AsyncRelayCommand(Func<T?, Task> execute, Predicate<T?>? canExecute = null, Action<Exception>? onError = null)
     {
         _execute = execute ?? throw new ArgumentNullException(nameof(execute));
         _canExecute = canExecute;
+        _onError = onError;
     }
 
     public event EventHandler? CanExecuteChanged
@@ -146,22 +176,47 @@ public sealed class AsyncRelayCommand<T> : ICommand
 
     public async void Execute(object? parameter)
     {
-        if (!CanExecute(parameter))
-        {
-            return;
-        }
-
-        _isExecuting = true;
-        CommandManager.InvalidateRequerySuggested();
         try
         {
+            if (!CanExecute(parameter))
+            {
+                return;
+            }
+
+            _isExecuting = true;
+            CommandManager.InvalidateRequerySuggested();
             T? arg = parameter is T typed ? typed : default;
             await _execute(arg);
         }
+        catch (Exception ex)
+        {
+            ReportExecutionFailure(ex);
+        }
         finally
         {
-            _isExecuting = false;
-            CommandManager.InvalidateRequerySuggested();
+            if (_isExecuting)
+            {
+                _isExecuting = false;
+                CommandManager.InvalidateRequerySuggested();
+            }
+        }
+    }
+
+    private void ReportExecutionFailure(Exception exception)
+    {
+        if (_onError is null)
+        {
+            Trace.TraceError("Unhandled asynchronous command exception: {0}", exception);
+            return;
+        }
+
+        try
+        {
+            _onError(exception);
+        }
+        catch (Exception handlerException)
+        {
+            Trace.TraceError("Async command error handler failed: {0}; original exception: {1}", handlerException, exception);
         }
     }
 }

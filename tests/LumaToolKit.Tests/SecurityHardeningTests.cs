@@ -37,6 +37,9 @@ public sealed class SecurityHardeningTests : IDisposable
     [InlineData(0x800B0100u, SignatureStatus.Unsigned)]
     [InlineData(0x800B0003u, SignatureStatus.Unsigned)]
     [InlineData(0x800B010Cu, SignatureStatus.Revoked)]
+    [InlineData(0x800B010Eu, SignatureStatus.RevocationStatusUnknown)]
+    [InlineData(0x80092012u, SignatureStatus.RevocationStatusUnknown)]
+    [InlineData(0x80092013u, SignatureStatus.RevocationStatusUnknown)]
     [InlineData(0x800B0109u, SignatureStatus.UntrustedPublisher)]
     [InlineData(0x800B0111u, SignatureStatus.UntrustedPublisher)]
     [InlineData(0x80092026u, SignatureStatus.UntrustedPublisher)]
@@ -66,9 +69,10 @@ public sealed class SecurityHardeningTests : IDisposable
             bool exists = true,
             bool? hashMatch = null,
             bool? pubMatch = null,
-            bool malformed = false) =>
+            bool malformed = false,
+            string? expectedPublisher = null) =>
             new("C:\\app.exe", exists, 100, new string('A', 64), hashMatch.HasValue ? new string('A', 64) : null,
-                hashMatch, sig, "CN=Vendor", "CN=Root", pubMatch, "summary", null, null, malformed);
+                hashMatch, sig, "CN=Vendor", "CN=Root", pubMatch, "summary", null, null, malformed, expectedPublisher);
 
         // ValidTrusted + matching or absent hash -> Allowed
         Assert.Equal(ExecutionSecurityDecision.Allowed, SecurityGatePolicy.Evaluate(Make(SignatureStatus.ValidTrusted, hashMatch: true)).Decision);
@@ -77,6 +81,18 @@ public sealed class SecurityHardeningTests : IDisposable
         // ValidTrusted + publisher mismatch when required -> BlockedUntrustedPublisher
         Assert.Equal(ExecutionSecurityDecision.BlockedUntrustedPublisher,
             SecurityGatePolicy.Evaluate(Make(SignatureStatus.ValidTrusted, pubMatch: false), requirePublisherMatch: true).Decision);
+        Assert.Equal(ExecutionSecurityDecision.Allowed,
+            SecurityGatePolicy.Evaluate(Make(SignatureStatus.ValidTrusted, pubMatch: true, expectedPublisher: "Vendor")).Decision);
+        Assert.Equal(ExecutionSecurityDecision.BlockedUntrustedPublisher,
+            SecurityGatePolicy.Evaluate(Make(SignatureStatus.ValidTrusted, pubMatch: false, expectedPublisher: "Vendor")).Decision);
+        Assert.Equal(ExecutionSecurityDecision.BlockedUntrustedPublisher,
+            SecurityGatePolicy.Evaluate(Make(SignatureStatus.ValidTrusted, pubMatch: null, expectedPublisher: "Vendor")).Decision);
+        Assert.Equal(ExecutionSecurityDecision.BlockedUntrustedPublisher,
+            SecurityGatePolicy.Evaluate(Make(SignatureStatus.Unsigned, expectedPublisher: "Vendor")).Decision);
+
+        var unknownRevocation = SecurityGatePolicy.Evaluate(Make(SignatureStatus.RevocationStatusUnknown));
+        Assert.Equal(ExecutionSecurityDecision.BlockedRevocationStatusUnknown, unknownRevocation.Decision);
+        Assert.True(unknownRevocation.IsHardBlocked);
 
         // Unsigned -> RequiresUnsignedConfirmation (NOT hard-blocked, NOT immediately allowed)
         var unsigned = SecurityGatePolicy.Evaluate(Make(SignatureStatus.Unsigned));
@@ -95,6 +111,25 @@ public sealed class SecurityHardeningTests : IDisposable
         Assert.Equal(ExecutionSecurityDecision.BlockedVerificationError, SecurityGatePolicy.Evaluate(Make(SignatureStatus.NotChecked)).Decision);
         Assert.Equal(ExecutionSecurityDecision.BlockedVerificationError, SecurityGatePolicy.Evaluate(Make(SignatureStatus.UnsupportedOnPlatform)).Decision);
         Assert.Equal(ExecutionSecurityDecision.BlockedFileNotFound, SecurityGatePolicy.Evaluate(Make(SignatureStatus.FileNotFound, exists: false)).Decision);
+    }
+
+    [Theory]
+    [InlineData("CN=Example Publisher, O=Example Corp, C=US", "example corp", true)]
+    [InlineData("CN=Example Publisher, O=Example Corp, C=US", "EXAMPLE-CORP", true)]
+    [InlineData("CN=Example Publisher, O=Example Corp, C=US", "Example", true)]
+    [InlineData("CN=Example Publisher, O=Example Corp, C=US", "Example Corporation", true)]
+    [InlineData("CN=Example Publisher, O=Example Corp, C=US", "Example Software", false)]
+    [InlineData("CN=Other Publisher, O=Other Corp, C=US", "Example Corp", false)]
+    public void PublisherMatching_UsesCompleteNormalizedX500Attributes(string subject, string expectedPublisher, bool expected)
+    {
+        Assert.Equal(expected, FileVerificationService.PublisherMatchesExpected(subject, expectedPublisher));
+    }
+
+    [Fact]
+    public void PublisherMatching_ReturnsUnknownOnlyWhenNoExpectedPublisherWasConfigured()
+    {
+        Assert.Null(FileVerificationService.PublisherMatchesExpected("CN=Example", null));
+        Assert.False(FileVerificationService.PublisherMatchesExpected(null, "Example"));
     }
 
     [Fact]
@@ -177,6 +212,29 @@ public sealed class SecurityHardeningTests : IDisposable
             item.Status is InstallItemStatus.CancelledByUser or InstallItemStatus.BlockedSecurity,
             $"Expected fail-closed status, got {item.Status}: {item.StatusMessage}");
         Assert.True(File.Exists(exe));
+    }
+
+    [Fact]
+    public async Task Queue_TrustedSignatureWithWrongExpectedPublisher_IsBlockedBeforeLaunch()
+    {
+        CreateDummyExe("Shared/Utilities/Publisher/Installer/app.exe", "SIGNED-BUT-WRONG-VENDOR"u8.ToArray());
+        var runner = new RecordingRunner();
+        var expectedSource = new SourceEntry { Id = "expected-vendor", Publisher = "Expected Vendor Ltd" };
+        var queue = new InstallationQueueService(
+            _paths,
+            _availability,
+            runner,
+            _logger,
+            sourceLookup: id => id == expectedSource.Id ? expectedSource : null,
+            verification: new FixedStatusVerifier(SignatureStatus.ValidTrusted, publisherMatches: false));
+
+        var item = MakeQueueItem("vendor-app", "Vendor App", "../Programs/Shared/Utilities/Publisher/Installer/app.exe");
+        item.Entry.SourceId = expectedSource.Id;
+        await queue.ExecuteQueueAsync([item], new InstallExecutionOptions(false));
+
+        Assert.Empty(runner.Launched);
+        Assert.Equal(InstallItemStatus.BlockedSecurity, item.Status);
+        Assert.Contains("издатель", item.StatusMessage, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -501,7 +559,7 @@ public sealed class SecurityHardeningTests : IDisposable
             => fn(request);
     }
 
-    private sealed class FixedStatusVerifier(SignatureStatus status) : IFileVerificationService
+    private sealed class FixedStatusVerifier(SignatureStatus status, bool? publisherMatches = true) : IFileVerificationService
     {
         public async Task<string> ComputeSha256Async(string filePath, CancellationToken cancellationToken = default)
             => Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(filePath, cancellationToken)));
@@ -516,7 +574,10 @@ public sealed class SecurityHardeningTests : IDisposable
             bool? match = string.IsNullOrWhiteSpace(expectedSha256)
                 ? null
                 : string.Equals(sha, expectedSha256.Trim(), StringComparison.OrdinalIgnoreCase);
-            return new FileVerificationResult(filePath, true, new FileInfo(filePath).Length, sha, expectedSha256, match, status, "CN=Stub", "CN=Root", true, $"Status={status}");
+            return new FileVerificationResult(
+                filePath, true, new FileInfo(filePath).Length, sha, expectedSha256, match,
+                status, "CN=Stub", "CN=Root", publisherMatches, $"Status={status}",
+                ExpectedPublisher: expectedPublisher);
         }
     }
 

@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Security;
 using LumaToolKit.Core.Models;
 using LumaToolKit.Core.Utilities;
 
@@ -301,7 +302,7 @@ public sealed class DownloadService : IDownloadService, IDisposable
             _logger.Warn("Download", $"Таймаут загрузки: {uri}");
             return new DownloadResult(false, false, null, 0, "Превышено время ожидания ответа сервера (таймаут).");
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or SecurityException)
         {
             _logger.Error("Download", $"Ошибка загрузки {uri}: {ex.Message}", ex);
             return new DownloadResult(false, false, null, 0, ex.Message);
@@ -439,7 +440,7 @@ public sealed class DownloadService : IDownloadService, IDisposable
             _logger.Info("Download", $"Распакован ZIP ({count} файлов, пропущено конфликтов: {skippedConflicts}) -> {fullDest}");
             return new ZipExtractResult(true, fullDest, count, extractedExes, null, skippedConflicts);
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or NotSupportedException or SecurityException)
         {
             _logger.Error("Download", $"Ошибка распаковки ZIP {zipFilePath}: {ex.Message}", ex);
             return new ZipExtractResult(false, destinationFolder, 0, [], ex.Message);

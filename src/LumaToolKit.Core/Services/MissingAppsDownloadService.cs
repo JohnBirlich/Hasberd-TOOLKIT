@@ -248,7 +248,9 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
 
                     if (!isArchive)
                     {
-                        FileSecurityAssessment assessment = SecurityGatePolicy.Evaluate(downloadVerify);
+                        FileSecurityAssessment assessment = SecurityGatePolicy.Evaluate(
+                            downloadVerify,
+                            requirePublisherMatch: !string.IsNullOrWhiteSpace(source.Publisher));
                         if (assessment.IsHardBlocked)
                         {
                             // Remove tampered, revoked, untrusted, or unverifiable binaries so they cannot be run!
@@ -273,10 +275,12 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
                 if (options.AutoExtractPortableZips &&
                     dl.SavedFilePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                 {
-                    ZipExtractResult ex = _downloader.ExtractZipSafely(
-                        dl.SavedFilePath,
-                        targetFolder,
-                        deleteArchiveAfterExtract: false);
+                    ZipExtractResult ex = await Task.Run(
+                        () => _downloader.ExtractZipSafely(
+                            dl.SavedFilePath,
+                            targetFolder,
+                            deleteArchiveAfterExtract: false),
+                        cancellationToken).ConfigureAwait(false);
                     if (ex.Success)
                     {
                         extractedCount = ex.ExtractedFileCount;
@@ -295,7 +299,9 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
                                     expectedSha256: null,
                                     source.Publisher,
                                     cancellationToken).ConfigureAwait(false);
-                                FileSecurityAssessment exeAssessment = SecurityGatePolicy.Evaluate(exeVerify);
+                                FileSecurityAssessment exeAssessment = SecurityGatePolicy.Evaluate(
+                                    exeVerify,
+                                    requirePublisherMatch: !string.IsNullOrWhiteSpace(source.Publisher));
                                 if (exeAssessment.IsHardBlocked)
                                 {
                                     // Delete extracted executable + untrusted archive

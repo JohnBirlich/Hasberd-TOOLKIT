@@ -14,7 +14,8 @@ public enum ExecutionSecurityDecision
     BlockedInvalidOrRevokedSignature = 3,
     BlockedUntrustedPublisher = 4,
     BlockedVerificationError = 5,
-    BlockedFileNotFound = 6
+    BlockedFileNotFound = 6,
+    BlockedRevocationStatusUnknown = 7
 }
 
 /// <summary>
@@ -32,7 +33,8 @@ public sealed record FileSecurityAssessment(
         or ExecutionSecurityDecision.BlockedInvalidOrRevokedSignature
         or ExecutionSecurityDecision.BlockedUntrustedPublisher
         or ExecutionSecurityDecision.BlockedVerificationError
-        or ExecutionSecurityDecision.BlockedFileNotFound;
+        or ExecutionSecurityDecision.BlockedFileNotFound
+        or ExecutionSecurityDecision.BlockedRevocationStatusUnknown;
 }
 
 /// <summary>
@@ -41,6 +43,8 @@ public sealed record FileSecurityAssessment(
 /// - Unsigned + valid/absent SHA-256 => RequiresUnsignedConfirmation (NOT treated as malicious; per-file approval required)
 /// - Hash mismatch or malformed expected SHA-256 => BlockedHashMismatch (hard block)
 /// - Revoked / UntrustedOrInvalid => BlockedInvalidOrRevokedSignature (hard block)
+/// - Unknown revocation status => BlockedRevocationStatusUnknown (hard block, including offline CRL/OCSP)
+/// - Configured publisher mismatch or unverified expected publisher => BlockedUntrustedPublisher (hard block)
 /// - UntrustedPublisher => BlockedUntrustedPublisher (hard block)
 /// - Error / NotChecked / UnsupportedOnPlatform => BlockedVerificationError (hard block; never silently succeeds)
 /// </summary>
@@ -51,6 +55,7 @@ public static class SecurityGatePolicy
         bool requirePublisherMatch = false)
     {
         ArgumentNullException.ThrowIfNull(verification);
+        bool publisherRequired = requirePublisherMatch || !string.IsNullOrWhiteSpace(verification.ExpectedPublisher);
 
         if (!verification.FileExists || verification.SignatureStatus == SignatureStatus.FileNotFound)
         {
@@ -81,6 +86,13 @@ public static class SecurityGatePolicy
 
         switch (verification.SignatureStatus)
         {
+            case SignatureStatus.RevocationStatusUnknown:
+                return new FileSecurityAssessment(
+                    ExecutionSecurityDecision.BlockedRevocationStatusUnknown,
+                    verification,
+                    "Не удалось подтвердить статус отзыва сертификата (CRL/OCSP недоступен). Файл не будет считаться безопасным и запуск заблокирован.",
+                    BuildDetail(verification));
+
             case SignatureStatus.Revoked:
                 return new FileSecurityAssessment(
                     ExecutionSecurityDecision.BlockedInvalidOrRevokedSignature,
@@ -118,6 +130,15 @@ public static class SecurityGatePolicy
                     BuildDetail(verification));
 
             case SignatureStatus.Unsigned:
+                if (publisherRequired)
+                {
+                    return new FileSecurityAssessment(
+                        ExecutionSecurityDecision.BlockedUntrustedPublisher,
+                        verification,
+                        "Источником задан ожидаемый издатель, но файл не имеет подписи, которую можно проверить. Запуск заблокирован.",
+                        BuildDetail(verification));
+                }
+
                 return new FileSecurityAssessment(
                     ExecutionSecurityDecision.RequiresUnsignedConfirmation,
                     verification,
@@ -125,7 +146,7 @@ public static class SecurityGatePolicy
                     BuildDetail(verification));
 
             case SignatureStatus.ValidTrusted:
-                if (requirePublisherMatch && verification.PublisherMatches == false)
+                if (publisherRequired && verification.PublisherMatches != true)
                 {
                     return new FileSecurityAssessment(
                         ExecutionSecurityDecision.BlockedUntrustedPublisher,
@@ -172,6 +193,12 @@ public static class SecurityGatePolicy
         else
         {
             lines.Add("SHA-256 (эталон): не предоставлен источником (проверка целостности по эталону не выполнялась)");
+        }
+
+        if (!string.IsNullOrWhiteSpace(v.ExpectedPublisher))
+        {
+            lines.Add($"Ожидаемый издатель: {v.ExpectedPublisher}");
+            lines.Add($"Проверка издателя: {(v.PublisherMatches == true ? "СОВПАДАЕТ" : "НЕ ПОДТВЕРЖДЁН")}");
         }
 
         lines.Add($"Статус подписи: {v.SignatureStatus}");

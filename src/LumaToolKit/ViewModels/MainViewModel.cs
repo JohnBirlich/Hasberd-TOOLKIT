@@ -250,7 +250,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // App CRUD & launch commands
         LaunchAppCommand = new AsyncRelayCommand<AppCardViewModel>(card => LaunchCardAsync(card, forceAdmin: false));
         LaunchAppAsAdminCommand = new AsyncRelayCommand<AppCardViewModel>(card => LaunchCardAsync(card, forceAdmin: true));
-        LaunchPackageExecutableCommand = new RelayCommand<AppCardViewModel>(LaunchSelectedPackageExecutable);
+        LaunchPackageExecutableCommand = new AsyncRelayCommand<AppCardViewModel>(LaunchSelectedPackageExecutableAsync);
         SetPackageMainExecutableCommand = new RelayCommand<AppCardViewModel>(SetSelectedPackageMainExecutable);
         OpenAppFolderCommand = new RelayCommand<AppCardViewModel>(OpenAppFolder);
         CopyRelativePathCommand = new RelayCommand<AppCardViewModel>(CopyRelativePath);
@@ -1935,7 +1935,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             {
                 SourceEntry? src = FindSourceById(card.Entry.EffectiveSourceId);
                 string? expectedSha = !string.IsNullOrWhiteSpace(card.Entry.Sha256) ? card.Entry.Sha256 : src?.Sha256;
-                if (!AuthorizeExecutableLaunch(card.Entry.Name, resolvedToVerify, expectedSha, src?.Publisher))
+                if (!await AuthorizeExecutableLaunchAsync(card.Entry.Name, resolvedToVerify, expectedSha, src?.Publisher))
                 {
                     return;
                 }
@@ -1995,6 +1995,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     result.Status == LaunchStatus.FileNotFound ? DialogTone.Warning : DialogTone.Error);
             }
         }
+        catch (Exception ex)
+        {
+            _logger.Error("Launcher", $"Непредвиденная ошибка запуска «{card.Entry.Name}»: {ex.Message}", ex);
+            _dialogs.ShowMessage(
+                "Ошибка запуска",
+                $"Не удалось запустить «{card.Entry.Name}».",
+                ex.ToString(),
+                DialogTone.Error);
+        }
         finally
         {
             _activeLaunchKeys.Remove(launchKey);
@@ -2027,7 +2036,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         return executableDirectory;
     }
 
-    private void LaunchSelectedPackageExecutable(AppCardViewModel? card)
+    private async Task LaunchSelectedPackageExecutableAsync(AppCardViewModel? card)
     {
         if (card is null || string.IsNullOrWhiteSpace(card.SelectedPackageExecutable)) return;
 
@@ -2044,7 +2053,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             if (!string.IsNullOrWhiteSpace(resolvedToVerify))
             {
                 SourceEntry? src = FindSourceById(card.Entry.EffectiveSourceId);
-                if (!AuthorizeExecutableLaunch(Path.GetFileName(resolvedToVerify), resolvedToVerify, expectedSha256: null, src?.Publisher))
+                if (!await AuthorizeExecutableLaunchAsync(Path.GetFileName(resolvedToVerify), resolvedToVerify, expectedSha256: null, src?.Publisher))
                 {
                     return;
                 }
@@ -2059,6 +2068,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             {
                 _dialogs.ShowMessage("Ошибка запуска файла пакета", result.Message, card.SelectedPackageExecutable, DialogTone.Warning);
             }
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Launcher", $"Непредвиденная ошибка запуска файла пакета «{card.Entry.Name}»: {ex.Message}", ex);
+            _dialogs.ShowMessage("Ошибка запуска файла пакета", ex.Message, ex.ToString(), DialogTone.Error);
         }
         finally
         {
@@ -2092,7 +2106,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             : null;
     }
 
-    private bool AuthorizeExecutableLaunch(
+    private async Task<bool> AuthorizeExecutableLaunchAsync(
         string displayName,
         string fullPath,
         string? expectedSha256,
@@ -2101,10 +2115,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         FileVerificationResult verify;
         try
         {
-            verify = Task.Run(() => _verification.VerifyFileAsync(
+            verify = await _verification.VerifyFileAsync(
                 fullPath,
                 string.IsNullOrWhiteSpace(expectedSha256) ? null : expectedSha256,
-                expectedPublisher)).GetAwaiter().GetResult();
+                expectedPublisher);
         }
         catch (Exception ex)
         {
@@ -2117,7 +2131,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return false;
         }
 
-        FileSecurityAssessment assessment = SecurityGatePolicy.Evaluate(verify);
+        FileSecurityAssessment assessment = SecurityGatePolicy.Evaluate(
+            verify,
+            requirePublisherMatch: !string.IsNullOrWhiteSpace(expectedPublisher));
         if (assessment.IsHardBlocked)
         {
             _logger.Error("SecurityGate", $"ЗАБЛОКИРОВАН запуск «{displayName}» ({fullPath}): {assessment.UserReason} | {verify.Summary}");
@@ -3087,7 +3103,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             bool isArchive = FileVerificationService.IsArchiveContainer(dl.SavedFilePath);
             bool badHash = verify.ExpectedHashMalformed || verify.HashMatches == false;
-            FileSecurityAssessment? assessment = isArchive ? null : SecurityGatePolicy.Evaluate(verify);
+            FileSecurityAssessment? assessment = isArchive
+                ? null
+                : SecurityGatePolicy.Evaluate(verify, requirePublisherMatch: !string.IsNullOrWhiteSpace(item.Publisher));
 
             if (badHash || assessment?.IsHardBlocked == true)
             {

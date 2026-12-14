@@ -7,12 +7,18 @@ namespace LumaToolKit.Core.Services;
 
 /// <summary>
 /// Verifies file integrity (SHA-256) and Windows Authenticode signatures (WinVerifyTrust).
-/// Offline-safe: uses cached trust data so portable USB toolkits work on air-gapped PCs
-/// without falsely rejecting valid vendor signatures due to unreachable CRL/OCSP servers,
-/// while still honoring Windows' disallowed certificate store and revoked results.
+/// Revocation-aware: Windows may use cached CRL/OCSP data or retrieve current status online.
+/// If revocation status cannot be established (including offline), the result is explicitly unknown
+/// and security policy blocks automatic execution rather than treating missing data as trusted.
 /// </summary>
 public sealed class FileVerificationService : IFileVerificationService
 {
+    private static readonly HashSet<string> PublisherLegalSuffixes = new(StringComparer.Ordinal)
+    {
+        "AG", "AB", "BV", "CO", "CORP", "CORPORATION", "GMBH", "INC", "INCORPORATED",
+        "LLC", "LLP", "LTD", "LIMITED", "OY", "PLC", "SA"
+    };
+
     public async Task<string> ComputeSha256Async(string filePath, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
@@ -51,7 +57,8 @@ public sealed class FileVerificationService : IFileVerificationService
                 SignerIssuer: null,
                 PublisherMatches: null,
                 Summary: "Файл не найден для проверки.",
-                ExpectedHashMalformed: isMalformedHash);
+                ExpectedHashMalformed: isMalformedHash,
+                ExpectedPublisher: NormalizeExpectedPublisher(expectedPublisher));
         }
 
         long fileSize;
@@ -65,7 +72,7 @@ public sealed class FileVerificationService : IFileVerificationService
         {
             throw;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or ArgumentException or NotSupportedException or System.Security.SecurityException)
         {
             return new FileVerificationResult(
                 FilePath: filePath,
@@ -80,7 +87,8 @@ public sealed class FileVerificationService : IFileVerificationService
                 PublisherMatches: null,
                 Summary: $"Ошибка чтения файла или вычисления SHA-256: {ex.Message}",
                 TrustDiagnostic: ex.Message,
-                ExpectedHashMalformed: isMalformedHash);
+                ExpectedHashMalformed: isMalformedHash,
+                ExpectedPublisher: NormalizeExpectedPublisher(expectedPublisher));
         }
 
         bool? hashMatches = isMalformedHash
@@ -93,11 +101,9 @@ public sealed class FileVerificationService : IFileVerificationService
             () => CheckAuthenticodeSignature(filePath),
             cancellationToken).ConfigureAwait(false);
 
-        bool? publisherMatches = null;
-        if (!string.IsNullOrWhiteSpace(expectedPublisher) && !string.IsNullOrWhiteSpace(subject))
-        {
-            publisherMatches = subject.Contains(expectedPublisher.Trim(), StringComparison.OrdinalIgnoreCase);
-        }
+        bool? publisherMatches = !string.IsNullOrWhiteSpace(expectedPublisher)
+            ? PublisherMatchesExpected(subject, expectedPublisher)
+            : null;
 
         var parts = new List<string>();
         if (isMalformedHash)
@@ -124,6 +130,7 @@ public sealed class FileVerificationService : IFileVerificationService
                 : $"Подпись Windows: доверенная ({ExtractCommonName(subject)})",
             SignatureStatus.Unsigned => "Цифровая подпись отсутствует",
             SignatureStatus.Revoked => "ЗАБЛОКИРОВАНО: сертификат подписи отозван",
+            SignatureStatus.RevocationStatusUnknown => "ОШИБКА: статус отзыва сертификата неизвестен (CRL/OCSP недоступен)",
             SignatureStatus.UntrustedPublisher => "ЗАБЛОКИРОВАНО: недоверенный издатель или корень сертификата",
             SignatureStatus.UntrustedOrInvalid => "ЗАБЛОКИРОВАНО: подпись недействительна или повреждена",
             SignatureStatus.UnsupportedOnPlatform => "Проверка Authenticode доступна только в Windows",
@@ -149,7 +156,92 @@ public sealed class FileVerificationService : IFileVerificationService
             Summary: string.Join(" · ", parts),
             NativeTrustCode: nativeCode,
             TrustDiagnostic: diagnostic,
-            ExpectedHashMalformed: isMalformedHash);
+            ExpectedHashMalformed: isMalformedHash,
+            ExpectedPublisher: NormalizeExpectedPublisher(expectedPublisher));
+    }
+
+    /// <summary>
+    /// Compares the expected publisher against complete signer CN/O/OU values from the X.500 subject.
+    /// Matching is case/punctuation insensitive but never substring based; slash-separated source values
+    /// are treated as explicit aliases, not as fragments.
+    /// </summary>
+    public static bool? PublisherMatchesExpected(string? signerSubject, string? expectedPublisher)
+    {
+        if (string.IsNullOrWhiteSpace(expectedPublisher))
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(signerSubject))
+        {
+            return false;
+        }
+
+        string[] expectedNames = expectedPublisher.Split(
+            ['/', ';', '|'],
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (expectedNames.Length == 0)
+        {
+            return false;
+        }
+
+        var signerNames = new HashSet<string>(StringComparer.Ordinal);
+        try
+        {
+            string decodedSubject = new X500DistinguishedName(signerSubject)
+                .Decode(X500DistinguishedNameFlags.UseNewLines);
+            foreach (string line in decodedSubject.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                int separator = line.IndexOf('=');
+                if (separator <= 0)
+                {
+                    continue;
+                }
+
+                string attribute = line[..separator].Trim();
+                if (attribute.Equals("CN", StringComparison.OrdinalIgnoreCase) ||
+                    attribute.Equals("O", StringComparison.OrdinalIgnoreCase) ||
+                    attribute.Equals("OU", StringComparison.OrdinalIgnoreCase))
+                {
+                    string normalized = NormalizePublisherName(line[(separator + 1)..]);
+                    if (normalized.Length > 0)
+                    {
+                        signerNames.Add(normalized);
+                    }
+                }
+            }
+        }
+        catch (CryptographicException)
+        {
+            // Malformed subject data is not accepted as a publisher match.
+            return false;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+
+        return expectedNames
+            .Select(NormalizePublisherName)
+            .Where(name => name.Length > 0)
+            .Any(signerNames.Contains);
+    }
+
+    private static string? NormalizeExpectedPublisher(string? expectedPublisher) =>
+        string.IsNullOrWhiteSpace(expectedPublisher) ? null : expectedPublisher.Trim();
+
+    private static string NormalizePublisherName(string value)
+    {
+        string tokenized = new(value.Select(character =>
+            char.IsLetterOrDigit(character) ? char.ToUpperInvariant(character) : ' ').ToArray());
+        string[] words = tokenized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        int wordCount = words.Length;
+        while (wordCount > 0 && PublisherLegalSuffixes.Contains(words[wordCount - 1]))
+        {
+            wordCount--;
+        }
+
+        return string.Concat(words.Take(wordCount));
     }
 
     /// <summary>
@@ -172,6 +264,9 @@ public sealed class FileVerificationService : IFileVerificationService
         0x800B0100 => (SignatureStatus.Unsigned, "TRUST_E_NOSIGNATURE — встроенная подпись отсутствует"),
         0x800B0003 => (SignatureStatus.Unsigned, "TRUST_E_SUBJECT_FORM_UNKNOWN — формат файла не содержит подписи Authenticode"),
         0x800B010C => (SignatureStatus.Revoked, "CERT_E_REVOKED — сертификат подписанта отозван"),
+        0x800B010E => (SignatureStatus.RevocationStatusUnknown, "CERT_E_REVOCATION_FAILURE — не удалось установить статус отзыва цепочки"),
+        0x80092012 => (SignatureStatus.RevocationStatusUnknown, "CRYPT_E_NO_REVOCATION_CHECK — проверка отзыва не выполнена"),
+        0x80092013 => (SignatureStatus.RevocationStatusUnknown, "CRYPT_E_REVOCATION_OFFLINE — сервер CRL/OCSP недоступен"),
         0x800B0109 => (SignatureStatus.UntrustedPublisher, "CERT_E_UNTRUSTEDROOT — корневой сертификат не доверен"),
         0x800B0111 => (SignatureStatus.UntrustedPublisher, "TRUST_E_EXPLICIT_DISTRUST — сертификат явно заблокирован системой"),
         0x80092026 => (SignatureStatus.UntrustedPublisher, "CRYPT_E_SECURITY_SETTINGS — запрещено политикой безопасности Windows"),
@@ -270,12 +365,11 @@ public sealed class FileVerificationService : IFileVerificationService
         private static readonly Guid WintrustActionGenericVerifyV2 = new("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
 
         private const uint WtdUiNone = 2;
-        private const uint WtdRevokeNone = 0;
+        private const uint WtdRevokeWholeChain = 1;
         private const uint WtdChoiceFile = 1;
         private const uint WtdStateActionVerify = 1;
         private const uint WtdStateActionClose = 2;
-        private const uint WtdCacheOnlyUrlRetrieval = 0x00000004;
-        private const uint WtdRevocationCheckNone = 0x00000010;
+        private const uint WtdRevocationCheckChainExcludeRoot = 0x00000080;
         private const uint WtdDisableMd2AndMd4 = 0x00002000;
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -334,11 +428,13 @@ public sealed class FileVerificationService : IFileVerificationService
                 {
                     cbStruct = (uint)Marshal.SizeOf<WinTrustData>(),
                     dwUIChoice = WtdUiNone,
-                    fdwRevocationChecks = WtdRevokeNone,
+                    fdwRevocationChecks = WtdRevokeWholeChain,
                     dwUnionChoice = WtdChoiceFile,
                     pFile = fileInfoPtr,
                     dwStateAction = WtdStateActionVerify,
-                    dwProvFlags = WtdRevocationCheckNone | WtdCacheOnlyUrlRetrieval | WtdDisableMd2AndMd4
+                    // Do not set CACHE_ONLY_URL_RETRIEVAL: Windows may retrieve CRL/OCSP data online.
+                    // If all retrieval fails, WinVerifyTrust returns an unknown-revocation HRESULT and we fail closed.
+                    dwProvFlags = WtdRevocationCheckChainExcludeRoot | WtdDisableMd2AndMd4
                 };
 
                 uint result = WinVerifyTrust(new IntPtr(-1), WintrustActionGenericVerifyV2, ref data);
