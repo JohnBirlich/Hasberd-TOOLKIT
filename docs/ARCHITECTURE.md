@@ -1,6 +1,6 @@
-# Архитектура Luma-ToolKit v3.5.1
+# Архитектура Luma-ToolKit v3.5.5
 
-**Luma-ToolKit v3.5.1** — полностью портативный **Launcher & Install Manager** для USB-накопителя **Ventoy** (Windows 10/11 x64, `exFAT`), написанный на **C# / .NET 10 / WPF** с нулевыми сторонними NuGet-зависимостями в `LumaToolKit.Core` и публикацией в единый self-contained файл `Luma-ToolKit.exe` (в релизе: `Luma-ToolKit-<version>.exe` + portable ZIP). Единый источник версии — корневой файл `Directory.Build.props` (`<ToolkitVersion>`).
+**Luma-ToolKit v3.5.5** — полностью портативный **Launcher & Install Manager** для USB-накопителя **Ventoy** (Windows 10/11 x64, `exFAT`), написанный на **C# / .NET 10 / WPF** с нулевыми сторонними NuGet-зависимостями в `LumaToolKit.Core` и публикацией в единый self-contained файл `Luma-ToolKit.exe` (в релизе: `Luma-ToolKit-<version>.exe` + portable ZIP). Единый источник версии — корневой файл `Directory.Build.props` (`<ToolkitVersion>`).
 
 ---
 
@@ -57,7 +57,7 @@ Luma-ToolKit/
 - При смене буквы диска USB, временном отключении (`WM_DEVICECHANGE`) или переносе на другой ПК ничего не ломается; запись ведётся через `AtomicFileWriter` (совместим с `exFAT`).
 
 ### 2.2 Автопроверка дисков и онлайн-поиск (`ProgramsStructureService` & `OnlineAppSearchService`)
-- `UsbHierarchyCatalog` хранит единый канонический список из 52 папок программ в `Programs/` (плюс системный `Microsoft Edge` и `Visual C++ Runtimes` в `Runtimes/` = 54 записи в `apps.json`) с точными подпапками (`Installer` / `Portable` / `Package`) и генератором `HOW_TO_ADD_APPS.txt`.
+- `UsbHierarchyCatalog` хранит 35 физических категорий и 128 уникальных приложений в каноническом `Programs/<Category>/<App>/<Installer|Portable|Package>/` (104 Installer, 31 Portable, 0 Package в каталоге; OCCT остаётся напрямую в своей папке приложения) и генерирует `HOW_TO_ADD_APPS.txt`. Структура `Drivers/` не создаётся.
 - `SecurityGatePolicy` + `UnsignedFileApprovalStore` обеспечивают единую обязательную проверку SHA-256 и Windows Authenticode (`WinVerifyTrust`, offline-safe) на всех путях: загрузка (`DownloadService` — строго HTTPS, ручная валидация каждого редиректа без понижения `HTTPS → HTTP`), пакетная докачка (`MissingAppsDownloadService`), очередь установки (`InstallationQueueService` с `Interlocked.CompareExchange`) и прямой запуск из UI (`MainViewModel`). Неподписанные файлы подтверждаются **строго по одному файлу** на сессию с привязкой к `(путь, SHA-256)`; файлы с неверным SHA-256, отозванной, недействительной или недоверенной подписью жёстко блокируются и удаляются при загрузке.
 - `ProgramsStructureService` (с внедряемым `IDriveEnumerator`) умеет проверять готовые логические диски и создавать недостающую структуру только при явном вызове write-операций. В приложении аудит при запуске отключён, кнопка «Проверить диски» работает без записи; ремонт существующей `Programs` и создание структуры/`HOW_TO_ADD_APPS.txt` выполняются только отдельными командами пользователя. Существующие файлы не перезаписываются. Это не меняет `DriveMonitorService`, обработку `WM_DEVICECHANGE`, периодический опрос статуса и уведомления о подключении/отключении накопителя.
 - `OnlineAppSearchService` без сторонних библиотек обращается только к проверенным официальным источникам: прямым URL из `sources.json`, GitHub Releases API (извлекая `digest: sha256:...`), и манифестам `microsoft/winget-pkgs` (фильтрация strictly numeric версионных каталогов + натуральная сортировка версий + чистый C# YAML-парсер `ParseWingetInstallerYaml`).
@@ -112,7 +112,7 @@ Luma-ToolKit/
 - Проверка цифровой подписи на Windows выполняется через `wintrust.dll` (`WinVerifyTrust`, `WTD_CACHE_ONLY_URL_RETRIEVAL` — безопасно в офлайне) с чтением субъекта сертификата и расчётом SHA-256.
 
 ### 2.8 Пассивный сканер (`ProgramScannerService`)
-- Рекурсивно обходит `Programs/{Shared,Basic,Advanced}` и legacy v1 `Programs/<Category>/` без единого запуска EXE.
+- Рекурсивно обходит только канонические `Programs/<Category>/<App>/<Installer|Portable|Package>/...`, группируя вложенные EXE по каталогу приложения; старые профильные уровни не сканируются.
 - Никогда не принимает `Shared`/`Basic`/`Advanced` за категорию — извлекает категорию из следующего сегмента пути.
 - Группирует несколько EXE внутри одной папки `Package/` в одного кандидата с выбором главного EXE.
 - Исключает дубликаты, деинсталляторы (`unins*.exe`, `uninstall*.exe`), crash-репортеры, `cache`/`temp`/update-утилиты.

@@ -202,7 +202,7 @@
                     <Grid Margin="0,0,0,10">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Автопроверка дисков и структура Programs/" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
+                                <TextBlock Text="Проверка и выбор диска с Programs/" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
                                 <Border CornerRadius="5" Padding="7,1" Margin="8,0,0,0" Background="{DynamicResource BrushCyanDim}" BorderBrush="{DynamicResource BrushCyanDim}" BorderThickness="1">
                                     <TextBlock Text="{Binding DetectedProgramsDrivesCount, StringFormat='Найдено Programs: {0}'}"
                                                Foreground="{DynamicResource BrushCyanSoft}" FontSize="10" FontWeight="Bold" />
@@ -210,6 +210,8 @@
                             </StackPanel>
                             <TextBlock Text="{Binding ActiveStorageRootLabel}" FontFamily="{StaticResource AppMonoFontFamily}"
                                        FontSize="10.5" Foreground="{DynamicResource BrushBlueSoft}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="Нажмите «Проверить диски»: накопители с Programs/ (в том числе USB, определённые как Fixed) можно выбрать кнопкой «Использовать». Выбор ничего не записывает на диск."
+                                       FontSize="10.5" Foreground="{DynamicResource BrushTextMuted}" Margin="0,3,0,0" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding DriveAuditSummaryText}" FontSize="11.5"
                                        Foreground="{Binding DriveAuditAccentHex, Converter={StaticResource HexToBrushConverter}}"
                                        TextWrapping="Wrap" Margin="0,2,0,0" />

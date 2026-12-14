@@ -127,7 +127,7 @@ public sealed class ScanCandidateItem : ObservableObject
 }
 
 /// <summary>
-/// ViewModel for explicit, read-only scanning of ../Programs/ (v2 profile trees + legacy v1).
+/// ViewModel for explicit, read-only scanning of the selected ../Programs/ tree by category/app/type folders.
 /// Groups multiple EXEs inside the same program/Package folder so the user can choose the main executable manually.
 /// Never executes any discovered file.
 /// </summary>
@@ -248,7 +248,7 @@ public sealed class ScanProgramsViewModel : ObservableObject
         IsScanning = true;
         Candidates.Clear();
         UpdateSelectedCount();
-        StatusText = "Пассивный поиск EXE/MSI в Programs/{Shared,Basic,Advanced} (файлы НЕ запускаются)...";
+        StatusText = "Пассивный поиск EXE/MSI по структуре Programs/Категория/Программа (файлы НЕ запускаются)...";
 
         IReadOnlyList<DiscoveredExecutable> found = await Task.Run(
             () => _scanner.ScanProgramsDirectory(_existingEntries));

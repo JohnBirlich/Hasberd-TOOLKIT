@@ -2966,7 +2966,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         string targetFolder = linked?.ResolvedProgramFolder is not null
             ? Path.Combine(linked.ResolvedProgramFolder, linked.ProgramType == ProgramType.Portable ? "Portable" : "Installer")
-            : Path.Combine(_paths.ProgramsDirectory, "Shared", "Other", IdGenerator.Slugify(item.Name), "Installer");
+            : Path.Combine(_paths.ProgramsDirectory, "Utilities", IdGenerator.Slugify(item.Name), "Installer");
 
         string destPath = Path.Combine(targetFolder, probe.SuggestedFileName);
         string sizeDisplay = probe.ContentLengthBytes.HasValue
@@ -3875,7 +3875,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RefreshScripts();
         RefreshTweaker();
         ShowToast(result.CreatedCount > 0
-            ? $"Создано недостающих папок ({UsbHierarchyCatalog.BuiltInProgramFolders.Count} программ + Runtimes/Scripts): {result.CreatedCount}."
+            ? $"Создано недостающих папок ({UsbHierarchyCatalog.BuiltInProgramAppCount} программ + Runtimes/Scripts): {result.CreatedCount}."
             : $"Все стандартные папки ({result.ExpectedFolderCount}) уже существуют.", "#10B981");
     }
 

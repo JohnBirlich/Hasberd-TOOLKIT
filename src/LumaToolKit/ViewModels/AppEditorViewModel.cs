@@ -673,7 +673,7 @@ public sealed class AppEditorViewModel : ObservableObject
             IsExternalDriveWarning = false;
             FileStatusText = IsSystemType
                 ? "Системное приложение Windows (обнаруживается автоматически)"
-                : "Выберите EXE/MSI/BAT файл или укажите относительный путь (напр. ../Programs/Shared/Utilities/MemReduct/Portable/memreduct.exe)";
+                : "Выберите EXE/MSI/BAT файл или укажите относительный путь (напр. ../Programs/SystemTools/MemReduct/Portable/memreduct.exe)";
             PreviewIcon = null;
             return;
         }

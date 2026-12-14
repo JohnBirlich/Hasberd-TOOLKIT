@@ -274,7 +274,7 @@ public sealed partial class MainViewModel
         bool confirmed = _dialogs.ShowConfirm(
             "Создать структуру папок на диске?",
             $"Создать полную иерархию папок Luma-ToolKit в «{drive.DriveRoot}»?",
-            $"Будут созданы папки Programs\\ (все {UsbHierarchyCatalog.BuiltInProgramFolders.Count} программ Shared / Basic / Advanced с подпапками Installer, Portable, Package), Runtimes\\Visual-C-Runtimes-All-in-One-Jul-2025, Drivers\\, Scripts\\ и файл HOW_TO_ADD_APPS.txt.\nСуществующие файлы не затрагиваются.",
+            $"Будет создана точная структура Programs\\ (35 категорий, 128 программ; только заданные Installer/Portable-папки), Runtimes\\Visual-C-Runtimes-All-in-One-Jul-2025, Scripts\\ и файл HOW_TO_ADD_APPS.txt. Папка Drivers не создаётся.\nСуществующие файлы не затрагиваются.",
             "Создать структуру",
             "Отмена");
 
@@ -675,8 +675,10 @@ public sealed partial class MainViewModel
         else
         {
             string safeFolder = UsbHierarchyCatalog.SanitizeFolderSegment(appName);
-            string safeCat = string.IsNullOrWhiteSpace(suggestedCategory) ? "Other" : suggestedCategory;
-            targetFolder = Path.Combine(_paths.ProgramsDirectory, "Shared", safeCat, safeFolder, subfolder);
+            string requestedCategory = string.IsNullOrWhiteSpace(suggestedCategory) ? "Utilities" : suggestedCategory;
+            string safeCat = UsbHierarchyCatalog.DefaultCategorySubfolders.FirstOrDefault(category =>
+                string.Equals(category, requestedCategory, StringComparison.OrdinalIgnoreCase)) ?? "Utilities";
+            targetFolder = Path.Combine(_paths.ProgramsDirectory, safeCat, safeFolder, subfolder);
         }
 
         string destPath = Path.Combine(targetFolder, targetFileName);
@@ -878,13 +880,15 @@ public sealed partial class MainViewModel
         }
 
         string safeFolder = UsbHierarchyCatalog.SanitizeFolderSegment(result.Title);
-        string safeCat = string.IsNullOrWhiteSpace(result.SuggestedCategory) ? "Other" : result.SuggestedCategory;
+        string requestedCategory = string.IsNullOrWhiteSpace(result.SuggestedCategory) ? "Utilities" : result.SuggestedCategory;
+        string safeCat = UsbHierarchyCatalog.DefaultCategorySubfolders.FirstOrDefault(category =>
+            string.Equals(category, requestedCategory, StringComparison.OrdinalIgnoreCase)) ?? "Utilities";
         ProgramType pType = result.HasPortableVersion == false ? ProgramType.Installer : result.SuggestedProgramType;
         string sub = UsbHierarchyCatalog.GetStorageSubfolder(pType);
         string defaultFile = !string.IsNullOrWhiteSpace(result.SuggestedFileName)
             ? result.SuggestedFileName
             : $"{safeFolder}.exe";
-        string relPath = $"../Programs/Shared/{safeCat}/{safeFolder}/{sub}/{defaultFile}";
+        string relPath = $"../Programs/{safeCat}/{safeFolder}/{sub}/{defaultFile}";
 
         var draft = new AppEntry
         {

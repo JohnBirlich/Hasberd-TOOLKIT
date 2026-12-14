@@ -387,6 +387,6 @@ public sealed class SettingsViewModel : ObservableObject
 
         ActionFeedback = created > 0
             ? $"Создано недостающих папок структуры USB {AppVersionInfo.DisplayVersion}: {created}."
-            : "Все стандартные папки Programs/, Runtimes/, Drivers/ и Scripts/ уже существуют.";
+            : "Все стандартные папки Programs/, Runtimes/ и Scripts/ уже существуют.";
     }
 }

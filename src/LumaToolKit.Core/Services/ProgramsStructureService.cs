@@ -6,7 +6,8 @@ namespace LumaToolKit.Core.Services;
 
 /// <summary>
 /// Default OS drive enumerator backed by DriveInfo.GetDrives().
-/// Skips optical CD-ROM drives and unready volumes safely.
+/// Skips optical CD-ROM drives and unready volumes safely. Removable volumes and any drive
+/// that already contains Programs/ are listed so the user can explicitly choose the correct root.
 /// </summary>
 public sealed class SystemDriveEnumerator : IDriveEnumerator
 {
@@ -49,12 +50,10 @@ public sealed class SystemDriveEnumerator : IDriveEnumerator
                     || File.Exists(Path.Combine(root, "PortableLauncher", "apps.json"))
                     || File.Exists(Path.Combine(root, "PortableLauncher", "Luma-ToolKit.exe"));
 
-                // Include removable-by-OS drives. Include fixed drives only when they are the launcher
-                // drive or show explicit portable-launcher markers (covers USB devices reported as Fixed
-                // without misidentifying a random internal disk that merely happens to have a Programs folder).
-                // Programs-folder presence alone is NOT treated as a USB/portable proof.
+                // USB sticks are sometimes reported as Fixed by Windows. Include any drive with Programs/
+                // as a manual selection candidate; auditing is read-only and never auto-activates a drive.
                 bool isRemovableByOs = d.DriveType == DriveType.Removable;
-                bool include = isRemovableByOs || isLauncher || hasPortableMarkers;
+                bool include = isRemovableByOs || isLauncher || hasPortableMarkers || hasProgramsFolder;
                 if (!include)
                 {
                     continue;
@@ -68,8 +67,8 @@ public sealed class SystemDriveEnumerator : IDriveEnumerator
                 string typeLabel = d.DriveType switch
                 {
                     DriveType.Removable => "Съёмный накопитель (Removable)",
-                    DriveType.Fixed when hasPortableMarkers => "Локальный диск (Fixed) с портативной структурой Luma",
-                    DriveType.Fixed when hasProgramsFolder => "Локальный диск (Fixed) с папкой Programs",
+                    DriveType.Fixed when hasPortableMarkers => "Диск (Fixed) с портативной структурой Luma",
+                    DriveType.Fixed when hasProgramsFolder => "Диск (Fixed) с Programs — можно выбрать вручную",
                     DriveType.Fixed => "Локальный диск (Fixed)",
                     DriveType.Network => "Сетевой диск",
                     DriveType.Ram => "RAM-диск",
@@ -112,8 +111,8 @@ public sealed class SystemDriveEnumerator : IDriveEnumerator
 }
 
 /// <summary>
-/// Audits all connected ready drives for existing Programs/ hierarchies (e.g. C:\Programs, G:\Programs)
-/// and safely creates any missing folders/subfolders + HOW_TO_ADD_APPS.txt without altering user files.
+/// Audits connected removable drives and any ready drive that already contains Programs/ (including USB media
+/// reported by Windows as Fixed). Explicit repair/create actions only add the canonical folder tree and never alter user files.
 /// </summary>
 public sealed class ProgramsStructureService : IProgramsStructureService
 {
@@ -133,9 +132,9 @@ public sealed class ProgramsStructureService : IProgramsStructureService
 
     public AllDrivesAuditSummary AuditAllDrives(
         IEnumerable<AppEntry>? apps = null,
-        bool autoCreateMissingOnExistingPrograms = true,
+        bool autoCreateMissingOnExistingPrograms = false,
         bool includeLauncherRootEvenIfMissing = false,
-        bool createGuideFile = true)
+        bool createGuideFile = false)
     {
         IReadOnlyList<AppEntry> appList = apps is null ? [] : apps.Where(a => a is not null).ToArray();
         IReadOnlyList<DetectedDriveInfo> detected = _driveEnumerator.GetReadyDrives(_paths.DriveRoot);
@@ -173,8 +172,8 @@ public sealed class ProgramsStructureService : IProgramsStructureService
                 createGuideFile: createGuideFile));
         }
 
-        // Audit other ready removable/portable-layout drives for an existing X:\Programs folder.
-        // Do NOT include a plain fixed local disk just because it happens to contain a Programs folder.
+        // Include other ready removable/portable drives and fixed drives that already contain Programs/.
+        // This is read-only; the user explicitly selects which listed Programs root to activate.
         foreach (DetectedDriveInfo drive in detected)
         {
             if (!drive.IsReady || string.IsNullOrWhiteSpace(drive.RootPath))
@@ -182,7 +181,7 @@ public sealed class ProgramsStructureService : IProgramsStructureService
                 continue;
             }
 
-            bool includeDrive = drive.IsRemovableByOs || drive.HasPortableMarkers || drive.IsLauncherDrive;
+            bool includeDrive = drive.IsRemovableByOs || drive.HasPortableMarkers || drive.IsLauncherDrive || drive.HasProgramsFolder;
             if (!includeDrive)
             {
                 continue;
@@ -216,7 +215,7 @@ public sealed class ProgramsStructureService : IProgramsStructureService
         string summary;
         if (withPrograms == 0)
         {
-            summary = $"Проверено дисков: {results.Count}. Папка Programs пока не найдена — создайте структуру одной кнопкой.";
+            summary = $"Проверено дисков: {results.Count}. Папка Programs пока не найдена — выберите «Создать Programs» только для нужного диска.";
         }
         else if (totalCreated > 0 && totalFailed == 0)
         {
@@ -544,74 +543,37 @@ public sealed class ProgramsStructureService : IProgramsStructureService
     private static IReadOnlyList<string> CollectEmptyProgramFolders(string rootDirectory, string programsDir)
     {
         var result = new List<string>();
-
-        try
+        if (!Directory.Exists(programsDir))
         {
-            if (!Directory.Exists(programsDir))
-            {
-                return result;
-            }
-
-            var appExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            {
-                ".exe", ".msi", ".bat", ".cmd", ".ps1", ".lnk"
-            };
-
-            foreach (string dir in Directory.EnumerateDirectories(programsDir, "*", SearchOption.AllDirectories))
-            {
-                string name = Path.GetFileName(dir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-                bool isLeafStorage = name.Equals("Installer", StringComparison.OrdinalIgnoreCase)
-                    || name.Equals("Portable", StringComparison.OrdinalIgnoreCase)
-                    || name.Equals("Package", StringComparison.OrdinalIgnoreCase);
-
-                // Also report empty directories (no files and no subdirs) as "no application".
-                bool hasAnyEntries = false;
-                bool hasAppFile = false;
-                try
-                {
-                    foreach (string entry in Directory.EnumerateFileSystemEntries(dir))
-                    {
-                        hasAnyEntries = true;
-                        break;
-                    }
-
-                    if (!hasAnyEntries)
-                    {
-                        // Empty folder - report it (matches "папка без приложений/пустая").
-                        string relEmpty = Path.GetRelativePath(rootDirectory, dir).Replace('\\', '/');
-                        result.Add(relEmpty);
-                        continue;
-                    }
-
-                    // For storage leaf folders, check recursively for actual app files.
-                    if (isLeafStorage)
-                    {
-                        foreach (string file in Directory.EnumerateFiles(dir, "*.*", SearchOption.AllDirectories))
-                        {
-                            string ext = Path.GetExtension(file);
-                            if (appExtensions.Contains(ext))
-                            {
-                                hasAppFile = true;
-                                break;
-                            }
-                        }
-
-                        if (!hasAppFile)
-                        {
-                            string rel = Path.GetRelativePath(rootDirectory, dir).Replace('\\', '/');
-                            result.Add(rel);
-                        }
-                    }
-                }
-                catch
-                {
-                    // ignore inaccessible folders
-                }
-            }
+            return result;
         }
-        catch
+
+        var appFolders = UsbHierarchyCatalog.BuiltInProgramFolders
+            .GroupBy(spec => $"{spec.CategoryFolder}/{spec.AppFolder}", StringComparer.OrdinalIgnoreCase);
+
+        foreach (var group in appFolders)
         {
-            // best-effort
+            ProgramFolderSpec spec = group.First();
+            string appDirectory = Path.Combine(programsDir, spec.CategoryFolder, spec.AppFolder);
+            if (!Directory.Exists(appDirectory))
+            {
+                continue;
+            }
+
+            try
+            {
+                // A canonical program folder is present only when an EXE exists below its app-name folder.
+                bool hasExecutable = Directory.EnumerateFiles(appDirectory, "*", SearchOption.AllDirectories)
+                    .Any(file => Path.GetExtension(file).Equals(".exe", StringComparison.OrdinalIgnoreCase));
+                if (!hasExecutable)
+                {
+                    result.Add(Path.GetRelativePath(rootDirectory, appDirectory).Replace('\\', '/'));
+                }
+            }
+            catch
+            {
+                // Skip inaccessible app folders without touching their contents.
+            }
         }
 
         result.Sort(StringComparer.OrdinalIgnoreCase);

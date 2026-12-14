@@ -7,11 +7,10 @@ namespace LumaToolKit.Core.Services;
 /// <summary>
 /// Passively enumerates .exe / .msi files inside ../Programs/ (skipping uninstallers, crash reporters,
 /// updaters, and redistributable helpers).
-/// Supports:
-/// - v2 tree: Programs/{Shared|Basic|Advanced}/{Category}/{ProgramName}/{Installer|Portable|Package}/...
-/// - Legacy v1 tree: Programs/{Category}/{ProgramName}/app.exe or Programs/{Category}/app.exe
-/// Profile folder names (Shared, Basic, Advanced) are NEVER returned as categories.
-/// Multiple EXEs inside a single program/Package folder are grouped into one candidate with CandidateExecutables.
+/// Scans only the canonical physical layout Programs/{Category}/{ProgramName}/{Installer|Portable|Package}/...
+/// (a directly stored executable under the application folder is also recognized for legacy catalog entries).
+/// Nested files are grouped back to their application folder; profile folder segments are not scanned.
+/// Multiple EXEs inside one application folder are grouped into one candidate with CandidateExecutables.
 /// Never executes any discovered file.
 /// </summary>
 public sealed class ProgramScannerService : IProgramScannerService
@@ -41,10 +40,8 @@ public sealed class ProgramScannerService : IProgramScannerService
     private static readonly HashSet<string> StorageSubfolders = new(StringComparer.OrdinalIgnoreCase)
     {
         "Installer",
-        "Installers",
         "Portable",
-        "Package",
-        "Packages"
+        "Package"
     };
 
     private static readonly HashSet<string> IgnoredSubfolders = new(StringComparer.OrdinalIgnoreCase)
@@ -149,8 +146,7 @@ public sealed class ProgramScannerService : IProgramScannerService
 
             // Detect Package automatically if inside Package/ OR multiple distinct non-installer EXEs share one folder.
             ProgramType inferredType = primary.InferredType;
-            if (options.Any(o => string.Equals(o.StorageFolder, "Package", StringComparison.OrdinalIgnoreCase) ||
-                                 string.Equals(o.StorageFolder, "Packages", StringComparison.OrdinalIgnoreCase)))
+            if (options.Any(o => string.Equals(o.StorageFolder, "Package", StringComparison.OrdinalIgnoreCase)))
             {
                 inferredType = ProgramType.Package;
             }
@@ -196,60 +192,55 @@ public sealed class ProgramScannerService : IProgramScannerService
 
         string normalized = TrimEnd(resolved);
         string ext = Path.GetExtension(normalized);
-        if (!string.IsNullOrEmpty(ext) && ScannedExtensions.Contains(ext))
+        bool isExecutable = !string.IsNullOrEmpty(ext) && ScannedExtensions.Contains(ext);
+        if (isExecutable)
         {
             existingFiles.Add(normalized);
-            // If file sits inside Installer/Portable/Package, also mark its parent program folder.
-            string? dir = Path.GetDirectoryName(normalized);
-            if (!string.IsNullOrWhiteSpace(dir))
-            {
-                string leaf = Path.GetFileName(TrimEnd(dir));
-                if (StorageSubfolders.Contains(leaf))
-                {
-                    string? programRoot = Path.GetDirectoryName(TrimEnd(dir));
-                    if (!string.IsNullOrWhiteSpace(programRoot) && !IsCategoryOrProfileRoot(programRoot))
-                    {
-                        existingFolders.Add(TrimEnd(programRoot));
-                    }
-                }
-            }
         }
-        else if (!ext.Equals(".bat", StringComparison.OrdinalIgnoreCase) &&
-                 !ext.Equals(".cmd", StringComparison.OrdinalIgnoreCase))
+
+        string? programRoot = TryGetCanonicalProgramRoot(normalized, isExecutable);
+        if (programRoot is not null)
         {
-            if (!IsCategoryOrProfileRoot(normalized))
-            {
-                existingFolders.Add(normalized);
-            }
+            existingFolders.Add(programRoot);
         }
     }
 
-    private bool IsCategoryOrProfileRoot(string fullFolder)
+    private bool IsCanonicalProgramFile(string fullFilePath)
     {
         string programsRoot = TrimEnd(Path.GetFullPath(_paths.ProgramsDirectory));
-        if (string.Equals(fullFolder, programsRoot, StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        string rel = Path.GetRelativePath(programsRoot, fullFolder).Replace('\\', '/');
-        if (rel.StartsWith("..", StringComparison.Ordinal))
+        string relative = Path.GetRelativePath(programsRoot, fullFilePath).Replace('\\', '/');
+        string[] segments = relative.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length < 3 ||
+            !UsbHierarchyCatalog.DefaultCategorySubfolders.Contains(segments[0], StringComparer.OrdinalIgnoreCase))
         {
             return false;
         }
 
-        string[] segs = rel.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (segs.Length == 1)
+        // Programs/<Category>/<Application>/<file.exe> is retained for apps that store EXE directly.
+        // Any deeper structure must start with the sole allowed storage directory names.
+        return segments.Length == 3 || StorageSubfolders.Contains(segments[2]);
+    }
+
+    private string? TryGetCanonicalProgramRoot(string path, bool isFile)
+    {
+        string programsRoot = TrimEnd(Path.GetFullPath(_paths.ProgramsDirectory));
+        string candidate = isFile ? Path.GetDirectoryName(path) ?? string.Empty : path;
+        if (candidate.Length == 0) return null;
+
+        string relative = Path.GetRelativePath(programsRoot, candidate).Replace('\\', '/');
+        string[] segments = relative.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length < 2 || segments[0] == ".." ||
+            !UsbHierarchyCatalog.DefaultCategorySubfolders.Contains(segments[0], StringComparer.OrdinalIgnoreCase))
         {
-            return true; // Either profile (Shared/Basic/Advanced) or legacy category (Utilities)
+            return null;
         }
 
-        if (segs.Length == 2 && CategoryCatalog.IsProfileSegment(segs[0]))
+        if (segments.Length > 2 && !StorageSubfolders.Contains(segments[2]))
         {
-            return true; // v2 category folder (Shared/Browsers)
+            return null;
         }
 
-        return false;
+        return Path.Combine(programsRoot, segments[0], segments[1]);
     }
 
     private void ScanRecursive(
@@ -275,7 +266,7 @@ public sealed class ProgramScannerService : IProgramScannerService
                 }
 
                 string fullPath = Path.GetFullPath(file);
-                if (existingFiles.Contains(fullPath))
+                if (!IsCanonicalProgramFile(fullPath) || existingFiles.Contains(fullPath))
                 {
                     continue;
                 }
@@ -336,22 +327,13 @@ public sealed class ProgramScannerService : IProgramScannerService
         string relFromPrograms = Path.GetRelativePath(programsRoot, fullFilePath).Replace('\\', '/');
         string[] segs = relFromPrograms.Split('/', StringSplitOptions.RemoveEmptyEntries);
 
-        // Identify where the program folder starts inside Programs/:
-        // v2:   [Profile] / [Category] / [ProgramName] / ([Installer|Portable|Package] / ...) / file.exe
-        // v1:   [Category] / [ProgramName] / file.exe
-        // loose:[Category] / file.exe   (or [Profile] / [Category] / file.exe)
+        // Canonical: [Category] / [ProgramName] / ([Installer|Portable|Package] / ...) / file.exe.
+        // The application folder is always the grouping root regardless of nested files beneath its type folder.
         int startIdx = 0;
-        if (segs.Length > 0 && CategoryCatalog.IsProfileSegment(segs[0]))
+        if (segs.Length > 1 &&
+            UsbHierarchyCatalog.DefaultCategorySubfolders.Contains(segs[0], StringComparer.OrdinalIgnoreCase))
         {
             startIdx = 1;
-        }
-
-        // Advance past category folder when present.
-        if (segs.Length > startIdx + 1 &&
-            CategoryCatalog.AssignableCategories.Any(c =>
-                string.Equals(c.FolderName, segs[startIdx], StringComparison.OrdinalIgnoreCase)))
-        {
-            startIdx++;
         }
 
         // If the file is sitting directly inside the category or profile root (no per-program folder),
@@ -410,10 +392,8 @@ public sealed class ProgramScannerService : IProgramScannerService
     private static int StoragePriority(string storageFolder)
     {
         if (storageFolder.Equals("Portable", StringComparison.OrdinalIgnoreCase)) return 0;
-        if (storageFolder.Equals("Installer", StringComparison.OrdinalIgnoreCase) ||
-            storageFolder.Equals("Installers", StringComparison.OrdinalIgnoreCase)) return 1;
-        if (storageFolder.Equals("Package", StringComparison.OrdinalIgnoreCase) ||
-            storageFolder.Equals("Packages", StringComparison.OrdinalIgnoreCase)) return 2;
+        if (storageFolder.Equals("Installer", StringComparison.OrdinalIgnoreCase)) return 1;
+        if (storageFolder.Equals("Package", StringComparison.OrdinalIgnoreCase)) return 2;
         return 3;
     }
 

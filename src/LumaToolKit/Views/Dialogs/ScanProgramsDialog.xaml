@@ -54,7 +54,7 @@
 
         <Border Grid.Row="2" CornerRadius="10" Background="{DynamicResource BrushBgBase}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" Padding="10">
             <Grid>
-                <TextBlock Text="Новых незарегистрированных программ в Programs/{Shared,Basic,Advanced} не обнаружено."
+                <TextBlock Text="Новых незарегистрированных программ в Programs не обнаружено."
                            HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource BrushTextMuted}"
                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibilityConverter}}" />
 

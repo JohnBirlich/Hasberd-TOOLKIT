@@ -15,16 +15,20 @@ public sealed record ProgramFolderSpec(
     string StorageSubfolder,
     string ExampleExecutable)
 {
-    public string RelativeToPrograms => $"{CategoryFolder}/{AppFolder}/{StorageSubfolder}";
-    public string ExampleWindowsPath => $@"{CategoryFolder}\{AppFolder}\{StorageSubfolder}\{ExampleExecutable}";
+    public string RelativeToPrograms => string.IsNullOrWhiteSpace(StorageSubfolder)
+        ? $"{CategoryFolder}/{AppFolder}"
+        : $"{CategoryFolder}/{AppFolder}/{StorageSubfolder}";
+    public string ExampleWindowsPath => string.IsNullOrWhiteSpace(StorageSubfolder)
+        ? $@"{CategoryFolder}\{AppFolder}\{ExampleExecutable}"
+        : $@"{CategoryFolder}\{AppFolder}\{StorageSubfolder}\{ExampleExecutable}";
 }
 
 /// <summary>
 /// Single source of truth for the Luma-ToolKit USB/drive folder hierarchy.
 /// Physical storage is flat under Programs/ (no Shared/Basic/Advanced profile folders).
 /// Profiles are logical (app-level tags) and do not affect on-disk layout.
-/// Includes built-in program folders (Installer / Portable / Package), Runtimes, Scripts,
-/// Drivers, plus dynamic custom-app folders derived from apps.json.
+/// Includes the canonical built-in program folders (Installer / Portable / Package where applicable),
+/// Runtimes and Scripts. Drivers and profile folders are never generated.
 /// </summary>
 public static class UsbHierarchyCatalog
 {
@@ -38,7 +42,6 @@ public static class UsbHierarchyCatalog
         "AI",
         "AndroidTools",
         "Archives",
-        "AudioProduction",
         "Automation",
         "Benchmarks",
         "BootTools",
@@ -87,6 +90,7 @@ public static class UsbHierarchyCatalog
         // AI
         new("chatgpt", "ChatGPT", "AI", "ChatGPT", "Installer", "ChatGPT.exe"),
         new("claude", "Claude", "AI", "Claude", "Installer", "Claude.exe"),
+        new("gemini", "Gemini", "AI", "Gemini", "Installer", "GeminiSetup.exe"),
         new("grok", "Grok", "AI", "Grok", "Installer", "Grok.exe"),
         new("lm-studio", "LM Studio", "AI", "LM Studio", "Installer", "LMStudio.exe"),
         new("qwen", "Qwen", "AI", "Qwen", "Installer", "Qwen.exe"),
@@ -99,9 +103,6 @@ public static class UsbHierarchyCatalog
         new("7zip", "7-Zip", "Archives", "7-Zip", "Installer", "7z.exe"),
         new("winrar", "WinRAR", "Archives", "WinRAR", "Installer", "winrar-x64.exe"),
 
-        // AudioProduction
-        new("fl-studio", "FL Studio", "AudioProduction", "FL Studio", "Installer", "FL64.exe"),
-
         // Automation
         new("autohotkey", "AutoHotkey", "Automation", "AutoHotkey", "Installer", "AutoHotkey.exe"),
         new("gs-auto-clicker", "GS Auto Clicker", "Automation", "GS Auto Clicker", "Portable", "GSAutoClicker.exe"),
@@ -113,7 +114,6 @@ public static class UsbHierarchyCatalog
         // Benchmarks
         new("furmark", "FurMark", "Benchmarks", "FurMark", "Installer", "FurMark.exe"),
         new("heaven-benchmark", "Heaven Benchmark", "Benchmarks", "HeavenBenchmark", "Installer", "Unigine_Heaven-4.0.exe"),
-        new("occt", "OCCT", "Benchmarks", "OCCT", "Installer", "OCCT.exe"),
 
         // BootTools
         new("easybcd", "EasyBCD", "BootTools", "EasyBCD", "Installer", "EasyBCD.exe"),
@@ -159,7 +159,8 @@ public static class UsbHierarchyCatalog
 
         // Diagnostics
         new("aida64-extreme", "AIDA64Extreme", "Diagnostics", "AIDA64Extreme", "Installer", "aida64extreme.exe"),
-        new("app-crash-view", "App Crash View", "Diagnostics", "App Crash View", "Portable", "AppCrashView.exe"),
+        new("occt", "OCCT", "Diagnostics", "OCCT", "", "OCCT.exe"),
+        new("app-crash-view",  "App Crash View", "Diagnostics", "App Crash View", "Portable", "AppCrashView.exe"),
         new("battery-info-view", "Battery Info View", "Diagnostics", "Battery Info View", "Portable", "BatteryInfoView.exe"),
         new("bios-beep-codes", "BIOS Beep Codes", "Diagnostics", "BIOS Beep Codes", "Portable", "BIOSBeepCodes.exe"),
         new("blue-screen-view", "Blue Screen View", "Diagnostics", "Blue Screen View", "Portable", "BlueScreenView.exe"),
@@ -178,8 +179,6 @@ public static class UsbHierarchyCatalog
         new("ultraiso", "UltraISO", "DiskImages", "UltraISO", "Installer", "UltraISO.exe"),
 
         // Documents
-        new("coolreader", "CoolReader", "Documents", "CoolReader", "Portable", "cr3.exe"),
-        new("djvu-reader", "DjVu Reader", "Documents", "DjVu Reader", "Portable", "DjVuReader.exe"),
         new("sumatrapdf", "SumatraPDF", "Documents", "SumatraPDF", "Installer", "SumatraPDF-setup.exe"),
         new("sumatrapdf-portable", "SumatraPDF", "Documents", "SumatraPDF", "Portable", "SumatraPDF.exe"),
         new("winedt", "WinEdt", "Documents", "WinEdt", "Installer", "WinEdtSetup.exe"),
@@ -231,13 +230,11 @@ public static class UsbHierarchyCatalog
         new("dns-jumper", "DNS Jumper", "Network", "DNS Jumper", "Portable", "DnsJumper.exe"),
         new("hamachi", "Hamachi", "Network", "Hamachi", "Installer", "hamachi.msi"),
         new("happ", "Happ", "Network", "Happ", "Installer", "setup-Happ.x64.exe"),
-        new("happ-setup", "Happ (Setup)", "Network", "Happ-Setup", "Installer", "setup-Happ.x64.exe"),
         new("qbittorrent", "qBittorrent", "Network", "qBittorrent", "Installer", "qbittorrent_x64_setup.exe"),
         new("tg-ws-proxy", "TgWsProxy", "Network", "TgWsProxy", "Portable", "TgWsProxy_windows.exe"),
         new("wireguard", "WireGuard", "Network", "WireGuard", "Installer", "wireguard-installer.exe"),
 
         // NetworkDiagnostics
-        new("nmap", "Nmap", "NetworkDiagnostics", "Nmap", "Installer", "nmap-setup.exe"),
         new("winmtr", "WinMTR", "NetworkDiagnostics", "WinMTR", "Portable", "WinMTR.exe"),
         new("wireshark", "Wireshark", "NetworkDiagnostics", "Wireshark", "Installer", "Wireshark-Installer.exe"),
         new("wireshark-portable", "Wireshark", "NetworkDiagnostics", "Wireshark", "Portable", "WiresharkPortable.exe"),
@@ -297,10 +294,15 @@ public static class UsbHierarchyCatalog
         new("virtualbox", "OracleVirtualBox", "Virtualization", "OracleVirtualBox", "Installer", "VirtualBox-win.exe")
     ];
 
+    public static int BuiltInProgramAppCount => BuiltInProgramFolders
+        .Select(spec => $"{spec.CategoryFolder}/{spec.AppFolder}")
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .Count();
+
     /// <summary>
     /// Returns the complete ordered list of relative directories under a drive root (e.g. E:\),
-    /// including base folders, program leaf folders (flat layout), Drivers, Runtimes, Scripts,
-    /// and any extra folders referenced by custom applications in apps.json.
+    /// including the exact canonical Programs hierarchy plus Runtimes and Scripts.
+    /// Drivers are intentionally excluded; profile-specific folders are never created.
     /// </summary>
     public static IReadOnlyList<string> GetExpectedRelativeFolders(
         FolderPathOverrides? overrides = null,
@@ -312,7 +314,6 @@ public static class UsbHierarchyCatalog
         cfg.Normalize();
 
         string p = cfg.Programs;
-        string d = cfg.Drivers;
         string r = cfg.Runtimes;
         string s = cfg.Scripts;
 
@@ -336,7 +337,10 @@ public static class UsbHierarchyCatalog
             foreach (ProgramFolderSpec spec in BuiltInProgramFolders)
             {
                 Add($"{p}/{spec.CategoryFolder}/{spec.AppFolder}");
-                Add($"{p}/{spec.CategoryFolder}/{spec.AppFolder}/{spec.StorageSubfolder}");
+                if (!string.IsNullOrWhiteSpace(spec.StorageSubfolder))
+                {
+                    Add($"{p}/{spec.CategoryFolder}/{spec.AppFolder}/{spec.StorageSubfolder}");
+                }
             }
         }
 
@@ -349,24 +353,16 @@ public static class UsbHierarchyCatalog
                     continue;
                 }
 
-                string? extracted = TryExtractRootRelativeFolder(app, cfg);
-                if (!string.IsNullOrWhiteSpace(extracted))
+                string? customFolder = TryExtractRootRelativeFolder(app, cfg);
+                if (!string.IsNullOrWhiteSpace(customFolder))
                 {
-                    Add(extracted);
+                    Add(customFolder);
                 }
             }
         }
 
         if (includeCompanionTopFolders)
         {
-            Add(d);
-            Add($"{d}/AMD");
-            Add($"{d}/AMD/Laptop");
-            Add($"{d}/AMD/Desktop");
-            Add($"{d}/NVIDIA");
-            Add($"{d}/NVIDIA/Laptop");
-            Add($"{d}/NVIDIA/Desktop");
-
             Add(r);
             Add($"{r}/{cfg.VcRuntimesSubfolder}");
 
@@ -413,7 +409,6 @@ public static class UsbHierarchyCatalog
 
         bool underKnownRoot =
             norm.StartsWith(cfg.Programs + "/", StringComparison.OrdinalIgnoreCase) ||
-            norm.StartsWith(cfg.Drivers + "/", StringComparison.OrdinalIgnoreCase) ||
             norm.StartsWith(cfg.Runtimes + "/", StringComparison.OrdinalIgnoreCase) ||
             norm.StartsWith(cfg.Scripts + "/", StringComparison.OrdinalIgnoreCase);
 
@@ -447,9 +442,23 @@ public static class UsbHierarchyCatalog
             CategoryCatalog.IsProfileSegment(parts[1]))
         {
             folder = string.Join('/', parts.Where((_, i) => i != 1));
+            parts = folder.Split('/', StringSplitOptions.RemoveEmptyEntries);
         }
 
-        // Never rename/move existing folders. Only return the canonical target path.
+        if (parts.Length > 0 && string.Equals(parts[0], cfg.Programs, StringComparison.OrdinalIgnoreCase))
+        {
+            string[] programParts = parts.Skip(1).ToArray();
+            bool validCategory = programParts.Length >= 2 &&
+                DefaultCategorySubfolders.Contains(programParts[0], StringComparer.OrdinalIgnoreCase);
+            bool validStoragePath = programParts.Length < 3 ||
+                new[] { "Installer", "Portable", "Package" }.Contains(programParts[2], StringComparer.OrdinalIgnoreCase);
+            if (!validCategory || !validStoragePath)
+            {
+                return null;
+            }
+        }
+
+        // Never rename/move existing folders. Only return a canonical Programs target path.
         return folder;
     }
 
@@ -517,18 +526,17 @@ public static class UsbHierarchyCatalog
         sb.AppendLine("   • При недоступности сервера одного приложения оно пропускается, очередь продолжается.");
         sb.AppendLine();
         sb.AppendLine("1. СТРОГАЯ ИЕРАРХИЯ (единая физическая структура)");
-        sb.AppendLine("   <ДИСК>:\\Programs\\<Категория>\\<ИмяПрограммы>\\<Тип>\\");
+        sb.AppendLine("   <ДИСК>:\\Programs\\<Категория>\\<ИмяПрограммы>\\<Installer|Portable|Package>\\");
         sb.AppendLine();
         sb.AppendLine("   • Профили (Basic/Advanced/пользовательские) настраиваются в приложении и");
         sb.AppendLine("     НЕ создают физических папок Shared/Basic/Advanced.");
-        sb.AppendLine("   • <Тип>: Portable\\ | Installer\\ | Package\\");
+        sb.AppendLine("   • Встроенный каталог: 35 категорий, 128 приложений; 104 Installer, 31 Portable, 0 Package.");
+        sb.AppendLine("   • OCCT хранится прямо в папке приложения: Programs\\Diagnostics\\OCCT\\OCCT.exe.");
         sb.AppendLine("   • Имена папок с уже существующими файлами не переименовываются автоматически.");
         sb.AppendLine();
         sb.AppendLine("2. КОРНЕВЫЕ ПАПКИ");
         sb.AppendLine("   PortableLauncher\\  — Luma-ToolKit.exe, apps.json, profiles.json, sources.json, README.txt, Data\\");
-        sb.AppendLine("   Drivers\\AMD\\Laptop|Desktop");
-        sb.AppendLine("   Drivers\\NVIDIA\\Laptop|Desktop");
-        sb.AppendLine("   Programs\\<Категория>\\<Приложение>\\<Portable|Installer|Package>");
+        sb.AppendLine("   Programs\\<Категория>\\<Приложение>\\<Installer|Portable|Package>");
         sb.AppendLine("   Runtimes\\Visual-C-Runtimes-All-in-One-Jul-2025\\install_all.bat");
         sb.AppendLine("   Scripts\\ (ваши .bat/.cmd/.ps1)");
         sb.AppendLine();
@@ -541,8 +549,8 @@ public static class UsbHierarchyCatalog
         sb.AppendLine("   Способ В — «Источники» / онлайн-поиск.");
         sb.AppendLine();
         sb.AppendLine("5. СОВМЕСТИМОСТЬ");
-        sb.AppendLine("   Старые пути Programs\\Shared|Basic|Advanced\\... продолжают распознаваться приложением,");
-        sb.AppendLine("   но новые папки создаются только в плоской структуре.");
+        sb.AppendLine("   Новые записи, сканирование и создаваемые папки используют только указанную плоскую структуру.");
+        sb.AppendLine("   Профили Basic/Advanced задаются в приложении и не добавляются в путь на диске.");
         sb.AppendLine();
         sb.AppendLine("6. БЕЗОПАСНОСТЬ");
         sb.AppendLine("   • Удаление карточки в лаунчере НЕ удаляет файлы программы с диска.");

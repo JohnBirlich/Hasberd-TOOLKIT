@@ -120,6 +120,8 @@ public sealed class PortablePathServiceTests : IDisposable
         Assert.DoesNotContain("Programs/Advanced/Utilities", folders);
 
         Assert.Contains("Runtimes/Visual-C-Runtimes-All-in-One-Jul-2025", folders);
+        Assert.DoesNotContain(folders, path => path.StartsWith("Drivers/", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain("Programs/AudioProduction", folders);
         Assert.DoesNotContain("Drivers/WiFi", folders);
         Assert.DoesNotContain("Drivers/Bluetooth", folders);
         Assert.DoesNotContain("Drivers/Chipset", folders);

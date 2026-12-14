@@ -190,7 +190,7 @@ public sealed class UsbInfoViewModel : ObservableObject
     public bool HasMissingFolders => MissingFoldersCount > 0;
     public string FoldersSummary => HasMissingFolders
         ? $"Отсутствует папок: {MissingFoldersCount}"
-        : "Структура каталогов Programs/, Runtimes/, Drivers/ и Scripts/ полностью готова";
+        : "Структура каталогов Programs/, Runtimes/ и Scripts/ полностью готова";
 
     public string FeedbackText
     {
@@ -281,8 +281,8 @@ public sealed class UsbInfoViewModel : ObservableObject
             {
                 // Rufus: common locations on USB
                 _rufusPath = FindFirstExisting(
+                    Path.Combine(root, "Programs", "BootTools", "Rufus", "Portable", "rufus.exe"),
                     Path.Combine(root, "Programs", "Utilities", "Rufus", "Portable", "rufus.exe"),
-                    Path.Combine(root, "Programs", "Shared", "Utilities", "Rufus", "Portable", "rufus.exe"),
                     Path.Combine(root, "Rufus", "rufus.exe"));
 
                 if (_rufusPath is null)
@@ -298,8 +298,8 @@ public sealed class UsbInfoViewModel : ObservableObject
                 // Ventoy: common locations
                 _ventoyPath = FindFirstExisting(
                     Path.Combine(root, "Ventoy", "Ventoy2Disk.exe"),
-                    Path.Combine(root, "Programs", "Utilities", "Ventoy", "Ventoy2Disk.exe"),
-                    Path.Combine(root, "Programs", "Shared", "Utilities", "Ventoy", "Ventoy2Disk.exe"),
+                    Path.Combine(root, "Programs", "BootTools", "Ventoy", "Portable", "Ventoy2Disk.exe"),
+                    Path.Combine(root, "Programs", "Utilities", "Ventoy", "Portable", "Ventoy2Disk.exe"),
                     Path.Combine(root, "ventoy", "Ventoy2Disk.exe"));
 
                 if (_ventoyPath is null)

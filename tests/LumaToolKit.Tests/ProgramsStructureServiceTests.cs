@@ -21,15 +21,15 @@ public sealed class ProgramsStructureServiceTests : IDisposable
     }
 
     [Fact]
-    public void AuditAllDrives_ScansRemovableOrPortableMarkedDrives_AndPreservesFiles()
+    public void AuditAllDrives_ListsFixedProgramsDriveForExplicitSelection_ReadOnlyAndPreservesFiles()
     {
         string fixedDrive = Path.Combine(_tempRoot, "FixedC");
         string usbWithPrograms = Path.Combine(_tempRoot, "UsbE");
         string usbLauncher = Path.Combine(_tempRoot, "UsbG");
         string launcherDir = Path.Combine(usbLauncher, "PortableLauncher");
 
-        // Fixed/local drive has Programs but no portable markers and is not the launcher drive.
-        // It must be ignored (do not misidentify an internal disk as a flash drive).
+        // Windows may report a USB flash drive as Fixed. Existing Programs/ makes it selectable,
+        // but inspection stays read-only until the user explicitly activates or repairs it.
         Directory.CreateDirectory(Path.Combine(fixedDrive, "Programs", "Browsers", "Chrome", "Installer"));
         string fixedMarker = Path.Combine(fixedDrive, "Programs", "Browsers", "Chrome", "Installer", "ChromeSetup.exe");
         File.WriteAllText(fixedMarker, "ORIGINAL_CHROME_MARKER");
@@ -66,33 +66,24 @@ public sealed class ProgramsStructureServiceTests : IDisposable
 
         AllDrivesAuditSummary summary = service.AuditAllDrives(
             apps: [customApp],
-            autoCreateMissingOnExistingPrograms: true,
+            autoCreateMissingOnExistingPrograms: false,
             includeLauncherRootEvenIfMissing: false,
-            createGuideFile: true);
+            createGuideFile: false);
 
-        // Only the removable USB drive that already had Programs/ is audited.
-        Assert.Equal(1, summary.DrivesWithProgramsCount);
-        Assert.True(summary.TotalCreatedFolders > 35);
-        Assert.Equal(0, summary.TotalMissingAfter);
+        // Both removable and Fixed drives with Programs/ are available for explicit selection.
+        Assert.Equal(2, summary.DrivesWithProgramsCount);
+        Assert.Equal(0, summary.TotalCreatedFolders);
+        Assert.True(summary.Drives.Any(d => d.DriveRoot == fixedDrive && d.CanActivate));
+        Assert.True(summary.Drives.Any(d => d.DriveRoot == usbWithPrograms && d.CanActivate));
 
-        // Fixed drive is ignored: no new folders/files created there, existing file untouched.
+        // Read-only audit leaves both drives and all user files untouched.
         Assert.Equal("ORIGINAL_CHROME_MARKER", File.ReadAllText(fixedMarker));
+        Assert.Equal("USB_ORIGINAL", File.ReadAllText(usbMarker));
         Assert.False(Directory.Exists(Path.Combine(fixedDrive, "Scripts")));
         Assert.False(Directory.Exists(Path.Combine(fixedDrive, "Drivers")));
-
-        // Removable USB drive got flat canonical hierarchy + custom app folder + guide.
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Browsers", "Firefox", "Installer")));
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Communication", "Telegram", "Portable")));
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Archives", "WinRAR", "Installer")));
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "BootTools", "Rufus", "Portable")));
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Diagnostics", "HWiNFO", "Installer")));
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Development", "VSCode", "Installer")));
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Utilities", "MyCustomTool", "Portable")));
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Runtimes", "Visual-C-Runtimes-All-in-One-Jul-2025")));
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Drivers", "AMD", "Laptop")));
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Drivers", "NVIDIA", "Desktop")));
-        Assert.True(Directory.Exists(Path.Combine(usbWithPrograms, "Scripts")));
-        Assert.True(File.Exists(Path.Combine(usbWithPrograms, "Programs", "HOW_TO_ADD_APPS.txt")));
+        Assert.False(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Browsers", "Firefox")));
+        Assert.False(Directory.Exists(Path.Combine(usbWithPrograms, "Drivers")));
+        Assert.False(File.Exists(Path.Combine(usbWithPrograms, "Programs", "HOW_TO_ADD_APPS.txt")));
 
         // No physical profile-segment folders are created by the flat-layout audit.
         Assert.False(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Basic")));
@@ -100,9 +91,6 @@ public sealed class ProgramsStructureServiceTests : IDisposable
         // A pre-existing legacy Shared folder is not created/renamed/deleted by audit;
         // this fixture did not create one, so it must still be absent.
         Assert.False(Directory.Exists(Path.Combine(usbWithPrograms, "Programs", "Shared")));
-
-        // Existing user file is completely untouched.
-        Assert.Equal("USB_ORIGINAL", File.ReadAllText(usbMarker));
 
         // Launcher removable USB did NOT have Programs/ before, so it MUST NOT be created automatically
         Assert.False(Directory.Exists(Path.Combine(usbLauncher, "Programs")));
@@ -126,11 +114,12 @@ public sealed class ProgramsStructureServiceTests : IDisposable
         var logger = new FileLoggerService(paths);
         var service = new ProgramsStructureService(paths, logger, fakeEnumerator);
 
-        AllDrivesAuditSummary summary = service.AuditAllDrives([], autoCreateMissingOnExistingPrograms: true, includeLauncherRootEvenIfMissing: false, createGuideFile: true);
+        AllDrivesAuditSummary summary = service.AuditAllDrives([], autoCreateMissingOnExistingPrograms: false, includeLauncherRootEvenIfMissing: false, createGuideFile: false);
 
         Assert.Equal(1, summary.DrivesWithProgramsCount);
+        Assert.Contains(summary.Drives, drive => drive.DriveRoot == fixedPortableDrive && drive.CanActivate);
         Assert.Equal("KEEP", File.ReadAllText(Path.Combine(fixedPortableDrive, "Programs", "Browsers", "Chrome", "Installer", "ChromeSetup.exe")));
-        Assert.True(Directory.Exists(Path.Combine(fixedPortableDrive, "Drivers", "AMD", "Laptop")));
+        Assert.False(Directory.Exists(Path.Combine(fixedPortableDrive, "Drivers")));
     }
 
     [Fact]
@@ -144,6 +133,9 @@ public sealed class ProgramsStructureServiceTests : IDisposable
         Directory.CreateDirectory(launcherDir);
         string userFile = Path.Combine(existingFolder, "user-note.txt");
         File.WriteAllText(userFile, "KEEP EXACTLY");
+        string nestedExe = Path.Combine(programsDir, "Network", "qBittorrent", "Portable", "bin", "qbittorrent.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(nestedExe)!);
+        File.WriteAllBytes(nestedExe, [0x4D, 0x5A]);
 
         var driveEnumerator = new FakeDriveEnumerator(
         [
@@ -152,15 +144,13 @@ public sealed class ProgramsStructureServiceTests : IDisposable
         var paths = new PortablePathService(launcherDir);
         var service = new ProgramsStructureService(paths, new FileLoggerService(paths), driveEnumerator);
 
-        AllDrivesAuditSummary summary = service.AuditAllDrives(
-            apps: [],
-            autoCreateMissingOnExistingPrograms: false,
-            includeLauncherRootEvenIfMissing: false,
-            createGuideFile: false);
+        AllDrivesAuditSummary summary = service.AuditAllDrives(apps: []);
 
         Assert.Equal(1, summary.DrivesWithProgramsCount);
         Assert.Equal(0, summary.TotalCreatedFolders);
         Assert.True(summary.TotalMissingAfter > 0);
+        Assert.DoesNotContain(summary.Drives.Single().EmptyProgramFolders, path => path == "Programs/Browsers/Chrome");
+        Assert.DoesNotContain(summary.Drives.Single().EmptyProgramFolders, path => path == "Programs/Network/qBittorrent");
         Assert.False(File.Exists(Path.Combine(programsDir, "HOW_TO_ADD_APPS.txt")));
         Assert.False(Directory.Exists(Path.Combine(programsDir, "Browsers", "Firefox")));
         Assert.Equal("KEEP EXACTLY", File.ReadAllText(userFile));
@@ -210,6 +200,11 @@ public sealed class ProgramsStructureServiceTests : IDisposable
 
         Assert.True(result.CreatedCount > 0);
         Assert.True(Directory.Exists(Path.Combine(usbRoot, "Programs", "Browsers", "Chrome", "Installer")));
+        Assert.True(Directory.Exists(Path.Combine(usbRoot, "Programs", "AI", "Gemini", "Installer")));
+        Assert.True(Directory.Exists(Path.Combine(usbRoot, "Programs", "Diagnostics", "OCCT")));
+        Assert.False(Directory.Exists(Path.Combine(usbRoot, "Programs", "Diagnostics", "OCCT", "Installer")));
+        Assert.False(Directory.Exists(Path.Combine(usbRoot, "Programs", "AudioProduction")));
+        Assert.False(Directory.Exists(Path.Combine(usbRoot, "Drivers")));
         Assert.True(File.Exists(Path.Combine(usbRoot, "Programs", "HOW_TO_ADD_APPS.txt")));
     }
 
@@ -266,11 +261,46 @@ public sealed class ProgramsStructureServiceTests : IDisposable
     }
 
     [Fact]
-    public void UsbHierarchyCatalog_SanitizesInvalidFolderSegmentsAndListsBuiltInApps()
+    public void UsbHierarchyCatalog_SanitizesSegmentsAndMatchesExactProgramsTree()
     {
-        Assert.True(UsbHierarchyCatalog.BuiltInProgramFolders.Count >= 53);
+        Assert.Equal(35, UsbHierarchyCatalog.DefaultCategorySubfolders.Count);
+        Assert.Equal(136, UsbHierarchyCatalog.BuiltInProgramFolders.Count);
+        Assert.Equal(128, UsbHierarchyCatalog.BuiltInProgramAppCount);
+        Assert.Equal(128, UsbHierarchyCatalog.BuiltInProgramFolders
+            .Select(f => $"{f.CategoryFolder}/{f.AppFolder}")
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count());
+        Assert.Equal(31, UsbHierarchyCatalog.BuiltInProgramFolders.Count(f => f.StorageSubfolder == "Portable"));
+        Assert.Equal(104, UsbHierarchyCatalog.BuiltInProgramFolders.Count(f => f.StorageSubfolder == "Installer"));
+        Assert.Single(UsbHierarchyCatalog.BuiltInProgramFolders.Where(f => string.IsNullOrEmpty(f.StorageSubfolder)));
+        Assert.Contains(UsbHierarchyCatalog.BuiltInProgramFolders, f => f.AppId == "gemini" && f.CategoryFolder == "AI");
+        Assert.Contains(UsbHierarchyCatalog.BuiltInProgramFolders, f => f.AppId == "occt" && f.CategoryFolder == "Diagnostics" && string.IsNullOrEmpty(f.StorageSubfolder));
         Assert.Contains(UsbHierarchyCatalog.BuiltInProgramFolders, f => f.AppId == "browser-chrome" && f.CategoryFolder == "Browsers");
         Assert.Contains(UsbHierarchyCatalog.BuiltInProgramFolders, f => f.AppId == "browser-firefox" && f.CategoryFolder == "Browsers");
+        Assert.DoesNotContain("AudioProduction", UsbHierarchyCatalog.DefaultCategorySubfolders);
+        Assert.DoesNotContain(UsbHierarchyCatalog.BuiltInProgramFolders, f => f.AppId is "fl-studio" or "coolreader" or "djvu-reader" or "happ-setup" or "nmap");
+
+        IReadOnlyList<string> expected = UsbHierarchyCatalog.GetExpectedRelativeFolders(customApps: []);
+        Assert.DoesNotContain(expected, path => path.StartsWith("Drivers/", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(expected, path => path.StartsWith("Programs/AudioProduction", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains("Programs/AI/Gemini/Installer", expected);
+        Assert.Contains("Programs/Diagnostics/OCCT", expected);
+        Assert.DoesNotContain("Programs/Diagnostics/OCCT/Installer", expected);
+        Assert.Equal("Programs/Utilities/MyTool/Portable", UsbHierarchyCatalog.TryExtractRootRelativeFolder(
+            new AppEntry { MainExecutable = "../Programs/Utilities/MyTool/Portable/mytool.exe" }));
+        Assert.Equal("Programs/Utilities/MyTool/Portable", UsbHierarchyCatalog.TryExtractRootRelativeFolder(
+            new AppEntry { MainExecutable = "../Programs/Shared/Utilities/MyTool/Portable/mytool.exe" }));
+        Assert.Null(UsbHierarchyCatalog.TryExtractRootRelativeFolder(
+            new AppEntry { MainExecutable = "../Programs/Utilities/MyTool/Shared/Portable/mytool.exe" }));
+        IReadOnlyList<string> customExpected = UsbHierarchyCatalog.GetExpectedRelativeFolders(customApps:
+        [
+            new AppEntry { MainExecutable = "../Programs/Utilities/MyTool/Portable/mytool.exe" },
+            new AppEntry { MainExecutable = "../Programs/Shared/Utilities/OldTool/Portable/old.exe" }
+        ]);
+        Assert.Contains("Programs/Utilities/MyTool/Portable", customExpected);
+        Assert.Contains("Programs/Utilities/OldTool/Portable", customExpected);
+        Assert.DoesNotContain(customExpected, path => path.Contains("Shared", StringComparison.OrdinalIgnoreCase));
+
         string sanitized = UsbHierarchyCatalog.SanitizeFolderSegment("foo/bar\\baz");
         Assert.DoesNotContain('/', sanitized);
         Assert.DoesNotContain('\\', sanitized);
