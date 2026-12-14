@@ -28,7 +28,8 @@
 - `git diff --check` passed.
 - Static resource-reference scan found no unresolved XAML resource keys after adding compatibility aliases.
 - A literal-color scan was performed; remaining literals are mostly traffic-light colors, code/console previews, or a few specific-purpose treatments and still need runtime inspection.
-- This Linux workspace has no `dotnet` or `pwsh`, so no local WPF build, xUnit run, native DWM test, or screenshot capture was possible. CI has not yet run for this uncommitted pass.
+- This Linux workspace has no `dotnet` or `pwsh`, so no local WPF build, native DWM test, or screenshot capture was possible.
+- GitHub Actions run [49189736126](https://github.com/JohnBirlich/Luma-ToolKit/actions/runs/49189736126) completed successfully: Release build/publish passed and xUnit reported **162 passed, 0 failed, 0 skipped**. An earlier run caught the unsupported `x:Double` syntax and a local-name collision; both were corrected before the green run.
 
 ## Acceptance items still open (release blockers)
 
