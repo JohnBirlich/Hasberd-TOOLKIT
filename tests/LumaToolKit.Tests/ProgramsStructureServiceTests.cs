@@ -133,6 +133,7 @@ public sealed class ProgramsStructureServiceTests : IDisposable
         Directory.CreateDirectory(launcherDir);
         string userFile = Path.Combine(existingFolder, "user-note.txt");
         File.WriteAllText(userFile, "KEEP EXACTLY");
+        File.WriteAllBytes(Path.Combine(existingFolder, "Chrome.exe"), [0x4D, 0x5A]);
         string nestedExe = Path.Combine(programsDir, "Network", "qBittorrent", "Portable", "bin", "qbittorrent.exe");
         Directory.CreateDirectory(Path.GetDirectoryName(nestedExe)!);
         File.WriteAllBytes(nestedExe, [0x4D, 0x5A]);

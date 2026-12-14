@@ -167,6 +167,7 @@ public sealed class ProgramScannerV2Tests : IDisposable
         Assert.Equal(128, discovered.Count);
         Assert.Contains(discovered, app => app.SuggestedName.Contains("Gemini", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(discovered, app => app.SuggestedName.Contains("OCCT", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(discovered, app => app.SuggestedCategory == "DriverManagement" && app.SuggestedName.Contains("DDU", StringComparison.OrdinalIgnoreCase));
         Assert.All(discovered, app => Assert.StartsWith("../Programs/", app.RelativePath, StringComparison.Ordinal));
     }
 

@@ -413,6 +413,12 @@ public sealed class ProgramScannerService : IProgramScannerService
 
     private static bool IsLikelyHelperExecutable(string fileNameWithoutExtension)
     {
+        // DDU's real product name contains "Uninstaller" and must not be mistaken for an uninstaller helper.
+        if (string.Equals(fileNameWithoutExtension, "Display Driver Uninstaller", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
         foreach (string fragment in IgnoredNameFragments)
         {
             if (fileNameWithoutExtension.Contains(fragment, StringComparison.OrdinalIgnoreCase))
