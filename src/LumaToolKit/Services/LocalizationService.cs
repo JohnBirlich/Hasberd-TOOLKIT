@@ -510,6 +510,18 @@ public static class LocalizationService
         ["Папка ../Scripts/ (0 файлов)"] = "../Scripts/ folder (0 files)",
         ["Очередь готова к настройке"] = "Queue ready to configure", ["Выберите программы в Центре установки или добавьте из раздела Браузеры."] = "Select apps in Install Center or add them from Browsers.",
         ["Добавьте программы из Центра установки или раздела Браузеры."] = "Add apps from Install Center or Browsers.", ["Очередь очищена"] = "Queue cleared",
+        ["Не удалось сохранить profiles.json."] = "Could not save profiles.json.",
+        ["Не удалось запустить программу"] = "Could not launch the app", ["Ошибка запуска файла пакета"] = "Package file launch error",
+        ["Запуск заблокирован — ошибка проверки"] = "Launch blocked — verification error", ["Запуск заблокирован проверкой безопасности"] = "Launch blocked by security verification",
+        ["Нет связанной карточки"] = "No linked app card", ["Альтернативные источники отключены"] = "Alternative sources are disabled",
+        ["Прямая ссылка не указана"] = "No direct link provided", ["Проверка источника не удалась"] = "Source verification failed",
+        ["install_all.bat не найден"] = "install_all.bat not found", ["Ошибка распаковки ZIP"] = "ZIP extraction error",
+        ["Точка восстановления"] = "Restore point", ["Не удалось создать точку восстановления."] = "Could not create a restore point.",
+        ["Ошибка при создании точки восстановления."] = "Error creating a restore point.", ["Брандмауэр"] = "Firewall",
+        ["Не удалось включить брандмауэр."] = "Could not enable the firewall.", ["Ошибка при включении брандмауэра."] = "Error enabling the firewall.",
+        ["Скрипт твикера не найден"] = "Tweaker script not found", ["Не удалось запустить твикер"] = "Could not launch the tweaker",
+        ["Не удалось развернуть скрипт"] = "Could not deploy the script",
+        ["Автоматический запуск при ошибке проверки запрещён."] = "Automatic launch is blocked when verification fails.",
         ["Архиватор WinRAR для форматов RAR, ZIP, 7Z и других архивов."] = "WinRAR archiver for RAR, ZIP, 7Z, and other archive formats.",
         ["Сетевой прокси-клиент Happ для повседневной работы."] = "Happ proxy client for everyday networking.",
         ["Комплект Microsoft Visual C++ Redistributable All-in-One (Jul 2025) — запуск install_all.bat из собственной папки после просмотра. Пользовательский скрипт install_all.bat (добавляется на USB вручную)."] = "Microsoft Visual C++ Redistributable All-in-One (July 2025). Review install_all.bat, then run it from its folder. The user-supplied script must be copied to USB manually.",
@@ -591,6 +603,11 @@ public static class LocalizationService
     public static string Translate(string? russianText)
     {
         if (string.IsNullOrEmpty(russianText) || !IsEnglish) return russianText ?? string.Empty;
+        if (russianText.Contains('\n'))
+        {
+            string newline = russianText.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+            return string.Join(newline, russianText.Split('\n').Select(line => Translate(line.TrimEnd('\r'))));
+        }
         lock (TranslationCache)
         {
             if (TranslationCache.TryGetValue(russianText, out string? cached)) return cached;
@@ -605,7 +622,24 @@ public static class LocalizationService
         Match manageCount = Regex.Match(russianText, @"^Полный каталог: (\d+) записей \(Shared, Basic, Advanced\) · относительные пути$");
         if (manageCount.Success) return $"Full catalog: {manageCount.Groups[1].Value} entries (Shared, Basic, Advanced) · relative paths";
 
-        Match settingsMessage = Regex.Match(russianText, @"^Не удалось перечислить диски: (.+)$");
+        Match settingsMessage = Regex.Match(russianText, @"^Не удалось (обновить|сохранить) apps\.json: (.+)$");
+        if (settingsMessage.Success)
+            return $"Could not {(settingsMessage.Groups[1].Value == "обновить" ? "update" : "save")} apps.json: {settingsMessage.Groups[2].Value}";
+        settingsMessage = Regex.Match(russianText, @"^Не удалось создать папку: (.+)$");
+        if (settingsMessage.Success) return $"Could not create the folder: {settingsMessage.Groups[1].Value}";
+        settingsMessage = Regex.Match(russianText, @"^Не удалось очистить историю: (.+)$");
+        if (settingsMessage.Success) return $"Could not clear history: {settingsMessage.Groups[1].Value}";
+        settingsMessage = Regex.Match(russianText, @"^Для «(.+)» нет локального файла на USB для проверки\.$");
+        if (settingsMessage.Success) return $"No local file for “{settingsMessage.Groups[1].Value}” was found on the USB drive for verification.";
+        settingsMessage = Regex.Match(russianText, @"^Не удалось выполнить проверку SHA-256 / цифровой подписи для «(.+)»\.$");
+        if (settingsMessage.Success) return $"Could not verify the SHA-256 hash / digital signature for “{settingsMessage.Groups[1].Value}”.";
+        settingsMessage = Regex.Match(russianText, @"^Путь: (.+)$");
+        if (settingsMessage.Success) return $"Path: {settingsMessage.Groups[1].Value}";
+        settingsMessage = Regex.Match(russianText, @"^Файл: (.+)$");
+        if (settingsMessage.Success) return $"File: {settingsMessage.Groups[1].Value}";
+        settingsMessage = Regex.Match(russianText, @"^Поместите файл на USB в папку (.+) или проверьте раздел «Источники»\.$");
+        if (settingsMessage.Success) return $"Place the file on the USB drive in the {settingsMessage.Groups[1].Value} folder or check Sources.";
+        settingsMessage = Regex.Match(russianText, @"^Не удалось перечислить диски: (.+)$");
         if (settingsMessage.Success) return $"Could not enumerate drives: {settingsMessage.Groups[1].Value}";
         settingsMessage = Regex.Match(russianText, @"^Ошибка: (.+)$");
         if (settingsMessage.Success) return $"Error: {settingsMessage.Groups[1].Value}";
