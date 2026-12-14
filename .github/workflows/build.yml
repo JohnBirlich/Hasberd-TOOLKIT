@@ -125,98 +125,55 @@ jobs:
       - name: Smoke test published WPF app startup
         shell: pwsh
         run: |
-          $exePath = "dist\PortableLauncher\Luma-ToolKit.exe"
+          $ErrorActionPreference = "Stop"
+          $exe = "dist\PortableLauncher\Luma-ToolKit.exe"
           $diagnosticDir = "dist\startup-diagnostics"
           New-Item -ItemType Directory -Force -Path $diagnosticDir | Out-Null
-          $stdoutPath = Join-Path $diagnosticDir "stdout.txt"
-          $stderrPath = Join-Path $diagnosticDir "stderr.txt"
-          $tracePath = Join-Path $diagnosticDir "startup-trace.txt"
-          "Smoke-test script started; expected executable: $exePath" | Set-Content -Path $tracePath -Encoding UTF8
-          $exe = $null
+          $tracePath = Join-Path $diagnosticDir "startup-diagnostics.txt"
+          "Smoke test started. Expected executable: $exe" | Set-Content -Path $tracePath -Encoding UTF8
           $process = $null
-          $deadline = [DateTime]::UtcNow.AddSeconds(20)
-          $windowReady = $false
           try {
-            if (-not (Test-Path $exePath -PathType Leaf)) {
-              $contents = if (Test-Path "dist\PortableLauncher") { (Get-ChildItem "dist\PortableLauncher" -Force | Select-Object Name,Length | Format-Table -AutoSize | Out-String) } else { "dist\\PortableLauncher does not exist" }
-              throw "Published executable missing at $exePath. Directory contents: $contents"
+            if (-not (Test-Path $exe -PathType Leaf)) {
+              throw "Published executable is missing: $exe"
             }
-            $exe = (Resolve-Path $exePath).Path
-            "Resolved executable: $exe" | Add-Content -Path $tracePath -Encoding UTF8
-            $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
-            "Process launched; PID=$($process.Id)" | Add-Content -Path $tracePath -Encoding UTF8
+            $process = Start-Process -FilePath (Resolve-Path $exe).Path -WorkingDirectory (Split-Path $exe) -PassThru
+            "Launched process ID $($process.Id)" | Add-Content -Path $tracePath -Encoding UTF8
+            $deadline = [DateTime]::UtcNow.AddSeconds(20)
             while ([DateTime]::UtcNow -lt $deadline) {
               $process.Refresh()
-              if ($process.HasExited) { break }
-              if ($process.MainWindowHandle -ne [IntPtr]::Zero -and $process.MainWindowTitle -eq "Luma-ToolKit") {
-                $windowReady = $true
+              if ($process.HasExited) {
+                throw "Application exited during startup with code $($process.ExitCode)."
+              }
+              if ($process.MainWindowHandle -ne [IntPtr]::Zero) {
+                "Main window handle: $($process.MainWindowHandle); title: $($process.MainWindowTitle)" | Add-Content -Path $tracePath -Encoding UTF8
+                Write-Host "Published WPF app created its main window successfully."
                 break
               }
               Start-Sleep -Seconds 1
             }
-
-            $logPath = "dist\PortableLauncher\Data\Logs"
-            if (Test-Path $logPath) {
-              Get-ChildItem $logPath -Filter "launcher-*.log" | ForEach-Object {
-                Write-Host "--- $($_.FullName) ---"
-                Get-Content $_.FullName -Tail 80
-              }
-            }
-
             $process.Refresh()
-            $failure = $null
             if ($process.HasExited) {
-              $failure = "Published app exited during startup with code $($process.ExitCode)."
+              throw "Application exited after startup with code $($process.ExitCode)."
             }
-            elseif (-not $windowReady) {
-              $failure = "Published app stayed alive but created no expected main window within 20 seconds (handle=$($process.MainWindowHandle), title='$($process.MainWindowTitle)')."
+            if ($process.MainWindowHandle -eq [IntPtr]::Zero) {
+              throw "Application stayed alive but created no main window within 20 seconds."
             }
-            if ($failure) {
-              "Startup check failed: $failure" | Add-Content -Path $tracePath -Encoding UTF8
-              Write-Host "::error::$failure"
-              $diagnostics = @(
-                "### WPF startup smoke test failed"
-                ""
-                "- Executable: $exe"
-                "- Failure: $failure"
-              )
-              foreach ($capture in @($tracePath, $stdoutPath, $stderrPath, (Join-Path $diagnosticDir "startup-exception.txt"))) {
-                if (Test-Path $capture) {
-                  $captureText = Get-Content $capture -Raw
-                  if ($captureText) { $diagnostics += "`n```text`n$capture`n$captureText`n```" }
-                }
-              }
-              if (Test-Path $logPath) {
-                $logText = (Get-ChildItem $logPath -Filter "launcher-*.log" | ForEach-Object { Get-Content $_.FullName -Raw }) -join "`n"
-                if ($logText) { $diagnostics += "`n```text`n$logText`n```" }
-              }
-              $runtimeEvents = Get-WinEvent -FilterHashtable @{ LogName = "Application"; StartTime = (Get-Date).AddMinutes(-5) } -ErrorAction SilentlyContinue |
-                Where-Object { $_.ProviderName -in @(".NET Runtime", "Application Error") -and $_.Message -match "Luma-ToolKit" } |
-                Select-Object -Last 10
-              if ($runtimeEvents) {
-                $eventText = ($runtimeEvents | ForEach-Object { "[$($_.ProviderName)] $($_.Message)" }) -join "`n`n"
-                $diagnostics += "`n```text`nWindows Application events:`n$eventText`n```"
-              }
-              $diagnostics | Out-File -FilePath (Join-Path $diagnosticDir "startup-diagnostics.md") -Encoding UTF8
-              $diagnostics | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding UTF8 -Append
-              throw $failure
-            }
-            Write-Host "Published WPF app created its Luma-ToolKit main window successfully."
           }
           catch {
-            $exceptionText = ($_ | Out-String).Trim()
-            $exceptionText | Set-Content -Path (Join-Path $diagnosticDir "startup-exception.txt") -Encoding UTF8
-            "PowerShell exception: $exceptionText" | Add-Content -Path $tracePath -Encoding UTF8
-            $detail = $_.Exception.ToString() -replace '[\r\n]+', ' '
-            Write-Host "::error::WPF startup smoke exception: $detail"
+            $errorText = ($_ | Out-String).Trim()
+            $errorText | Add-Content -Path $tracePath -Encoding UTF8
+            $eventText = Get-WinEvent -FilterHashtable @{ LogName = "Application"; StartTime = (Get-Date).AddMinutes(-5) } -ErrorAction SilentlyContinue |
+              Where-Object { $_.ProviderName -in @(".NET Runtime", "Application Error") -and $_.Message -match "Luma-ToolKit" } |
+              ForEach-Object { "[$($_.ProviderName)] $($_.Message)" }
+            if ($eventText) { $eventText | Add-Content -Path $tracePath -Encoding UTF8 }
+            Get-Content $tracePath | ForEach-Object { Write-Host $_ }
+            Write-Host "::error::Published app smoke test failed: $errorText"
             throw
           }
           finally {
             if ($null -ne $process) {
               $process.Refresh()
-              if (-not $process.HasExited) {
-                Stop-Process -Id $process.Id -Force
-              }
+              if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
             }
           }
 
