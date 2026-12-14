@@ -1,0 +1,254 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- Core Palette: Deep Graphite & Tech Dark Surfaces -->
+    <Color x:Key="ColorBgDeep">#0A0C12</Color>
+    <Color x:Key="ColorBgBase">#0D1017</Color>
+    <Color x:Key="ColorBgShell">#111520</Color>
+    <Color x:Key="ColorSurface">#161B28</Color>
+    <Color x:Key="ColorSurfaceElevated">#1B2131</Color>
+    <Color x:Key="ColorSurfaceHover">#21283B</Color>
+    <Color x:Key="ColorSurfacePressed">#272F45</Color>
+    <Color x:Key="ColorInputBg">#0F131D</Color>
+
+    <!-- Borders & Dividers -->
+    <Color x:Key="ColorBorderSubtle">#1E2436</Color>
+    <Color x:Key="ColorBorderDefault">#272F45</Color>
+    <Color x:Key="ColorBorderStrong">#36415E</Color>
+
+    <!-- Primary Accent: Rich Purple -->
+    <Color x:Key="ColorPurple">#7C3AED</Color>
+    <Color x:Key="ColorPurpleHover">#8B5CF6</Color>
+    <Color x:Key="ColorPurplePressed">#6D28D9</Color>
+    <Color x:Key="ColorPurpleSoft">#A78BFA</Color>
+    <Color x:Key="ColorPurpleDim">#247C3AED</Color>
+
+    <!-- Secondary Accents: Blue & Cyan / Teal -->
+    <Color x:Key="ColorBlue">#3B82F6</Color>
+    <Color x:Key="ColorBlueSoft">#60A5FA</Color>
+    <Color x:Key="ColorCyan">#06B6D4</Color>
+    <Color x:Key="ColorCyanSoft">#22D3EE</Color>
+    <Color x:Key="ColorTeal">#14B8A6</Color>
+
+    <!-- Semantic Status Colors -->
+    <Color x:Key="ColorSuccess">#10B981</Color>
+    <Color x:Key="ColorSuccessDim">#2210B981</Color>
+    <Color x:Key="ColorWarning">#F59E0B</Color>
+    <Color x:Key="ColorWarningSoft">#FBBF24</Color>
+    <Color x:Key="ColorWarningDim">#24F59E0B</Color>
+    <Color x:Key="ColorDanger">#EF4444</Color>
+    <Color x:Key="ColorDangerSoft">#F87171</Color>
+    <Color x:Key="ColorDangerDim">#24EF4444</Color>
+
+    <!-- Typography Colors -->
+    <Color x:Key="ColorTextPrimary">#F8FAFC</Color>
+    <Color x:Key="ColorTextSecondary">#CBD5E1</Color>
+    <Color x:Key="ColorTextMuted">#94A3B8</Color>
+    <Color x:Key="ColorTextSubtle">#64748B</Color>
+
+    <!-- Solid Brushes -->
+    <SolidColorBrush x:Key="BrushBgDeep" Color="{StaticResource ColorBgDeep}" />
+    <SolidColorBrush x:Key="BrushBgBase" Color="{StaticResource ColorBgBase}" />
+    <SolidColorBrush x:Key="BrushBgShell" Color="{StaticResource ColorBgShell}" />
+    <SolidColorBrush x:Key="BrushBgCard" Color="{StaticResource ColorSurface}" />
+    <SolidColorBrush x:Key="BrushBgSurface" Color="{StaticResource ColorBgBase}" />
+    <SolidColorBrush x:Key="BrushSurface" Color="{StaticResource ColorSurface}" />
+    <SolidColorBrush x:Key="BrushSurfaceElevated" Color="{StaticResource ColorSurfaceElevated}" />
+    <SolidColorBrush x:Key="BrushSurfaceHover" Color="{StaticResource ColorSurfaceHover}" />
+    <SolidColorBrush x:Key="BrushSurfacePressed" Color="{StaticResource ColorSurfacePressed}" />
+    <SolidColorBrush x:Key="BrushInputBg" Color="{StaticResource ColorInputBg}" />
+
+    <SolidColorBrush x:Key="BrushBorderSubtle" Color="{StaticResource ColorBorderSubtle}" />
+    <SolidColorBrush x:Key="BrushBorderDefault" Color="{StaticResource ColorBorderDefault}" />
+    <SolidColorBrush x:Key="BrushBorderStrong" Color="{StaticResource ColorBorderStrong}" />
+
+    <SolidColorBrush x:Key="BrushPurple" Color="{StaticResource ColorPurple}" />
+    <SolidColorBrush x:Key="BrushPurpleHover" Color="{StaticResource ColorPurpleHover}" />
+    <SolidColorBrush x:Key="BrushPurplePressed" Color="{StaticResource ColorPurplePressed}" />
+    <SolidColorBrush x:Key="BrushPurpleSoft" Color="{StaticResource ColorPurpleSoft}" />
+    <SolidColorBrush x:Key="BrushPurpleDim" Color="{StaticResource ColorPurpleDim}" />
+
+    <SolidColorBrush x:Key="BrushBlue" Color="{StaticResource ColorBlue}" />
+    <SolidColorBrush x:Key="BrushBlueSoft" Color="{StaticResource ColorBlueSoft}" />
+    <SolidColorBrush x:Key="BrushCyan" Color="{StaticResource ColorCyan}" />
+    <SolidColorBrush x:Key="BrushCyanSoft" Color="{StaticResource ColorCyanSoft}" />
+    <SolidColorBrush x:Key="BrushTeal" Color="{StaticResource ColorTeal}" />
+
+    <SolidColorBrush x:Key="BrushSuccess" Color="{StaticResource ColorSuccess}" />
+    <SolidColorBrush x:Key="BrushSuccessDim" Color="{StaticResource ColorSuccessDim}" />
+    <SolidColorBrush x:Key="BrushWarning" Color="{StaticResource ColorWarning}" />
+    <SolidColorBrush x:Key="BrushWarningSoft" Color="{StaticResource ColorWarningSoft}" />
+    <SolidColorBrush x:Key="BrushWarningDim" Color="{StaticResource ColorWarningDim}" />
+    <SolidColorBrush x:Key="BrushDanger" Color="{StaticResource ColorDanger}" />
+    <SolidColorBrush x:Key="BrushDangerSoft" Color="{StaticResource ColorDangerSoft}" />
+    <SolidColorBrush x:Key="BrushDangerDim" Color="{StaticResource ColorDangerDim}" />
+
+    <SolidColorBrush x:Key="BrushTextPrimary" Color="{StaticResource ColorTextPrimary}" />
+    <SolidColorBrush x:Key="BrushTextSecondary" Color="{StaticResource ColorTextSecondary}" />
+    <SolidColorBrush x:Key="BrushTextMuted" Color="{StaticResource ColorTextMuted}" />
+    <SolidColorBrush x:Key="BrushTextSubtle" Color="{StaticResource ColorTextSubtle}" />
+
+    <!-- Signature Gradients -->
+    <LinearGradientBrush x:Key="BrushAccentGradient" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#7C3AED" Offset="0.0" />
+        <GradientStop Color="#6366F1" Offset="0.55" />
+        <GradientStop Color="#06B6D4" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="BrushAccentVerticalGradient" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#A855F7" Offset="0.0" />
+        <GradientStop Color="#7C3AED" Offset="0.5" />
+        <GradientStop Color="#06B6D4" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="BrushPrimaryButton" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#8B5CF6" Offset="0.0" />
+        <GradientStop Color="#7C3AED" Offset="0.55" />
+        <GradientStop Color="#6D28D9" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="BrushPrimaryButtonHover" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#A78BFA" Offset="0.0" />
+        <GradientStop Color="#8B5CF6" Offset="0.55" />
+        <GradientStop Color="#7C3AED" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="BrushPrimaryButtonPressed" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#6D28D9" Offset="0.0" />
+        <GradientStop Color="#5B21B6" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="BrushStorageBarNormal" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#3B82F6" Offset="0.0" />
+        <GradientStop Color="#8B5CF6" Offset="0.55" />
+        <GradientStop Color="#06B6D4" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="BrushStorageBarWarning" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#F59E0B" Offset="0.0" />
+        <GradientStop Color="#FBBF24" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="BrushStorageBarCritical" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#DC2626" Offset="0.0" />
+        <GradientStop Color="#F87171" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="BrushHeaderGlowLine" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#007C3AED" Offset="0.0" />
+        <GradientStop Color="#667C3AED" Offset="0.25" />
+        <GradientStop Color="#883B82F6" Offset="0.55" />
+        <GradientStop Color="#6606B6D4" Offset="0.82" />
+        <GradientStop Color="#0006B6D4" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="BrushCardBackground" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#171C2A" Offset="0.0" />
+        <GradientStop Color="#131722" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="BrushCardBackgroundHover" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#1E2538" Offset="0.0" />
+        <GradientStop Color="#171C2B" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="BrushCardMissingBackground" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#1E1721" Offset="0.0" />
+        <GradientStop Color="#16121A" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="BrushWindowBackground" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#090C12" Offset="0.0" />
+        <GradientStop Color="#0E1220" Offset="0.5" />
+        <GradientStop Color="#0B0F18" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="BrushSidebarGlass" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#121827" Offset="0.0" />
+        <GradientStop Color="#101521" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <SolidColorBrush x:Key="BrushNavHover" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="BrushNavActive" Color="#227C3AED" />
+    <SolidColorBrush x:Key="BrushNavActiveIndicator" Color="#8B5CF6" />
+
+    <SolidColorBrush x:Key="BrushScrollThumb" Color="#3A4560" />
+    <SolidColorBrush x:Key="BrushScrollThumbHover" Color="#566380" />
+
+    <SolidColorBrush x:Key="BrushSelection" Color="#C8402A68" />
+    <SolidColorBrush x:Key="BrushSelectionHover" Color="#A84C3578" />
+    <SolidColorBrush x:Key="BrushSelectionBorder" Color="#8B5CF6" />
+    <SolidColorBrush x:Key="BrushListRowHover" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="BrushListRowSelected" Color="#1E7C3AED" />
+
+    <SolidColorBrush x:Key="BrushBadgeBasicBg" Color="#243B82F6" />
+    <SolidColorBrush x:Key="BrushBadgeBasicFg" Color="#60A5FA" />
+    <SolidColorBrush x:Key="BrushBadgeAdvancedBg" Color="#24A855F7" />
+    <SolidColorBrush x:Key="BrushBadgeAdvancedFg" Color="#C084FC" />
+
+    <!-- Font Families -->
+    <!-- Use guaranteed Windows font families; comma-separated names are parsed inconsistently by WPF. -->
+    <FontFamily x:Key="AppFontFamily">Segoe UI</FontFamily>
+    <FontFamily x:Key="AppDisplayFontFamily">Segoe UI</FontFamily>
+    <FontFamily x:Key="AppMonoFontFamily">Consolas</FontFamily>
+
+    <!-- Semantic roles and typography scale; ThemeService updates the aliased brushes at runtime. -->
+    <SolidColorBrush x:Key="BrushContentBackground" Color="{StaticResource ColorBgBase}" />
+    <SolidColorBrush x:Key="BrushSidebarBackground" Color="{StaticResource ColorBgShell}" />
+    <SolidColorBrush x:Key="BrushToolbarBackground" Color="{StaticResource ColorBgShell}" />
+    <SolidColorBrush x:Key="BrushDialogBackground" Color="{StaticResource ColorSurfaceElevated}" />
+    <SolidColorBrush x:Key="BrushOverlayBackground" Color="#70000000" />
+    <SolidColorBrush x:Key="BrushSurfacePrimary" Color="{StaticResource ColorSurface}" />
+    <SolidColorBrush x:Key="BrushSurfaceSecondary" Color="{StaticResource ColorSurfaceElevated}" />
+    <SolidColorBrush x:Key="BrushSurfaceSelected" Color="{StaticResource ColorPurpleDim}" />
+    <SolidColorBrush x:Key="BrushSurfaceDisabled" Color="{StaticResource ColorInputBg}" />
+    <SolidColorBrush x:Key="BrushSurfaceGlass" Color="{StaticResource ColorBgShell}" />
+    <SolidColorBrush x:Key="BrushSurfaceGlassElevated" Color="{StaticResource ColorSurfaceElevated}" />
+    <SolidColorBrush x:Key="BrushBorderFocused" Color="{StaticResource ColorPurple}" />
+    <SolidColorBrush x:Key="BrushBorderSeparator" Color="{StaticResource ColorBorderSubtle}" />
+    <SolidColorBrush x:Key="BrushBorderSelected" Color="{StaticResource ColorPurple}" />
+    <SolidColorBrush x:Key="BrushTextPlaceholder" Color="{StaticResource ColorTextMuted}" />
+    <SolidColorBrush x:Key="BrushTextDisabled" Color="{StaticResource ColorTextSubtle}" />
+    <SolidColorBrush x:Key="BrushTextOnAccent" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="BrushAccentPrimary" Color="{StaticResource ColorPurple}" />
+    <SolidColorBrush x:Key="BrushAccentHover" Color="{StaticResource ColorPurpleHover}" />
+    <SolidColorBrush x:Key="BrushAccentPressed" Color="{StaticResource ColorPurplePressed}" />
+    <SolidColorBrush x:Key="BrushAccentSoft" Color="{StaticResource ColorPurpleSoft}" />
+    <SolidColorBrush x:Key="BrushAccentDisabled" Color="{StaticResource ColorBorderStrong}" />
+    <SolidColorBrush x:Key="BrushAccentBorder" Color="{StaticResource ColorPurple}" />
+    <SolidColorBrush x:Key="BrushInformation" Color="{StaticResource ColorBlue}" />
+    <!-- Compatibility aliases referenced by older dialogs/control templates. -->
+    <SolidColorBrush x:Key="BrushAccent" Color="{StaticResource ColorPurpleSoft}" />
+    <SolidColorBrush x:Key="BrushBorderFocus" Color="{StaticResource ColorPurple}" />
+    <SolidColorBrush x:Key="BrushSurfaceAlt" Color="{StaticResource ColorSurfaceElevated}" />
+    <SolidColorBrush x:Key="BrushBlueDim" Color="#243B82F6" />
+    <SolidColorBrush x:Key="BrushCyanDim" Color="#2206B6D4" />
+    <SolidColorBrush x:Key="BrushNeutralDim" Color="#2264748B" />
+    <LinearGradientBrush x:Key="BrushOverviewHero" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#1E1B36" Offset="0" />
+        <GradientStop Color="#14192A" Offset="0.55" />
+        <GradientStop Color="#101E2B" Offset="1" />
+    </LinearGradientBrush>
+
+    <sys:Double x:Key="FontSizePageTitle">26</sys:Double>
+    <sys:Double x:Key="FontSizeSectionTitle">19</sys:Double>
+    <sys:Double x:Key="FontSizeCardTitle">15</sys:Double>
+    <sys:Double x:Key="FontSizeBody">13.5</sys:Double>
+    <sys:Double x:Key="FontSizeSecondary">12.5</sys:Double>
+    <sys:Double x:Key="FontSizeCaption">11.5</sys:Double>
+    <sys:Double x:Key="RadiusControl">8</sys:Double>
+    <sys:Double x:Key="RadiusCard">12</sys:Double>
+    <sys:Double x:Key="RadiusWindow">14</sys:Double>
+
+    <!-- Glass overlay resources (overridden by ThemeService for light/liquid-glass themes) -->
+    <LinearGradientBrush x:Key="BrushGlassHighlight" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#18FFFFFF" Offset="0.0" />
+        <GradientStop Color="#00FFFFFF" Offset="1.0" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrushGlassBorder" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#30FFFFFF" Offset="0.0" />
+        <GradientStop Color="#10FFFFFF" Offset="1.0" />
+    </LinearGradientBrush>
+
+</ResourceDictionary>

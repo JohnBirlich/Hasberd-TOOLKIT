@@ -1,15 +1,15 @@
 <Project>
-  <!-- Single source of truth for HASBERD TOOLKIT version and assembly metadata -->
+  <!-- Single source of truth for Luma-ToolKit version and assembly metadata -->
   <PropertyGroup>
-    <HasberdVersion>2.2.1</HasberdVersion>
-    <Version>$(HasberdVersion)</Version>
-    <AssemblyVersion>$(HasberdVersion).0</AssemblyVersion>
-    <FileVersion>$(HasberdVersion).0</FileVersion>
-    <InformationalVersion>$(HasberdVersion)</InformationalVersion>
+    <ToolkitVersion>3.5.12</ToolkitVersion>
+    <Version>$(ToolkitVersion)</Version>
+    <AssemblyVersion>$(ToolkitVersion).0</AssemblyVersion>
+    <FileVersion>$(ToolkitVersion).0</FileVersion>
+    <InformationalVersion>$(ToolkitVersion)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <Product>HASBERD TOOLKIT — Portable Launcher &amp; Install Manager</Product>
-    <Company>HASBERD TOOLKIT</Company>
-    <Copyright>Copyright © 2026 HASBERD TOOLKIT (GPL-3.0)</Copyright>
+    <Product>Luma-ToolKit — Portable Launcher &amp; Install Manager</Product>
+    <Company>Luma-ToolKit</Company>
+    <Copyright>Copyright © 2026 Luma-ToolKit (GPL-3.0)</Copyright>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
 </Project>

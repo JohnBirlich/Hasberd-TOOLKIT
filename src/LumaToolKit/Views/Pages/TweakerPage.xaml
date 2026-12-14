@@ -1,0 +1,361 @@
+<UserControl x:Class="LumaToolKit.Views.Pages.TweakerPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="1200" d:DesignWidth="1200">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+        <DataTemplate x:Key="TweakerItemTemplate">
+            <Border Margin="0,0,0,8" Padding="12,10" CornerRadius="10"
+                    Background="{DynamicResource BrushSurface}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                        <WrapPanel>
+                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource BrushTextPrimary}" TextWrapping="Wrap" />
+                            <Border Margin="8,0,0,0" Padding="7,2" CornerRadius="8" Background="{DynamicResource BrushNeutralDim}">
+                                <TextBlock Text="{Binding MetaLabel}" FontSize="10" Foreground="{DynamicResource BrushTextMuted}" />
+                            </Border>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding Hint}" Margin="0,4,0,0" FontSize="11.5"
+                                   Foreground="{DynamicResource BrushTextSecondary}" TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <Border Padding="8,3" CornerRadius="8" HorizontalAlignment="Right"
+                                Background="{Binding StatusBackground}" Margin="0,0,0,8">
+                            <TextBlock Text="{Binding StatusText}" FontSize="10.5" FontWeight="SemiBold"
+                                       Foreground="{Binding StatusColor}" />
+                        </Border>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="Применить" Style="{StaticResource CyanButtonStyle}" Padding="10,5" FontSize="11"
+                                    Command="{Binding ApplyCommand}" Margin="0,0,6,0" MinWidth="92" />
+                            <Button Content="Откатить" Style="{StaticResource SecondaryButtonStyle}" Padding="10,5"
+                                    Command="{Binding RestoreCommand}" MinWidth="84" />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid Margin="24,20,24,24">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+
+                <!-- Header / Summary -->
+                <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,16">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal">
+                                <Border Width="38" Height="38" CornerRadius="10" Margin="0,0,12,0"
+                                        Background="{Binding TweakerStatusAccentHex, Converter={StaticResource HexToBrushConverter}}">
+                                    <Path Data="{StaticResource IconTweaker}" Fill="{DynamicResource BrushTextOnAccent}" Width="18" Height="18"
+                                          Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="WindowsTweaker" FontSize="18" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource BrushTextPrimary}" />
+                                    <TextBlock Text="Нативные твики внутри Luma-ToolKit: безопасные изменения по подтверждению, резервная копия и откат."
+                                               FontSize="12" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <Border Grid.Column="1" Padding="12,6" CornerRadius="9" VerticalAlignment="Top"
+                                    Background="{DynamicResource BrushSurface}" BorderBrush="{DynamicResource BrushBorderDefault}" BorderThickness="1">
+                                <TextBlock Text="{Binding TweakerStatusBadgeText}" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{Binding TweakerStatusAccentHex, Converter={StaticResource HexToBrushConverter}}" />
+                            </Border>
+                        </Grid>
+
+                        <TextBlock Text="{Binding TweakerStatusSummary}" Margin="0,14,0,0"
+                                   FontSize="12.5" Foreground="{DynamicResource BrushTextSecondary}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding TweakerBackupCountText}" Margin="0,6,0,0"
+                                   FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap" />
+
+                        <WrapPanel Margin="0,14,0,0">
+                            <Button Content="Обновить состояния" Style="{StaticResource SecondaryButtonStyle}" Padding="10,7"
+                                    Command="{Binding RefreshTweakerCommand}" Margin="0,0,8,8" />
+                            <Button Content="Применить рекомендуемые" Style="{StaticResource CyanButtonStyle}" Padding="12,7"
+                                    Command="{Binding ApplyRecommendedTweaksCommand}" Margin="0,0,8,8" />
+                            <Button Content="Применить все безопасные" Style="{StaticResource SecondaryButtonStyle}" Padding="10,7"
+                                    Command="{Binding ApplyAllSafeTweaksCommand}" Margin="0,0,8,8" />
+                            <Button Content="Откатить всё" Style="{StaticResource SecondaryButtonStyle}" Padding="10,7"
+                                    Command="{Binding RestoreAllTweaksCommand}" Margin="0,0,8,8" />
+                            <Button Content="Создать точку восстановления" Style="{StaticResource SecondaryButtonStyle}" Padding="10,7"
+                                    Command="{Binding CreateTweakerRestorePointCommand}" Margin="0,0,8,8" />
+                        </WrapPanel>
+
+                        <Border Margin="0,4,0,0" Padding="12,10" CornerRadius="10" Background="{DynamicResource BrushWarningDim}" BorderBrush="{DynamicResource BrushWarning}" BorderThickness="1">
+                            <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource BrushWarning}"
+                                       Text="Безопасность: твики применяются только по вашему действию. Перед массовыми изменениями создайте точку восстановления. Резервная копия исходных значений хранится в Data/Tweaker/backup.json (рядом с лаунчером). Для системных действий может потребоваться запуск Luma-ToolKit от имени администратора." />
+                        </Border>
+
+                        <TextBlock Text="{Binding TweakerOperationSummary}" Margin="0,10,0,0"
+                                   FontSize="11.5" Foreground="{DynamicResource BrushSuccess}" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <Trigger Property="Text" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+                <!-- Privacy / Telemetry -->
+                <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="Конфиденциальность и телеметрия" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
+                        <TextBlock Text="Безопасные настройки, которые можно применить массово. Перед изменениями сохраняется исходное значение."
+                                   Margin="0,4,0,12" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding TweakerPrivacyItems}" ItemTemplate="{StaticResource TweakerItemTemplate}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- System / Performance -->
+                <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="Система и производительность" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
+                        <TextBlock Text="Общие твики системы. Пункт питания переключает на схему «Высокая производительность»; гибернация отключает hiberfil.sys."
+                                   Margin="0,4,0,12" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding TweakerSystemItems}" ItemTemplate="{StaticResource TweakerItemTemplate}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Context Menu -->
+                <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="Контекстное меню" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
+                        <TextBlock Text="Классическое меню Windows 11 и пункт «Завершить задачу». После применения может потребоваться перезапуск Проводника или выход из системы."
+                                   Margin="0,4,0,12" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding TweakerContextItems}" ItemTemplate="{StaticResource TweakerItemTemplate}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Explorer / Appearance -->
+                <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="Проводник и внешний вид" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
+                        <TextBlock Text="Настройки отображения Проводника и панели задач. Часть изменений видна после перезапуска Проводника."
+                                   Margin="0,4,0,12" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding TweakerAppearanceItems}" ItemTemplate="{StaticResource TweakerItemTemplate}" />
+                    </StackPanel>
+                </Border>
+                <!-- Dangerous zone -->
+                <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,14" BorderBrush="{DynamicResource BrushBorderDefault}" BorderThickness="1">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Системные настройки" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
+                                <TextBlock Margin="0,4,0,0" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap"
+                                           Text="Системные параметры Windows. Применяются по нажатию, резервная копия сохраняется автоматически." />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="12,0,0,0">
+                                <Button Content="Показать / скрыть системные настройки"
+                                        Command="{Binding RevealTweakerDangerZoneCommand}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                            <Setter Property="Padding" Value="10,7" />
+                                            <Setter Property="Visibility" Value="Visible" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsTweakerDangerZoneVisible}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button Content="Скрыть системные настройки" Command="{Binding HideTweakerDangerZoneCommand}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                            <Setter Property="Padding" Value="10,7" />
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsTweakerDangerZoneVisible}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Margin="0,12,0,0" Padding="12,10" CornerRadius="10" Background="{DynamicResource BrushSurface}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1"
+                                Visibility="{Binding IsTweakerDangerZoneVisible, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}"
+                                           Text="⚠ Defender/UAC/SmartScreen/Windows Update/защита системы/BCD — это реальные изменения безопасности. Перед использованием создайте точку восстановления. Откат доступен, но при поломке системы может потребоваться ручное восстановление." />
+                                <ItemsControl Margin="0,12,0,0" ItemsSource="{Binding TweakerDangerousItems}" ItemTemplate="{StaticResource TweakerItemTemplate}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+                <!-- Diagnostics -->
+                <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="Диагностика" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
+                        <TextBlock Text="Проверки состояния системы (только чтение). Глубокая проверка запускает DISM /RestoreHealth и SFC /scannow и может занять много времени."
+                                   Margin="0,4,0,12" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap" />
+
+                        <WrapPanel Margin="0,0,0,10">
+                            <Button Content="Быстрая диагностика" Style="{StaticResource CyanButtonStyle}" Padding="12,7"
+                                    Command="{Binding RunTweakerDiagnosticsCommand}" Margin="0,0,8,8" />
+                            <Button Content="Глубокая проверка (DISM + SFC)" Style="{StaticResource SecondaryButtonStyle}" Padding="10,7"
+                                    Command="{Binding RunTweakerDiagnosticsDeepCommand}" Margin="0,0,8,8" />
+                            <Button Content="Сеть / адаптеры" Style="{StaticResource SecondaryButtonStyle}" Padding="10,7"
+                                    Command="{Binding RunTweakerNetworkCheckCommand}" Margin="0,0,8,8" />
+                            <Button Content="Включить брандмауэр" Style="{StaticResource SecondaryButtonStyle}" Padding="10,7"
+                                    Command="{Binding EnableFirewallCommand}" Margin="0,0,8,8" />
+                        </WrapPanel>
+
+                        <TextBox Text="{Binding TweakerDiagnosticsOutput, Mode=OneWay}"
+                                 IsReadOnly="True"
+                                 TextWrapping="Wrap"
+                                 AcceptsReturn="True"
+                                 VerticalScrollBarVisibility="Auto"
+                                 HorizontalScrollBarVisibility="Auto"
+                                 MinHeight="180"
+                                 MaxHeight="420"
+                                 Padding="10"
+                                 FontFamily="Consolas"
+                                 FontSize="11.5"
+                                 Background="{DynamicResource BrushInputBg}"
+                                 Foreground="{DynamicResource BrushTextSecondary}"
+                                 BorderBrush="{DynamicResource BrushBorderSubtle}"
+                                 BorderThickness="1" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Quick settings -->
+                <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="Быстрые настройки Windows" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
+                        <TextBlock Text="Открывает встроенные страницы Windows (ms-settings / системные оснастки). Ничего не меняет автоматически."
+                                   Margin="0,4,0,12" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap" />
+
+                        <ItemsControl ItemsSource="{Binding TweakerQuickSettings}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Content="{Binding Name}"
+                                            Style="{StaticResource SecondaryButtonStyle}" Padding="10,6"
+                                            Margin="0,0,8,8"
+                                            Command="{Binding DataContext.OpenTweakerQuickSettingCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding Target}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+                <!-- Script fallback (secondary) -->
+                <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,0">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Резервный режим: Win10Tweaker.cmd" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
+                                <TextBlock Text="Оригинальный скрипт оставлен как резервный вариант. Основные функции перенесены в нативный интерфейс выше."
+                                           Margin="0,4,0,0" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Border Grid.Column="1" Padding="10,5" CornerRadius="8" VerticalAlignment="Top"
+                                    Background="{DynamicResource BrushSurface}" BorderBrush="{DynamicResource BrushBorderDefault}" BorderThickness="1">
+                                <TextBlock FontSize="11" Foreground="{DynamicResource BrushTextSecondary}">
+                                    <Run Text="Скрипт: " />
+                                    <Run Text="{Binding TweakerScriptSizeText, Mode=OneWay}" />
+                                </TextBlock>
+                            </Border>
+                        </Grid>
+
+                        <Grid Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Путь к скрипту" FontSize="11" Foreground="{DynamicResource BrushTextMuted}" />
+                                <TextBox Text="{Binding TweakerScriptPath, Mode=OneWay}"
+                                         IsReadOnly="True"
+                                         Margin="0,4,0,0"
+                                         TextWrapping="NoWrap"
+                                         VerticalContentAlignment="Center"
+                                         Background="{DynamicResource BrushInputBg}"
+                                         Foreground="{DynamicResource BrushTextSecondary}"
+                                         BorderBrush="{DynamicResource BrushBorderSubtle}"
+                                         BorderThickness="1"
+                                         Padding="10,7" />
+                                <TextBlock Margin="0,6,0,0" FontSize="11" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap">
+                                    <Run Text="Относительный путь (внутри набора): " />
+                                    <Run Text="{Binding TweakerScriptRelativePath, Mode=OneWay}" Foreground="{DynamicResource BrushTextSecondary}" />
+                                </TextBlock>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="12,0,0,0">
+                                <Button Content="Развернуть" Style="{StaticResource SecondaryButtonStyle}" Padding="10,7"
+                                        Command="{Binding DeployTweakerScriptCommand}" Margin="0,0,8,0" />
+                                <Button Content="Открыть .cmd" Style="{StaticResource SecondaryButtonStyle}" Padding="10,7"
+                                        Command="{Binding OpenTweakerScriptCommand}" Margin="0,0,8,0" />
+                                <Button Content="Папка" Style="{StaticResource SecondaryButtonStyle}" Padding="10,7"
+                                        Command="{Binding OpenTweakerScriptFolderCommand}" Margin="0,0,8,0" />
+                                <Button Content="Запустить скрипт" Style="{StaticResource CyanButtonStyle}" Padding="12,7"
+                                        Command="{Binding RunTweakerCommand}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Expander Margin="0,12,0,0" Header="Предпросмотр скрипта (только чтение)" Foreground="{DynamicResource BrushTextSecondary}" IsExpanded="False">
+                            <TextBox Margin="0,8,0,0"
+                                     Text="{Binding TweakerScriptPreview, Mode=OneWay}"
+                                     IsReadOnly="True"
+                                     TextWrapping="NoWrap"
+                                     AcceptsReturn="True"
+                                     VerticalScrollBarVisibility="Auto"
+                                     HorizontalScrollBarVisibility="Auto"
+                                     MinHeight="160"
+                                     MaxHeight="320"
+                                     Padding="10"
+                                     FontFamily="Consolas"
+                                     FontSize="11.5"
+                                     Background="{DynamicResource BrushInputBg}"
+                                     Foreground="{DynamicResource BrushTextSecondary}"
+                                     BorderBrush="{DynamicResource BrushBorderSubtle}"
+                                     BorderThickness="1" />
+                        </Expander>
+
+                        <TextBlock Text="{Binding TweakerLastResultSummary}" Margin="0,10,0,0"
+                                   FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap"
+                                   Visibility="{Binding HasTweakerLastResult, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                </Border>
+
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
