@@ -126,11 +126,15 @@ jobs:
         shell: pwsh
         run: |
           $exe = (Resolve-Path "dist\PortableLauncher\Luma-ToolKit.exe").Path
+          $diagnosticDir = "dist\startup-diagnostics"
+          New-Item -ItemType Directory -Force -Path $diagnosticDir | Out-Null
+          $stdoutPath = Join-Path $diagnosticDir "stdout.txt"
+          $stderrPath = Join-Path $diagnosticDir "stderr.txt"
           $process = $null
           $deadline = [DateTime]::UtcNow.AddSeconds(20)
           $windowReady = $false
           try {
-            $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
+            $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
             while ([DateTime]::UtcNow -lt $deadline) {
               $process.Refresh()
               if ($process.HasExited) { break }
@@ -165,10 +169,24 @@ jobs:
                 "- Executable: $exe"
                 "- Failure: $failure"
               )
+              foreach ($capture in @($stdoutPath, $stderrPath)) {
+                if (Test-Path $capture) {
+                  $captureText = Get-Content $capture -Raw
+                  if ($captureText) { $diagnostics += "`n```text`n$capture`n$captureText`n```" }
+                }
+              }
               if (Test-Path $logPath) {
                 $logText = (Get-ChildItem $logPath -Filter "launcher-*.log" | ForEach-Object { Get-Content $_.FullName -Raw }) -join "`n"
                 if ($logText) { $diagnostics += "`n```text`n$logText`n```" }
               }
+              $runtimeEvents = Get-WinEvent -FilterHashtable @{ LogName = "Application"; StartTime = (Get-Date).AddMinutes(-5) } -ErrorAction SilentlyContinue |
+                Where-Object { $_.ProviderName -in @(".NET Runtime", "Application Error") -and $_.Message -match "Luma-ToolKit" } |
+                Select-Object -Last 10
+              if ($runtimeEvents) {
+                $eventText = ($runtimeEvents | ForEach-Object { "[$($_.ProviderName)] $($_.Message)" }) -join "`n`n"
+                $diagnostics += "`n```text`nWindows Application events:`n$eventText`n```"
+              }
+              $diagnostics | Out-File -FilePath (Join-Path $diagnosticDir "startup-diagnostics.md") -Encoding UTF8
               $diagnostics | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding UTF8 -Append
               throw $failure
             }
@@ -187,6 +205,17 @@ jobs:
               }
             }
           }
+
+      - name: Upload WPF startup diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wpf-startup-diagnostics
+          path: |
+            dist/startup-diagnostics/
+            dist/PortableLauncher/Data/Logs/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Assemble portable USB distribution package & SHA-256 checksums
         id: package
