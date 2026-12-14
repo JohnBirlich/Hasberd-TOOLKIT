@@ -149,6 +149,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     // Banners & Toast
     private string _warningBanner = string.Empty;
     private string _toastMessage = string.Empty;
+    private string _toastSourceMessage = string.Empty;
     private string _toastAccentHex = "#8B5CF6";
     private bool _isToastVisible;
     private int _sessionErrorCount;
@@ -4158,6 +4159,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void ShowToast(string message, string accentHex = "#8B5CF6")
     {
+        _toastSourceMessage = message;
         ToastMessage = LocalizationService.Translate(message);
         ToastAccentHex = accentHex;
         IsToastVisible = true;
@@ -4180,6 +4182,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ActiveProfileDisplayName));
         OnPropertyChanged(nameof(ActiveProfileShortLabel));
         OnPropertyChanged(nameof(ActiveProfileDescription));
+        if (!string.IsNullOrEmpty(_toastSourceMessage)) ToastMessage = LocalizationService.Translate(_toastSourceMessage);
         foreach (CategoryItemViewModel category in Categories) category.RefreshLocalizedProperties();
         foreach (AppCardViewModel card in _allCards) card.RefreshLocalizedProperties();
     }

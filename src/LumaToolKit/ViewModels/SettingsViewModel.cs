@@ -355,7 +355,7 @@ public sealed class SettingsViewModel : ObservableObject
         get => _actionFeedback;
         private set
         {
-            if (SetProperty(ref _actionFeedback, value))
+            if (SetProperty(ref _actionFeedback, LocalizationService.Translate(value)))
             {
                 OnPropertyChanged(nameof(HasActionFeedback));
             }
@@ -378,7 +378,8 @@ public sealed class SettingsViewModel : ObservableObject
     private void LoadStorageOptions()
     {
         string current = SelectedStorageRoot;
-        AvailableStorageDrives.Add(new StorageOption(current, $"{current} — используется"));
+        AvailableStorageDrives.Add(new StorageOption(current,
+            LocalizationService.IsEnglish ? $"{current} — in use" : $"{current} — используется"));
         _ = LoadStorageOptionsAsync(current);
     }
 
@@ -402,7 +403,8 @@ public sealed class SettingsViewModel : ObservableObject
                     if (!known.Add(root)) continue;
                     string label = string.IsNullOrWhiteSpace(drive.VolumeLabel) ? root : $"{root} ({drive.VolumeLabel})";
                     if (drive.HasProgramsFolder) label += " — Programs";
-                    if (string.Equals(root, currentRoot, StringComparison.OrdinalIgnoreCase)) label += " — используется";
+                    if (string.Equals(root, currentRoot, StringComparison.OrdinalIgnoreCase))
+                        label += LocalizationService.IsEnglish ? " — in use" : " — используется";
                     AvailableStorageDrives.Add(new StorageOption(root, label));
                 }
             }).Task.ConfigureAwait(false);

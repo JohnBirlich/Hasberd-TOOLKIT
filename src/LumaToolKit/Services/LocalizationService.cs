@@ -540,7 +540,17 @@ public static class LocalizationService
         ["Свободная программа для записи экрана, захвата видео и онлайн-трансляций."] = "Free software for screen recording, video capture, and live streaming.",
         ["Свободный видеоконвертер и транскодер с поддержкой NVENC, QSV, VCN, x264, x265 и AV1."] = "Free video converter and transcoder supporting NVENC, QSV, VCN, x264, x265, and AV1.",
         ["Кроссплатформенный бенчмарк производительности CPU (и GPU в 2024+) от Maxon."] = "Cross-platform CPU (and, since 2024, GPU) performance benchmark by Maxon.",
-        ["Инструмент для создания мультизагрузочной USB-флешки с ISO/WIM/IMG/VHD(x)/EFI."] = "Tool for creating multiboot USB drives with ISO/WIM/IMG/VHD(x)/EFI files."
+        ["Инструмент для создания мультизагрузочной USB-флешки с ISO/WIM/IMG/VHD(x)/EFI."] = "Tool for creating multiboot USB drives with ISO/WIM/IMG/VHD(x)/EFI files.",
+        ["Ошибка"] = "Error", ["Ошибка сохранения"] = "Save error", ["Только Installer (нет Portable)"] = "Installer only (no Portable version)",
+        ["Есть Portable-версия"] = "Portable version available", ["Добавить в каталог"] = "Add to catalog",
+        ["Не удалось открыть ссылку."] = "Could not open the link.", ["Ошибка загрузки."] = "Download failed.",
+        ["Проверка SHA-256 и цифровой подписи Windows..."] = "Verifying SHA-256 and Windows digital signature...",
+        ["Заблокировано · {blockReason}"] = "Blocked · {blockReason}", ["Не удалось сохранить профили."] = "Could not save profiles.",
+        ["Не удалось обновить apps.json: {err}"] = "Could not update apps.json: {err}", ["Не указано"] = "Not specified",
+        ["Не найден на USB"] = "Not found on USB", ["Только интерактивный режим"] = "Interactive mode only",
+        ["В очереди"] = "Queued", ["Выполняется..."] = "Running...", ["Успешно"] = "Succeeded",
+        ["Перезагрузка"] = "Reboot required", ["Запущено*"] = "Launched*", ["Пропущено"] = "Skipped",
+        ["Отменено"] = "Cancelled", ["Остановлено"] = "Stopped", ["Заблокировано"] = "Blocked"
     };
 
     private static string _language = "ru-RU";
@@ -578,6 +588,20 @@ public static class LocalizationService
         Match catalogCount = Regex.Match(russianText, @"^Показано (\d+) из (\d+) программ профиля (.+)$");
         if (catalogCount.Success)
             return $"Showing {catalogCount.Groups[1].Value} of {catalogCount.Groups[2].Value} apps in profile {catalogCount.Groups[3].Value}";
+
+        Match settingsMessage = Regex.Match(russianText, @"^Не удалось перечислить диски: (.+)$");
+        if (settingsMessage.Success) return $"Could not enumerate drives: {settingsMessage.Groups[1].Value}";
+        settingsMessage = Regex.Match(russianText, @"^Ошибка: (.+)$");
+        if (settingsMessage.Success) return $"Error: {settingsMessage.Groups[1].Value}";
+        settingsMessage = Regex.Match(russianText, @"^Файл (.+) не найден рядом с Luma-ToolKit\.exe\.$");
+        if (settingsMessage.Success) return $"File {settingsMessage.Groups[1].Value} was not found beside Luma-ToolKit.exe.";
+        if (string.Equals(russianText, "Восстановлены параметры по умолчанию. Нажмите «Сохранить» для применения.", StringComparison.Ordinal))
+            return "Defaults restored. Click Save to apply.";
+        if (string.Equals(russianText, "Не удалось открыть папку.", StringComparison.Ordinal)) return "Could not open the folder.";
+        if (string.Equals(russianText, "Все стандартные папки Programs/, Runtimes/ и Scripts/ уже существуют.", StringComparison.Ordinal))
+            return "All standard Programs/, Runtimes/, and Scripts/ folders already exist.";
+        settingsMessage = Regex.Match(russianText, @"^Создано недостающих папок структуры USB (.+): (\d+)\.$");
+        if (settingsMessage.Success) return $"Created {settingsMessage.Groups[2].Value} missing USB folders for version {settingsMessage.Groups[1].Value}.";
 
         Match cardTooltip = Regex.Match(russianText, @"^Файл не найден: (.+)$");
         if (cardTooltip.Success) return $"File not found: {cardTooltip.Groups[1].Value}";
