@@ -122,6 +122,48 @@ jobs:
         run: |
           .\scripts\publish.ps1 -SkipTests -OutputDir "dist\PortableLauncher"
 
+      - name: Smoke test published WPF app startup
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "dist\PortableLauncher\Luma-ToolKit.exe").Path
+          $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
+          $deadline = [DateTime]::UtcNow.AddSeconds(20)
+          $windowReady = $false
+          try {
+            while ([DateTime]::UtcNow -lt $deadline) {
+              $process.Refresh()
+              if ($process.HasExited) { break }
+              if ($process.MainWindowHandle -ne [IntPtr]::Zero -and $process.MainWindowTitle -eq "Luma-ToolKit") {
+                $windowReady = $true
+                break
+              }
+              Start-Sleep -Seconds 1
+            }
+
+            $logPath = "dist\PortableLauncher\Data\Logs"
+            if (Test-Path $logPath) {
+              Get-ChildItem $logPath -Filter "launcher-*.log" | ForEach-Object {
+                Write-Host "--- $($_.FullName) ---"
+                Get-Content $_.FullName -Tail 80
+              }
+            }
+
+            $process.Refresh()
+            if ($process.HasExited) {
+              throw "Published app exited during startup with code $($process.ExitCode)."
+            }
+            if (-not $windowReady) {
+              throw "Published app stayed alive but did not create its expected main window within 20 seconds."
+            }
+            Write-Host "Published WPF app created its Luma-ToolKit main window successfully."
+          }
+          finally {
+            $process.Refresh()
+            if (-not $process.HasExited) {
+              Stop-Process -Id $process.Id -Force
+            }
+          }
+
       - name: Assemble portable USB distribution package & SHA-256 checksums
         id: package
         shell: pwsh
