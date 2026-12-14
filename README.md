@@ -1,10 +1,18 @@
-# Luma-ToolKit v3.5.0 — Portable Launcher & Install Manager
+# Luma-ToolKit v3.5.1 — Portable Launcher & Install Manager
 
 Портативный лаунчер и менеджер установки программ для USB-флешки (Windows 10 / Windows 11 x64, `exFAT`). Построен на **.NET 10 / WPF / C#** и публикуется как автономный `Luma-ToolKit.exe` и portable ZIP. Настройки, бэкапы, кэш и логи хранятся рядом с приложением; лаунчер не использует реестр Windows или `%AppData%`.
 
 > **Важно:** В релизные архивы входят сам лаунчер, JSON-конфигурации, лицензия и документация. Коммерческие, триальные и сторонние портативные программы не распространяются вместе с проектом.
 
 ---
+
+## Исправления v3.5.1
+
+- Исправлен критический сбой запуска WPF: в `Colors.xaml` удалены повторные ключи `BrushSuccessDim`, `BrushWarningDim` и `BrushDangerDim`, вызывавшие `XamlParseException` до создания окна.
+- Добавлен регрессионный тест уникальности ключей цветовых ресурсов; CI запускает опубликованный EXE и проверяет создание главного окна.
+- Windows Release CI: **172 passed, 0 failed, 0 skipped**; smoke test создания окна прошёл.
+
+Полные подробности: [`docs/RELEASE_NOTES_v3.5.1.md`](docs/RELEASE_NOTES_v3.5.1.md).
 
 ## Что нового в v3.5.0
 
