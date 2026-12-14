@@ -241,7 +241,7 @@ public sealed partial class MainViewModel
         bool confirmed = _dialogs.ShowConfirm(
             "Создать структуру папок на диске?",
             $"Создать полную иерархию папок Luma-ToolKit в «{drive.DriveRoot}»?",
-            $"Будет создана точная структура Programs\\ (35 категорий, 128 программ; только заданные Installer/Portable-папки), Runtimes\\Visual-C-Runtimes-All-in-One-Jul-2025, Scripts\\ и файл HOW_TO_ADD_APPS.txt. Папка Drivers не создаётся.\nСуществующие файлы не затрагиваются.",
+            $"Будет создана точная структура Programs\\ (34 физические категории, 127 папок приложений; Utilities не создаётся), Runtimes\\Visual-C-Runtimes-All-in-One-Jul-2025, Scripts\\ и файл HOW_TO_ADD_APPS.txt. Папка Drivers не создаётся.\nСуществующие файлы не затрагиваются.",
             "Создать структуру",
             "Отмена");
 

@@ -72,7 +72,6 @@ public static class UsbHierarchyCatalog
         "SoftwareManagement",
         "Storage",
         "SystemTools",
-        "Utilities",
         "Virtualization"
     ];
 
@@ -128,7 +127,7 @@ public static class UsbHierarchyCatalog
         new("browser-edge", "Microsoft Edge", "Browsers", "Edge", "Installer", "MicrosoftEdgeSetup.exe"),
         new("browser-firefox", "Mozilla Firefox", "Browsers", "Firefox", "Installer", "FirefoxSetup.exe"),
         new("browser-opera", "Opera", "Browsers", "Opera", "Installer", "OperaSetup.exe"),
-        new("browser-tor", "Tor Browser", "Browsers", "Tor", "Portable", "tor-browser-windows-x86_64.exe"),
+        new("browser-tor", "Tor Browser", "Browsers", "Tor", "", "tor-browser-windows-x86_64.exe"),
         new("browser-yandex", "Yandex Browser", "Browsers", "Yandex", "Installer", "Yandex.exe"),
 
         // Codecs
@@ -287,9 +286,6 @@ public static class UsbHierarchyCatalog
         new("system-informer", "SystemInformer", "SystemTools", "SystemInformer", "Installer", "systeminformer-setup.exe"),
         new("system-informer-portable", "SystemInformer", "SystemTools", "SystemInformer", "Portable", "SystemInformer.exe"),
 
-        // Utilities
-        new("process-hacker", "ProcessHacker", "Utilities", "ProcessHacker", "Installer", "processhacker-setup.exe"),
-
         // Virtualization
         new("virtualbox", "OracleVirtualBox", "Virtualization", "OracleVirtualBox", "Installer", "VirtualBox-win.exe")
     ];
@@ -373,7 +369,7 @@ public static class UsbHierarchyCatalog
     }
 
     /// <summary>
-    /// Extracts the drive-root-relative target folder (e.g. "Programs/Utilities/MyTool/Portable")
+    /// Extracts the drive-root-relative target folder (e.g. "Programs/Development/MyTool/Portable")
     /// from an AppEntry's relative path or mainExecutable. Returns null for absolute or escaping paths.
     /// </summary>
     public static string? TryExtractRootRelativeFolder(AppEntry app, FolderPathOverrides? overrides = null)
@@ -530,7 +526,7 @@ public static class UsbHierarchyCatalog
         sb.AppendLine();
         sb.AppendLine("   • Профили (Basic/Advanced/пользовательские) настраиваются в приложении и");
         sb.AppendLine("     НЕ создают физических папок Shared/Basic/Advanced.");
-        sb.AppendLine("   • Встроенный каталог: 35 категорий, 128 приложений; 104 Installer, 31 Portable, 0 Package.");
+        sb.AppendLine("   • Встроенный каталог: 34 физические категории, 127 папок приложений; 103 Installer, 30 Portable, 0 Package.");
         sb.AppendLine("   • OCCT хранится прямо в папке приложения: Programs\\Diagnostics\\OCCT\\OCCT.exe.");
         sb.AppendLine("   • Имена папок с уже существующими файлами не переименовываются автоматически.");
         sb.AppendLine();

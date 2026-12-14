@@ -264,16 +264,17 @@ public sealed class ProgramsStructureServiceTests : IDisposable
     [Fact]
     public void UsbHierarchyCatalog_SanitizesSegmentsAndMatchesExactProgramsTree()
     {
-        Assert.Equal(35, UsbHierarchyCatalog.DefaultCategorySubfolders.Count);
-        Assert.Equal(136, UsbHierarchyCatalog.BuiltInProgramFolders.Count);
-        Assert.Equal(128, UsbHierarchyCatalog.BuiltInProgramAppCount);
-        Assert.Equal(128, UsbHierarchyCatalog.BuiltInProgramFolders
+        Assert.Equal(34, UsbHierarchyCatalog.DefaultCategorySubfolders.Count);
+        Assert.Equal(127, UsbHierarchyCatalog.BuiltInProgramAppCount);
+        Assert.Equal(135, UsbHierarchyCatalog.BuiltInProgramFolders.Count);
+        Assert.Equal(127, UsbHierarchyCatalog.BuiltInProgramFolders
             .Select(f => $"{f.CategoryFolder}/{f.AppFolder}")
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Count());
-        Assert.Equal(31, UsbHierarchyCatalog.BuiltInProgramFolders.Count(f => f.StorageSubfolder == "Portable"));
-        Assert.Equal(104, UsbHierarchyCatalog.BuiltInProgramFolders.Count(f => f.StorageSubfolder == "Installer"));
-        Assert.Single(UsbHierarchyCatalog.BuiltInProgramFolders.Where(f => string.IsNullOrEmpty(f.StorageSubfolder)));
+        Assert.Equal(30, UsbHierarchyCatalog.BuiltInProgramFolders.Count(f => f.StorageSubfolder == "Portable"));
+        Assert.Equal(103, UsbHierarchyCatalog.BuiltInProgramFolders.Count(f => f.StorageSubfolder == "Installer"));
+        Assert.Equal(2, UsbHierarchyCatalog.BuiltInProgramFolders.Count(f => string.IsNullOrEmpty(f.StorageSubfolder)));
+        Assert.Contains(UsbHierarchyCatalog.BuiltInProgramFolders, f => f.AppId == "browser-tor" && f.CategoryFolder == "Browsers" && string.IsNullOrEmpty(f.StorageSubfolder));
         Assert.Contains(UsbHierarchyCatalog.BuiltInProgramFolders, f => f.AppId == "gemini" && f.CategoryFolder == "AI");
         Assert.Contains(UsbHierarchyCatalog.BuiltInProgramFolders, f => f.AppId == "occt" && f.CategoryFolder == "Diagnostics" && string.IsNullOrEmpty(f.StorageSubfolder));
         Assert.Contains(UsbHierarchyCatalog.BuiltInProgramFolders, f => f.AppId == "browser-chrome" && f.CategoryFolder == "Browsers");
@@ -283,13 +284,18 @@ public sealed class ProgramsStructureServiceTests : IDisposable
 
         IReadOnlyList<string> expected = UsbHierarchyCatalog.GetExpectedRelativeFolders(customApps: []);
         Assert.DoesNotContain(expected, path => path.StartsWith("Drivers/", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(expected, path => path.StartsWith("Programs/Utilities", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(expected, path => path.Equals("Programs/Network/Telegram", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(expected, path => path.Equals("Programs/Network/Telegram/Portable", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(expected, path => path.Equals("Programs/Browsers/Tor/Portable", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(expected, path => path.StartsWith("Programs/AudioProduction", StringComparison.OrdinalIgnoreCase));
         Assert.Contains("Programs/AI/Gemini/Installer", expected);
         Assert.Contains("Programs/Diagnostics/OCCT", expected);
         Assert.DoesNotContain("Programs/Diagnostics/OCCT/Installer", expected);
-        Assert.Equal("Programs/Utilities/MyTool/Portable", UsbHierarchyCatalog.TryExtractRootRelativeFolder(
+        Assert.DoesNotContain("Utilities", UsbHierarchyCatalog.DefaultCategorySubfolders);
+        Assert.Null(UsbHierarchyCatalog.TryExtractRootRelativeFolder(
             new AppEntry { MainExecutable = "../Programs/Utilities/MyTool/Portable/mytool.exe" }));
-        Assert.Equal("Programs/Utilities/MyTool/Portable", UsbHierarchyCatalog.TryExtractRootRelativeFolder(
+        Assert.Null(UsbHierarchyCatalog.TryExtractRootRelativeFolder(
             new AppEntry { MainExecutable = "../Programs/Shared/Utilities/MyTool/Portable/mytool.exe" }));
         Assert.Null(UsbHierarchyCatalog.TryExtractRootRelativeFolder(
             new AppEntry { MainExecutable = "../Programs/Utilities/MyTool/Shared/Portable/mytool.exe" }));
@@ -298,8 +304,7 @@ public sealed class ProgramsStructureServiceTests : IDisposable
             new AppEntry { MainExecutable = "../Programs/Utilities/MyTool/Portable/mytool.exe" },
             new AppEntry { MainExecutable = "../Programs/Shared/Utilities/OldTool/Portable/old.exe" }
         ]);
-        Assert.Contains("Programs/Utilities/MyTool/Portable", customExpected);
-        Assert.Contains("Programs/Utilities/OldTool/Portable", customExpected);
+        Assert.DoesNotContain(customExpected, path => path.StartsWith("Programs/Utilities", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(customExpected, path => path.Contains("Shared", StringComparison.OrdinalIgnoreCase));
 
         string sanitized = UsbHierarchyCatalog.SanitizeFolderSegment("foo/bar\\baz");

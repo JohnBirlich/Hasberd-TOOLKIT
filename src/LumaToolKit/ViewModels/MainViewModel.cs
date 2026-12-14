@@ -248,8 +248,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SetViewModeCommand = new RelayCommand<string>(SetViewMode);
 
         // App CRUD & launch commands
-        LaunchAppCommand = new RelayCommand<AppCardViewModel>(card => LaunchCard(card, forceAdmin: false));
-        LaunchAppAsAdminCommand = new RelayCommand<AppCardViewModel>(card => LaunchCard(card, forceAdmin: true));
+        LaunchAppCommand = new AsyncRelayCommand<AppCardViewModel>(card => LaunchCardAsync(card, forceAdmin: false));
+        LaunchAppAsAdminCommand = new AsyncRelayCommand<AppCardViewModel>(card => LaunchCardAsync(card, forceAdmin: true));
         LaunchPackageExecutableCommand = new RelayCommand<AppCardViewModel>(LaunchSelectedPackageExecutable);
         SetPackageMainExecutableCommand = new RelayCommand<AppCardViewModel>(SetSelectedPackageMainExecutable);
         OpenAppFolderCommand = new RelayCommand<AppCardViewModel>(OpenAppFolder);
@@ -1895,7 +1895,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         PersistSettingsSafely();
     }
 
-    private void LaunchCard(AppCardViewModel? card, bool forceAdmin)
+    private async Task LaunchCardAsync(AppCardViewModel? card, bool forceAdmin)
     {
         if (card is null) return;
 
@@ -1914,7 +1914,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             targetExe = null;
         }
 
-        if (card.IsBrowser && card.IsInstalledOnWindows && !forceAdmin && !string.IsNullOrEmpty(card.InstalledExecutablePath))
+        bool useInstalledBrowser = card.IsBrowser && card.IsInstalledOnWindows &&
+                                   !forceAdmin && !string.IsNullOrEmpty(card.InstalledExecutablePath);
+        if (useInstalledBrowser)
         {
             targetExe = card.InstalledExecutablePath;
         }
@@ -1939,7 +1941,39 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 }
             }
 
-            LaunchResult result = _launcher.Launch(card.Entry, forceRunAsAdmin: forceAdmin, overrideExecutablePath: targetExe);
+            string? workingDirectoryOverride = null;
+            bool deployPortable = card.ProgramType == ProgramType.Portable && targetExe is null && !useInstalledBrowser;
+            if (deployPortable && !string.IsNullOrWhiteSpace(resolvedToVerify) && File.Exists(resolvedToVerify))
+            {
+                string sourceDirectory = FindPortableSourceDirectory(resolvedToVerify);
+                string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                if (string.IsNullOrWhiteSpace(desktop))
+                {
+                    desktop = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Desktop");
+                }
+
+                ShowToast(LocalizationService.Translate("Копирование Portable-папки на рабочий стол..."), "#22D3EE");
+                PortableDeploymentResult deployment = await Task.Run(() =>
+                    PortableDeploymentService.DeployExecutable(sourceDirectory, resolvedToVerify, desktop, card.Entry.Name));
+                if (!deployment.IsSuccess || string.IsNullOrWhiteSpace(deployment.DeployedExecutablePath))
+                {
+                    _dialogs.ShowMessage(
+                        "Не удалось подготовить Portable-копию",
+                        $"Не удалось скопировать Portable-папку: {deployment.Message}",
+                        $"Программа: {card.Entry.Name}\nИсходный файл: {resolvedToVerify}",
+                        DialogTone.Error);
+                    return;
+                }
+
+                targetExe = deployment.DeployedExecutablePath;
+                workingDirectoryOverride = Path.GetDirectoryName(deployment.DeployedExecutablePath);
+            }
+
+            LaunchResult result = _launcher.Launch(
+                card.Entry,
+                forceRunAsAdmin: forceAdmin,
+                overrideExecutablePath: targetExe,
+                workingDirectoryOverride: workingDirectoryOverride);
             if (result.IsSuccess)
             {
                 ShowToast(result.Message, "#10B981");
@@ -1965,6 +1999,32 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             _activeLaunchKeys.Remove(launchKey);
         }
+    }
+
+    private static string FindPortableSourceDirectory(string executablePath)
+    {
+        string executableDirectory = Path.GetDirectoryName(Path.GetFullPath(executablePath))
+                                     ?? throw new InvalidOperationException("Executable folder is unavailable.");
+        string candidate = executableDirectory;
+        for (int depth = 0; depth < 8 && !string.IsNullOrWhiteSpace(candidate); depth++)
+        {
+            if (string.Equals(Path.GetFileName(candidate), "Portable", StringComparison.OrdinalIgnoreCase))
+            {
+                return candidate;
+            }
+
+            string? parent = Path.GetDirectoryName(candidate);
+            if (string.IsNullOrWhiteSpace(parent) || string.Equals(parent, candidate,
+                    OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            {
+                break;
+            }
+            candidate = parent;
+        }
+
+        // Some legacy Portable entries live in an Installer directory or directly in the app folder.
+        // Copy the folder containing the selected executable rather than the whole Programs tree.
+        return executableDirectory;
     }
 
     private void LaunchSelectedPackageExecutable(AppCardViewModel? card)

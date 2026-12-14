@@ -101,7 +101,9 @@ public sealed class PortablePathServiceTests : IDisposable
 
         // Flat common Programs catalog (no physical Shared/Basic/Advanced profile folders).
         Assert.Contains("Programs/Browsers", folders);
-        Assert.Contains("Programs/Utilities", folders);
+        Assert.DoesNotContain("Programs/Utilities", folders);
+        Assert.Contains("Programs/Browsers/Tor", folders);
+        Assert.DoesNotContain("Programs/Browsers/Tor/Portable", folders);
         Assert.Contains("Programs/Network", folders);
         Assert.Contains("Programs/Archives", folders);
         Assert.Contains("Programs/Development", folders);

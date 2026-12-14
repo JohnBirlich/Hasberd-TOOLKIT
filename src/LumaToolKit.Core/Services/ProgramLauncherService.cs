@@ -34,7 +34,11 @@ public sealed class ProgramLauncherService : IProgramLauncherService
         _availability = availability ?? new AppAvailabilityService(paths);
     }
 
-    public LaunchResult Launch(AppEntry entry, bool forceRunAsAdmin = false, string? overrideExecutablePath = null)
+    public LaunchResult Launch(
+        AppEntry entry,
+        bool forceRunAsAdmin = false,
+        string? overrideExecutablePath = null,
+        string? workingDirectoryOverride = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
 
@@ -93,9 +97,13 @@ public sealed class ProgramLauncherService : IProgramLauncherService
             return new LaunchResult(LaunchStatus.FileNotFound, msg, resolvedPath);
         }
 
-        // Preserve executable's own folder as WorkingDirectory unless a valid override is specified.
+        // Preserve executable's own folder as WorkingDirectory unless a valid explicit or configured override is specified.
         string workingDir = Path.GetDirectoryName(resolvedPath) ?? _paths.BaseDirectory;
-        if (!string.IsNullOrWhiteSpace(entry.WorkingDirectory))
+        if (!string.IsNullOrWhiteSpace(workingDirectoryOverride) && Directory.Exists(workingDirectoryOverride))
+        {
+            workingDir = Path.GetFullPath(workingDirectoryOverride);
+        }
+        else if (!string.IsNullOrWhiteSpace(entry.WorkingDirectory))
         {
             string? customWorkDir = _paths.TryResolvePath(entry.WorkingDirectory);
             if (customWorkDir is not null && Directory.Exists(customWorkDir))

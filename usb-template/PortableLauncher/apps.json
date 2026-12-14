@@ -282,8 +282,8 @@
         "Advanced"
       ],
       "programType": "Installer",
-      "path": "../Programs/Browsers/Tor/Portable/tor-browser-windows-x86_64.exe",
-      "mainExecutable": "../Programs/Browsers/Tor/Portable/tor-browser-windows-x86_64.exe",
+      "path": "../Programs/Browsers/Tor/tor-browser-windows-x86_64.exe",
+      "mainExecutable": "../Programs/Browsers/Tor/tor-browser-windows-x86_64.exe",
       "additionalExecutables": [
         "../Programs/Browsers/TorBrowser/Installer/torbrowser-install-win64.exe"
       ],
@@ -684,8 +684,8 @@
       "path": "../Programs/SystemTools/SystemInformer/Portable/SystemInformer.exe",
       "mainExecutable": "../Programs/SystemTools/SystemInformer/Portable/SystemInformer.exe",
       "additionalExecutables": [
-        "../Programs/Utilities/ProcessHacker/Portable/SystemInformer.exe",
-        "../Programs/Utilities/ProcessHacker/Portable/amd64/SystemInformer.exe"
+        "../Programs/SystemTools/SystemInformer/Portable/SystemInformer.exe",
+        "../Programs/SystemTools/SystemInformer/Portable/amd64/SystemInformer.exe"
       ],
       "arguments": "",
       "silentArguments": "",
@@ -1526,8 +1526,8 @@
       "path": "../Programs/BootTools/Ventoy/Portable/Ventoy2Disk.exe",
       "mainExecutable": "../Programs/BootTools/Ventoy/Portable/Ventoy2Disk.exe",
       "additionalExecutables": [
-        "../Programs/Utilities/Ventoy/Portable/VentoyPlugson.exe",
-        "../Programs/Utilities/Ventoy/Portable/VentoyVlnk.exe"
+        "../Programs/BootTools/Ventoy/Portable/VentoyPlugson.exe",
+        "../Programs/BootTools/Ventoy/Portable/VentoyVlnk.exe"
       ],
       "runAsAdmin": true,
       "enabled": true

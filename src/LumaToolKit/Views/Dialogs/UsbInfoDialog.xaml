@@ -226,7 +226,7 @@
                                         Command="{Binding LaunchVentoyCommand}" Content="Запустить" />
                             </Grid>
 
-                            <TextBlock Text="Подсказка: положите Rufus/Ventoy на USB (например, Programs/Utilities/Rufus/Portable/ или Ventoy/) — Luma-ToolKit обнаружит их автоматически."
+                            <TextBlock Text="Подсказка: положите Rufus/Ventoy на USB (Programs/BootTools/Rufus/Portable/ или Programs/BootTools/Ventoy/Portable/) — Luma-ToolKit обнаружит их автоматически."
                                        FontSize="10.5" Foreground="{DynamicResource BrushTextSubtle}" Margin="0,10,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>

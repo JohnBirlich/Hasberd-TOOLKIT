@@ -1,11 +1,66 @@
 namespace LumaToolKit.Core.Services;
 
-public sealed record PortableDeploymentResult(bool IsSuccess, string? DestinationPath, string Message);
+public sealed record PortableDeploymentResult(bool IsSuccess, string? DestinationPath, string Message, string? DeployedExecutablePath = null);
 
 /// <summary>Copies a portable application tree to a new Desktop folder without overwriting existing data.</summary>
 public static class PortableDeploymentService
 {
     private static readonly char[] InvalidNameChars = ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
+
+    public static PortableDeploymentResult DeployExecutable(
+        string portableSourceDirectory,
+        string executablePath,
+        string desktopDirectory,
+        string applicationName)
+    {
+        if (string.IsNullOrWhiteSpace(portableSourceDirectory) || !Directory.Exists(portableSourceDirectory))
+            return new(false, null, "Portable source folder was not found.");
+        if (string.IsNullOrWhiteSpace(executablePath) || !File.Exists(executablePath))
+            return new(false, null, "Portable executable was not found.");
+
+        string source = Path.GetFullPath(portableSourceDirectory);
+        string executable = Path.GetFullPath(executablePath);
+        string relativeExecutable;
+        try
+        {
+            relativeExecutable = Path.GetRelativePath(source, executable);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException)
+        {
+            return new(false, null, ex.Message);
+        }
+
+        if (Path.IsPathRooted(relativeExecutable) || relativeExecutable == "." ||
+            relativeExecutable == ".." ||
+            relativeExecutable.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal) ||
+            relativeExecutable.StartsWith($"..{Path.AltDirectorySeparatorChar}", StringComparison.Ordinal))
+        {
+            return new(false, null, "The executable must be inside its Portable source folder.");
+        }
+
+        try
+        {
+            if ((File.GetAttributes(executable) & FileAttributes.ReparsePoint) != 0)
+                return new(false, null, "Portable executable links are not copied for safety.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return new(false, null, ex.Message);
+        }
+
+        PortableDeploymentResult deployed = Deploy(portableSourceDirectory, desktopDirectory, applicationName);
+        if (!deployed.IsSuccess || string.IsNullOrWhiteSpace(deployed.DestinationPath))
+            return deployed;
+
+        string deployedExecutable = Path.GetFullPath(Path.Combine(deployed.DestinationPath, relativeExecutable));
+        if (!File.Exists(deployedExecutable))
+        {
+            try { Directory.Delete(deployed.DestinationPath, recursive: true); } catch { }
+            return new(false, null, "The executable was not present in the copied Portable folder.");
+        }
+
+        return deployed with { DeployedExecutablePath = deployedExecutable };
+    }
 
     public static PortableDeploymentResult Deploy(string portableSourceDirectory, string desktopDirectory, string applicationName)
     {

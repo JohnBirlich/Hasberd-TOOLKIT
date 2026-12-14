@@ -117,7 +117,7 @@
                                     <TextBlock Text="СПОСОБ 1 · СКАНЕР" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource BrushCyanSoft}" Margin="0,0,0,4" />
                                     <TextBlock Text="Папка + автосканер" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,6" />
                                     <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" LineHeight="18"
-                                               Text="1. Создайте папку, например Programs\Utilities\MyTool\Portable\&#x0a;2. Положите туда MyTool.exe (и DLL).&#x0a;3. Нажмите «Сканировать USB» в левом меню.&#x0a;4. Сканер определит категорию и тип. Отметьте и добавьте." />
+                                               Text="1. Создайте папку, например Programs\Development\MyTool\Portable\&#x0a;2. Положите туда MyTool.exe (и DLL).&#x0a;3. Нажмите «Сканировать USB» в левом меню.&#x0a;4. Сканер определит категорию и тип. Отметьте и добавьте." />
                                 </StackPanel>
                             </Border>
 

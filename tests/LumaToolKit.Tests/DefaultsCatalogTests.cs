@@ -56,6 +56,12 @@ public sealed class DefaultsCatalogTests
         Assert.Equal(55, config.Applications.Count);
         Assert.Equal(ExpectedAppIds.OrderBy(x => x), config.Applications.Select(a => a.Id).OrderBy(x => x));
 
+        AppEntry torBrowser = Assert.Single(config.Applications, app => app.Id == "browser-tor");
+        Assert.DoesNotContain("/Portable/", torBrowser.MainExecutable, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(config.Applications.SelectMany(app => app.GetEffectiveVariants()), variant =>
+            (variant.Path + variant.MainExecutable).Contains("Programs/Utilities/", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain("Programs/Network/Telegram", File.ReadAllText(path), StringComparison.OrdinalIgnoreCase);
+
         // Search engines must never appear as browser entries
         Assert.DoesNotContain(config.Applications, a => a.Name.Equals("Google", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(config.Applications, a => a.Name.Equals("Bing", StringComparison.OrdinalIgnoreCase));
