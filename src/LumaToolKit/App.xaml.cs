@@ -26,6 +26,17 @@ public partial class App : Application
             typeof(FrameworkElement),
             new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage("ru-RU")));
         base.OnStartup(e);
+        EventManager.RegisterClassHandler(
+            typeof(Window),
+            FrameworkElement.LoadedEvent,
+            new RoutedEventHandler((sender, args) =>
+            {
+                if (sender is Window window && ReferenceEquals(args.OriginalSource, window))
+                {
+                    LocalizationService.ApplyToWindow(window);
+                }
+            }),
+            handledEventsToo: true);
 
         var pathService = new PortablePathService();
 
@@ -57,6 +68,18 @@ public partial class App : Application
         var settingsService = new SettingsService(pathService, _logger);
         LauncherSettings settings = settingsService.Load();
         pathService.ApplyFolderOverrides(settings.FolderPaths);
+        if (!string.IsNullOrWhiteSpace(settings.SelectedStorageRoot) &&
+            Directory.Exists(settings.SelectedStorageRoot) &&
+            Directory.Exists(Path.Combine(settings.SelectedStorageRoot, settings.FolderPaths.Programs)))
+        {
+            pathService.SetExternalStorageRoot(settings.SelectedStorageRoot);
+        }
+        else if (!string.IsNullOrWhiteSpace(settings.SelectedStorageRoot))
+        {
+            _logger.Warn("Storage", $"Сохранённая папка Programs недоступна: {settings.SelectedStorageRoot}. Используется папка рядом с лаунчером.");
+            settings.SelectedStorageRoot = string.Empty;
+        }
+        LocalizationService.SetLanguage(settings.Language);
         ThemeService.Apply(settings.Theme);
 
         _logger.Info("App", $"Запуск Luma-ToolKit {LumaToolKit.Core.Utilities.AppVersionInfo.Version} из каталога: {pathService.BaseDirectory}");

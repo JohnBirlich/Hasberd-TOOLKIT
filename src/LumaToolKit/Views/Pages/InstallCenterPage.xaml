@@ -43,6 +43,8 @@
                               ToolTip="Если файла нет на флешке, скачать его с официального сайта (GitHub / winget-pkgs / оф. URL). При недоступности сервера — пропустить и перейти к следующему приложению."
                               Content="Докачивать отсутствующие с оф. сайтов (при ошибке — пропуск)" />
                 </WrapPanel>
+                <TextBlock Text="Выбранные Portable-программы устанавливаются копированием всей папки Portable в папку с названием приложения на рабочем столе."
+                           FontSize="10.5" Foreground="{DynamicResource BrushTextSubtle}" Margin="0,8,0,0" TextWrapping="Wrap" />
             </StackPanel>
         </Border>
 

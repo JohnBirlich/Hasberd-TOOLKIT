@@ -208,6 +208,14 @@ public sealed class LauncherSettings
     [JsonPropertyName("theme")]
     public string Theme { get; set; } = "LumaDark";
 
+    /// <summary>Persisted root folder chosen for the active Programs storage; empty means launcher storage.</summary>
+    [JsonPropertyName("selectedStorageRoot")]
+    public string SelectedStorageRoot { get; set; } = string.Empty;
+
+    /// <summary>UI language key: ru-RU or en-US.</summary>
+    [JsonPropertyName("language")]
+    public string Language { get; set; } = "ru-RU";
+
     [JsonPropertyName("usbRefreshIntervalSeconds")]
     public int UsbRefreshIntervalSeconds { get; set; } = 10;
 
@@ -297,6 +305,13 @@ public sealed class LauncherSettings
         }
 
         Theme = NormalizeTheme(Theme);
+        Language = string.Equals(Language, "en-US", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(Language, "en", StringComparison.OrdinalIgnoreCase)
+            ? "en-US"
+            : "ru-RU";
+        SelectedStorageRoot = string.IsNullOrWhiteSpace(SelectedStorageRoot)
+            ? string.Empty
+            : SelectedStorageRoot.Trim().Trim('"');
 
         FolderPaths ??= new FolderPathOverrides();
         FolderPaths.Normalize();
@@ -350,6 +365,9 @@ public sealed class LauncherSettings
             "Forest" => "Forest",
             "Rose" => "Rose",
             "MacOS" or "macOS" or "Macos" => "MacOS",
+            "MacOSDark" or "macOSDark" => "MacOSDark",
+            "MacOSAuto" or "macOSAuto" => "MacOSAuto",
+            "Cherry" or "cherry" => "Cherry",
             _ => "LumaDark"
         };
     }
@@ -375,6 +393,8 @@ public sealed class LauncherSettings
             ShowTrayNotifications = ShowTrayNotifications,
             ConfirmBeforeDelete = ConfirmBeforeDelete,
             Theme = Theme,
+            SelectedStorageRoot = SelectedStorageRoot,
+            Language = Language,
             UsbRefreshIntervalSeconds = UsbRefreshIntervalSeconds,
             LogRetentionDays = LogRetentionDays,
             WindowWidth = WindowWidth,

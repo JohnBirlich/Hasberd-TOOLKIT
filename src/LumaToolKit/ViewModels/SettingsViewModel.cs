@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Windows.Input;
 using LumaToolKit.Core.Models;
 using LumaToolKit.Core.Services;
@@ -13,27 +14,40 @@ public sealed class SettingsViewModel : ObservableObject
     private readonly IPathService _paths;
     private readonly IDriveMonitorService _driveMonitor;
     private readonly IProgramLauncherService _launcher;
+    private readonly IProgramsStructureService _programsStructure;
     private readonly LauncherSettings _workingCopy;
     private string _actionFeedback = string.Empty;
 
     public sealed record ThemeOption(string Name, string DisplayName);
+    public sealed record LanguageOption(string Key, string DisplayName);
+    public sealed record StorageOption(string RootPath, string DisplayName);
+
+    public ObservableCollection<StorageOption> AvailableStorageDrives { get; } = [];
+    public IReadOnlyList<LanguageOption> AvailableLanguages { get; } =
+    [
+        new("ru-RU", "Русский (Russian)"),
+        new("en-US", "English")
+    ];
 
     public IReadOnlyList<ThemeOption> AvailableThemes { get; } =
         LumaToolKit.Services.ThemeService.Palettes
-            .Select(p => new ThemeOption(p.Name, p.DisplayName))
+            .Select(p => new ThemeOption(p.Name, LocalizationService.Translate(p.DisplayName)))
             .ToList();
 
     public SettingsViewModel(
         LauncherSettings currentSettings,
         IPathService paths,
         IDriveMonitorService driveMonitor,
-        IProgramLauncherService launcher)
+        IProgramLauncherService launcher,
+        IProgramsStructureService programsStructure)
     {
         _workingCopy = currentSettings.Clone();
         _workingCopy.Normalize();
         _paths = paths;
         _driveMonitor = driveMonitor;
         _launcher = launcher;
+        _programsStructure = programsStructure;
+        LoadStorageOptions();
 
         SaveCommand = new RelayCommand(Save);
         CancelCommand = new RelayCommand(() => CloseRequested?.Invoke(false));
@@ -254,6 +268,41 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
+    public string Language
+    {
+        get => _workingCopy.Language;
+        set
+        {
+            string normalized = string.Equals(value, "en-US", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(value, "en", StringComparison.OrdinalIgnoreCase)
+                ? "en-US"
+                : "ru-RU";
+            if (!string.Equals(_workingCopy.Language, normalized, StringComparison.OrdinalIgnoreCase))
+            {
+                _workingCopy.Language = normalized;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public string SelectedStorageRoot
+    {
+        get => string.IsNullOrWhiteSpace(_workingCopy.SelectedStorageRoot)
+            ? _paths.ActiveStorageRoot
+            : _workingCopy.SelectedStorageRoot;
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value)) return;
+            if (!string.Equals(_workingCopy.SelectedStorageRoot, value, StringComparison.OrdinalIgnoreCase))
+            {
+                _workingCopy.SelectedStorageRoot = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public string ActiveStorageRootLabel => _paths.ActiveStorageRoot;
+
     public bool IsListDefault
     {
         get => string.Equals(_workingCopy.ViewMode, nameof(CatalogViewMode.List), StringComparison.OrdinalIgnoreCase);
@@ -325,8 +374,47 @@ public sealed class SettingsViewModel : ObservableObject
     public ICommand OpenBackupsFolderCommand { get; }
     public ICommand CreateUsbFoldersCommand { get; }
 
+    private void LoadStorageOptions()
+    {
+        string current = SelectedStorageRoot;
+        AvailableStorageDrives.Add(new StorageOption(current, $"{current} — используется"));
+        _ = LoadStorageOptionsAsync(current);
+    }
+
+    private async Task LoadStorageOptionsAsync(string currentRoot)
+    {
+        try
+        {
+            AllDrivesAuditSummary summary = await Task.Run(() => _programsStructure.AuditAllDrives(
+                apps: [],
+                autoCreateMissingOnExistingPrograms: false,
+                includeLauncherRootEvenIfMissing: true,
+                createGuideFile: false)).ConfigureAwait(false);
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher is null || dispatcher.HasShutdownStarted) return;
+            await dispatcher.InvokeAsync(() =>
+            {
+                var known = new HashSet<string>(AvailableStorageDrives.Select(option => option.RootPath), StringComparer.OrdinalIgnoreCase);
+                foreach (DriveProgramsAuditResult drive in summary.Drives.Where(drive => drive.IsLauncherDrive || drive.HasProgramsFolder))
+                {
+                    string root = drive.IsLauncherDrive ? _paths.UsbContainerDirectory : drive.DriveRoot;
+                    if (!known.Add(root)) continue;
+                    string label = string.IsNullOrWhiteSpace(drive.VolumeLabel) ? root : $"{root} ({drive.VolumeLabel})";
+                    if (drive.HasProgramsFolder) label += " — Programs";
+                    if (string.Equals(root, currentRoot, StringComparison.OrdinalIgnoreCase)) label += " — используется";
+                    AvailableStorageDrives.Add(new StorageOption(root, label));
+                }
+            }).Task.ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            ActionFeedback = $"Не удалось перечислить диски: {ex.Message}";
+        }
+    }
+
     public LauncherSettings BuildResult()
     {
+        _workingCopy.SelectedStorageRoot = SelectedStorageRoot;
         _workingCopy.Normalize();
         return _workingCopy.Clone();
     }
@@ -353,6 +441,9 @@ public sealed class SettingsViewModel : ObservableObject
         LogRetentionDays = defaults.LogRetentionDays;
         IsCardsDefault = true;
         SelectedTheme = defaults.Theme;
+        _workingCopy.SelectedStorageRoot = _paths.UsbContainerDirectory;
+        OnPropertyChanged(nameof(SelectedStorageRoot));
+        Language = defaults.Language;
         ProgramsFolderOverride = defaults.FolderPaths.Programs;
         RuntimesFolderOverride = defaults.FolderPaths.Runtimes;
         VcRuntimesSubfolderOverride = defaults.FolderPaths.VcRuntimesSubfolder;

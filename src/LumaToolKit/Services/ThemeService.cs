@@ -319,8 +319,25 @@ public static class ThemeService
         catch { return true; }
     }
 
-    private static void SetColor(ResourceDictionary resources, string key, Color value) => resources[key] = value;
-    private static void SetBrush(ResourceDictionary resources, string key, Color value) => resources[key] = new SolidColorBrush(value);
+    private static void SetColor(ResourceDictionary resources, string key, Color value)
+    {
+        if (resources[key] is Color existing && existing == value) return;
+        resources[key] = value;
+    }
+
+    private static void SetBrush(ResourceDictionary resources, string key, Color value)
+    {
+        if (resources[key] is SolidColorBrush existing && existing.Color == value) return;
+        var brush = new SolidColorBrush(value);
+        if (brush.CanFreeze) brush.Freeze();
+        resources[key] = brush;
+    }
+
+    private static T FreezeBrush<T>(T brush) where T : Brush
+    {
+        if (brush.CanFreeze) brush.Freeze();
+        return brush;
+    }
     private static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
     private static Color WithAlpha(Color color, byte alpha) => Color.FromArgb(alpha, color.R, color.G, color.B);
     private static Color Blend(Color a, Color b, double t) => Color.FromArgb((byte)(a.A + (b.A - a.A) * t), (byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));

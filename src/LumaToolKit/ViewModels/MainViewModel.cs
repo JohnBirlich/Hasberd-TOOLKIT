@@ -219,6 +219,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         };
 
         _logger.EntryLogged += OnLoggerEntryLogged;
+        LocalizationService.LanguageChanged += OnLanguageChanged;
 
         Categories.Add(new CategoryItemViewModel(CategoryCatalog.GetDefinition("All")));
 
@@ -392,7 +393,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public bool IsCatalogSection => ActiveSection == AppSection.Catalog;
 
-    public string ActiveSectionTitle => ActiveSection switch
+    public string ActiveSectionTitle => LocalizationService.Translate(ActiveSection switch
     {
         AppSection.Overview => "Обзор и состояние USB",
         AppSection.Catalog => CategoryCatalog.GetDefinition(SelectedCategoryKey).DisplayName,
@@ -406,9 +407,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         AppSection.VcRuntimes => "Visual C++ Runtimes All-in-One",
         AppSection.Tweaker => "WindowsTweaker",
         _ => "Luma-ToolKit"
-    };
+    });
 
-    public string ActiveSectionSubtitle => ActiveSection switch
+    public string ActiveSectionSubtitle => LocalizationService.Translate(ActiveSection switch
     {
         AppSection.Overview => $"Профиль: {ActiveProfileDisplayName} · {ActiveProfileDescription}",
         AppSection.Catalog => $"Показано {FilteredApps.Count} из {ProfileTotalCount} программ профиля {ActiveProfileShortLabel}",
@@ -422,7 +423,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         AppSection.VcRuntimes => "Инспекция и безопасный запуск Runtimes/Visual-C-Runtimes-All-in-One-Jul-2025/install_all.bat",
         AppSection.Tweaker => "Win10Tweaker.cmd — интерактивный твикер с резервным копированием и откатом",
         _ => string.Empty
-    };
+    });
 
     // Active Profile properties
     public string ActiveProfileKey
@@ -453,9 +454,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public UserProfileDefinition? ActiveProfileDefinition =>
         _profilesConfig.Profiles.FirstOrDefault(p => string.Equals(p.Key, ActiveProfileKey, StringComparison.OrdinalIgnoreCase));
 
-    public string ActiveProfileDisplayName => ActiveProfileDefinition?.DisplayName ?? "Все программы";
-    public string ActiveProfileShortLabel => ActiveProfileDefinition?.ShortLabel ?? "ALL";
-    public string ActiveProfileDescription => ActiveProfileDefinition?.Description ?? "Единый каталог: можно фильтровать по тегам Basic / Advanced.";
+    public string ActiveProfileDisplayName => LocalizationService.Translate(ActiveProfileDefinition?.DisplayName ?? "Все программы");
+    public string ActiveProfileShortLabel => LocalizationService.Translate(ActiveProfileDefinition?.ShortLabel ?? "ALL");
+    public string ActiveProfileDescription => LocalizationService.Translate(ActiveProfileDefinition?.Description ?? "Единый каталог: можно фильтровать по тегам Basic / Advanced.");
     public string ActiveProfileAccentHex => ActiveProfileDefinition?.AccentHex ?? "#8B5CF6";
 
     // Catalog filter & search properties
@@ -1321,9 +1322,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    public void RefreshDriveStatus(bool checkAvailabilityOnReconnect)
+    public void RefreshDriveStatus(bool checkAvailabilityOnReconnect) =>
+        RefreshDriveStatusFromInfo(_driveMonitor.GetStatus(includeDetails: false), checkAvailabilityOnReconnect);
+
+    private void RefreshDriveStatusFromInfo(DriveStatusInfo info, bool checkAvailabilityOnReconnect = false)
     {
-        DriveStatusInfo info = _driveMonitor.GetStatus(includeDetails: false);
         bool reconnected = !_wasDriveAvailable && info.IsAvailable;
         _wasDriveAvailable = info.IsAvailable;
 
@@ -2477,7 +2480,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _suppressSelectionPersist = true;
         foreach (var card in InstallableApps)
         {
-            card.SetInstallSelectedSilent(card.HasInstaller || (card.IsAvailable && card.ProgramType != ProgramType.Portable));
+            card.SetInstallSelectedSilent(card.HasInstaller || card.HasPortable ||
+                (card.IsAvailable && card.ProgramType != ProgramType.Portable));
         }
         _suppressSelectionPersist = false;
         SelectedInstallCount = InstallableApps.Count(a => a.IsInstallSelected);
@@ -3798,6 +3802,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (updated is null) return;
 
         int prevInterval = _settings.UsbRefreshIntervalSeconds;
+        string previousStorageRoot = _paths.ActiveStorageRoot;
         bool folderOverridesChanged =
             !string.Equals(_settings.FolderPaths.Programs, updated.FolderPaths.Programs, StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(_settings.FolderPaths.Runtimes, updated.FolderPaths.Runtimes, StringComparison.OrdinalIgnoreCase) ||
@@ -3808,6 +3813,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _settings.Normalize();
         OnPropertyChanged(nameof(CurrentSettings));
         _paths.ApplyFolderOverrides(_settings.FolderPaths);
+        if (!string.IsNullOrWhiteSpace(_settings.SelectedStorageRoot) &&
+            Directory.Exists(_settings.SelectedStorageRoot) &&
+            Directory.Exists(Path.Combine(_settings.SelectedStorageRoot, _settings.FolderPaths.Programs)))
+        {
+            _paths.SetExternalStorageRoot(_settings.SelectedStorageRoot);
+        }
+        else
+        {
+            _settings.SelectedStorageRoot = _paths.ActiveStorageRoot;
+        }
+        bool storageRootChanged = !string.Equals(previousStorageRoot, _paths.ActiveStorageRoot,
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        LocalizationService.SetLanguage(_settings.Language);
         LumaToolKit.Services.ThemeService.Apply(_settings.Theme);
 
         _suppressSelectionPersist = true;
@@ -3830,11 +3848,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             RefreshIntervalChanged?.Invoke(this, _settings.UsbRefreshIntervalSeconds);
         }
 
-        if (folderOverridesChanged)
+        UpdateActiveStorageIndicators();
+        if (folderOverridesChanged || storageRootChanged)
         {
             OnPropertyChanged(nameof(ProgramsDirectory));
             OnPropertyChanged(nameof(ScriptsDirectory));
-            RefreshAll(showToast: false, reloadIcons: true);
+            _ = RefreshStorageContextAsync(reloadIcons: true);
         }
         else
         {
@@ -3921,8 +3940,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // --- Helpers ---
 
-    private AppCardViewModel CreateCard(AppEntry entry) =>
-        new(entry, _paths, _availability, OnCardBrowserSelectionChanged, OnCardInstallSelectionChanged);
+    private AppCardViewModel CreateCard(AppEntry entry, AppAvailabilitySnapshot? snapshot = null) =>
+        new(entry, _paths, _availability, OnCardBrowserSelectionChanged, OnCardInstallSelectionChanged, snapshot);
 
     private void RefreshCategorySidebar()
     {
@@ -3959,6 +3978,86 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (!Categories.Any(category => string.Equals(category.Key, SelectedCategoryKey, StringComparison.OrdinalIgnoreCase)))
         {
             SelectedCategoryKey = "All";
+        }
+    }
+
+    private async Task RefreshStorageContextAsync(bool reloadIcons)
+    {
+        if (IsStorageSwitching) return;
+        IsStorageSwitching = true;
+        try
+        {
+            UpdateActiveStorageIndicators();
+            ShowToast(LocalizationService.Translate("Загрузка каталога выбранного диска…"), "#22D3EE");
+
+            AppCardViewModel[] registeredCards = _allCards
+                .Where(card => !card.Id.StartsWith("folder-", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            AppEntry[] registeredEntries = registeredCards.Select(card => card.Entry).ToArray();
+
+            var result = await Task.Run(() =>
+            {
+                AllDrivesAuditSummary audit = _programsStructure.AuditAllDrives(
+                    registeredEntries,
+                    autoCreateMissingOnExistingPrograms: false,
+                    includeLauncherRootEvenIfMissing: false,
+                    createGuideFile: false);
+                IReadOnlyList<AppEntry> folderEntries = ProgramsFolderCatalog.DiscoverUnregisteredFolders(
+                    _paths.ProgramsDirectory,
+                    registeredEntries,
+                    _paths.TryResolvePath,
+                    fullPath => _paths.ToPortablePath(fullPath).Path);
+                var snapshots = registeredEntries.Concat(folderEntries)
+                    .Select(entry => (Entry: entry, Snapshot: _availability.Inspect(entry)))
+                    .ToArray();
+                DriveStatusInfo driveStatus = _driveMonitor.GetStatus(includeDetails: false);
+                return (Audit: audit, FolderEntries: folderEntries, Snapshots: snapshots, DriveStatus: driveStatus);
+            });
+
+            AuditedDrives.Clear();
+            foreach (DriveProgramsAuditResult drive in result.Audit.Drives) AuditedDrives.Add(drive);
+            DetectedProgramsDrivesCount = result.Audit.DrivesWithProgramsCount;
+            LastAuditCreatedFoldersCount = result.Audit.TotalCreatedFolders;
+            DriveAuditSummaryText = result.Audit.Summary;
+            DriveAuditAccentHex = result.Audit.TotalFailedFolders > 0
+                ? "#FBBF24"
+                : result.Audit.DrivesWithProgramsCount > 0 ? "#34D399" : "#94A3B8";
+
+            var snapshotByEntry = result.Snapshots.ToDictionary(item => item.Entry, item => item.Snapshot);
+            _allCards.Clear();
+            foreach (AppCardViewModel card in registeredCards)
+            {
+                if (snapshotByEntry.TryGetValue(card.Entry, out AppAvailabilitySnapshot? snapshot))
+                {
+                    card.ApplyAvailabilitySnapshot(snapshot);
+                }
+                _allCards.Add(card);
+            }
+            foreach (AppEntry entry in result.FolderEntries)
+            {
+                _allCards.Add(CreateCard(entry, snapshotByEntry[entry]));
+            }
+
+            RefreshCategorySidebar();
+            RebuildProfileViews();
+            ApplyManageFilter();
+            SyncSourcesLinkedCards();
+            RefreshDriveStatusFromInfo(result.DriveStatus);
+            RefreshVcRuntimes();
+            RefreshScripts();
+            OnPropertyChanged(nameof(TotalCatalogCount));
+            if (reloadIcons) StartAsyncIconLoading();
+            PersistSettingsSafely();
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Storage", $"Не удалось переключить каталог хранилища {_paths.ActiveStorageRoot}.", ex);
+            ShowToast($"Ошибка чтения выбранного диска: {ex.Message}", "#EF4444");
+        }
+        finally
+        {
+            IsStorageSwitching = false;
+            UpdateActiveStorageIndicators();
         }
     }
 
@@ -4066,6 +4165,25 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _toastTimer.Start();
     }
 
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.HasShutdownStarted) return;
+        if (!dispatcher.CheckAccess())
+        {
+            dispatcher.InvokeAsync(() => OnLanguageChanged(sender, e));
+            return;
+        }
+
+        OnPropertyChanged(nameof(ActiveSectionTitle));
+        OnPropertyChanged(nameof(ActiveSectionSubtitle));
+        OnPropertyChanged(nameof(ActiveProfileDisplayName));
+        OnPropertyChanged(nameof(ActiveProfileShortLabel));
+        OnPropertyChanged(nameof(ActiveProfileDescription));
+        foreach (CategoryItemViewModel category in Categories) category.RefreshLocalizedProperties();
+        foreach (AppCardViewModel card in _allCards) card.RefreshLocalizedProperties();
+    }
+
     private void OnLoggerEntryLogged(object? sender, LogEntry entry)
     {
         var dispatcher = Application.Current?.Dispatcher;
@@ -4083,6 +4201,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _disposed = true;
         _toastTimer.Stop();
         _logger.EntryLogged -= OnLoggerEntryLogged;
+        LocalizationService.LanguageChanged -= OnLanguageChanged;
         _iconLoadCts?.Cancel();
         _iconLoadCts?.Dispose();
         _downloadCts?.Cancel();

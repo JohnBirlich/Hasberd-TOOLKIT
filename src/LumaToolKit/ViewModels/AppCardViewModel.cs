@@ -31,13 +31,14 @@ public sealed class AppCardViewModel : ObservableObject
         IPathService paths,
         IAppAvailabilityService availability,
         Action<AppCardViewModel>? onBrowserSelectionChanged = null,
-        Action<AppCardViewModel>? onInstallSelectionChanged = null)
+        Action<AppCardViewModel>? onInstallSelectionChanged = null,
+        AppAvailabilitySnapshot? initialSnapshot = null)
     {
         Entry = entry;
         _onBrowserSelectionChanged = onBrowserSelectionChanged;
         _onInstallSelectionChanged = onInstallSelectionChanged;
         _categoryDef = CategoryCatalog.GetDefinition(entry.Category);
-        _snapshot = availability.Inspect(entry);
+        _snapshot = initialSnapshot ?? availability.Inspect(entry);
         SyncPackageExecutables();
     }
 
@@ -48,16 +49,25 @@ public sealed class AppCardViewModel : ObservableObject
     public string Name => Entry.Name;
     public string Description => Entry.Description;
     public bool HasDescription => !string.IsNullOrWhiteSpace(Entry.Description);
-    public string DisplayDescription => HasDescription ? Entry.Description : "Приложение Luma-ToolKit";
+    public string DisplayDescription => LocalizationService.Translate(HasDescription ? Entry.Description : "Приложение Luma-ToolKit");
 
     public string CategoryKey => _categoryDef.Key;
-    public string CategoryDisplayName => _categoryDef.DisplayName;
+    public string CategoryDisplayName => LocalizationService.Translate(_categoryDef.DisplayName);
+
+    public void RefreshLocalizedProperties()
+    {
+        OnPropertyChanged(nameof(CategoryDisplayName));
+        OnPropertyChanged(nameof(DisplayDescription));
+        OnPropertyChanged(nameof(ProgramTypeLabel));
+        OnPropertyChanged(nameof(StateDisplayName));
+        OnPropertyChanged(nameof(SilentModeLabel));
+    }
     public string CategoryAccentHex => _categoryDef.AccentHex;
     public string CategoryBadgeBackgroundHex => _categoryDef.BadgeBackgroundHex;
     public string CategoryIconKey => _categoryDef.IconKey;
 
     public ProgramType ProgramType => Entry.ParsedProgramType;
-    public string ProgramTypeLabel => ProgramTypeHelper.GetDisplayName(ProgramType);
+    public string ProgramTypeLabel => LocalizationService.Translate(ProgramTypeHelper.GetDisplayName(ProgramType));
     public string ProgramTypeAccentHex => ProgramTypeHelper.GetBadgeHex(ProgramType);
     public string ProgramTypeBgHex => ProgramTypeHelper.GetBadgeBgHex(ProgramType);
 
@@ -102,12 +112,12 @@ public sealed class AppCardViewModel : ObservableObject
     public string ArgumentsTooltip => $"Аргументы запуска: {Entry.Arguments}";
 
     public bool SupportsSilentInstall => Entry.SupportsSilentInstall && !string.IsNullOrWhiteSpace(Entry.SilentArguments);
-    public string SilentModeLabel => SupportsSilentInstall ? $"Тихая: {Entry.SilentArguments}" : "Интерактивная";
+    public string SilentModeLabel => LocalizationService.Translate(SupportsSilentInstall ? $"Тихая: {Entry.SilentArguments}" : "Интерактивная");
     public string Architecture => Entry.Architecture;
     public bool RunAsAdmin => Entry.RunAsAdmin;
 
     public ProgramState State => _snapshot.State;
-    public string StateDisplayName => ProgramTypeHelper.GetStateDisplayName(_snapshot.State);
+    public string StateDisplayName => LocalizationService.Translate(ProgramTypeHelper.GetStateDisplayName(_snapshot.State));
     public string StateAccentHex => ProgramTypeHelper.GetStateAccentHex(_snapshot.State);
     public string StateBgHex => ProgramTypeHelper.GetStateBgHex(_snapshot.State);
 
@@ -133,7 +143,9 @@ public sealed class AppCardViewModel : ObservableObject
     public string? InstalledVersion => _snapshot.InstalledVersion;
     public string? PrimaryFileVersion => _snapshot.PrimaryFileVersion;
     public bool CanUpdate => _snapshot.CanUpdate;
-    public bool CanQueueForInstall => !IsSystemApp && (ProgramType is ProgramType.Installer or ProgramType.Package || IsBrowser || IsRuntime || HasInstaller);
+    public bool CanQueueForInstall => !IsSystemApp &&
+        (ProgramType is ProgramType.Installer or ProgramType.Package || IsBrowser || IsRuntime || HasInstaller ||
+         ProgramType == ProgramType.Portable && HasPortable);
 
     public string VersionInfoText
     {
@@ -324,9 +336,12 @@ public sealed class AppCardViewModel : ObservableObject
         OnPropertyChanged(string.Empty);
     }
 
-    public void RefreshAvailability(IAppAvailabilityService availability)
+    public void RefreshAvailability(IAppAvailabilityService availability) =>
+        ApplyAvailabilitySnapshot(availability.Inspect(Entry));
+
+    public void ApplyAvailabilitySnapshot(AppAvailabilitySnapshot snapshot)
     {
-        _snapshot = availability.Inspect(Entry);
+        _snapshot = snapshot;
         Entry.State = _snapshot.State.ToString();
         SyncPackageExecutables();
 

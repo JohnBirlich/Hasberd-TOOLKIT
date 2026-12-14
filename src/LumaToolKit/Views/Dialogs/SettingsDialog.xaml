@@ -55,6 +55,26 @@
                                   SelectedValue="{Binding SelectedTheme, Mode=TwoWay}"
                                   Margin="0,0,0,4" />
                         <TextBlock Text="Тема применяется после сохранения настроек." FontSize="10.5" Foreground="{DynamicResource BrushTextSubtle}" />
+                        <TextBlock Text="Язык интерфейса" Style="{StaticResource FieldLabelStyle}" Margin="0,8,0,0" />
+                        <ComboBox Style="{StaticResource ModernComboBoxStyle}"
+                                  ItemsSource="{Binding AvailableLanguages}"
+                                  SelectedValuePath="Key" DisplayMemberPath="DisplayName"
+                                  SelectedValue="{Binding Language, Mode=TwoWay}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Active storage selection -->
+                <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Накопитель и папка Programs" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <TextBlock Text="Выберите диск, содержимое которого использовать в каталоге. Изменение применяется после сохранения."
+                                   FontSize="11" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap" Margin="0,0,0,7" />
+                        <ComboBox Style="{StaticResource ModernComboBoxStyle}"
+                                  ItemsSource="{Binding AvailableStorageDrives}"
+                                  SelectedValuePath="RootPath" DisplayMemberPath="DisplayName"
+                                  SelectedValue="{Binding SelectedStorageRoot, Mode=TwoWay}" />
+                        <TextBlock Text="{Binding ActiveStorageRootLabel}" FontFamily="{StaticResource AppMonoFontFamily}"
+                                   FontSize="10" Foreground="{DynamicResource BrushTextSubtle}" Margin="0,5,0,0" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </Border>
 

@@ -84,6 +84,15 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.True(reloaded.MinimizeToTrayOnLaunch);
     }
 
+    [Theory]
+    [InlineData("Cherry", "Cherry")]
+    [InlineData("MacOSDark", "MacOSDark")]
+    [InlineData("MacOSAuto", "MacOSAuto")]
+    public void NormalizeTheme_PreservesEverySelectableTheme(string input, string expected)
+    {
+        Assert.Equal(expected, LauncherSettings.NormalizeTheme(input));
+    }
+
     [Fact]
     public void Load_FallsBackToDefaultsOnCorruptedJson()
     {
@@ -103,6 +112,8 @@ public sealed class SettingsServiceTests : IDisposable
             ActiveProfile = ProfileKeys.Advanced,
             PreferSilentInstall = true,
             AllowAlternativeSources = false,
+            Language = "en-US",
+            SelectedStorageRoot = Path.Combine(_tempDir, "ChosenDrive"),
             FolderPaths = new FolderPathOverrides
             {
                 Programs = "Apps"
@@ -131,6 +142,8 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Equal(ProfileKeys.Advanced, reloaded.ActiveProfile);
         Assert.True(reloaded.PreferSilentInstall);
         Assert.False(reloaded.AllowAlternativeSources);
+        Assert.Equal("en-US", reloaded.Language);
+        Assert.Equal(Path.Combine(_tempDir, "ChosenDrive"), reloaded.SelectedStorageRoot);
         Assert.Equal("Apps", reloaded.FolderPaths.Programs);
 
         var rBasic = reloaded.GetOrCreateProfileState(ProfileKeys.Basic);

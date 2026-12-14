@@ -108,7 +108,7 @@ public sealed class DialogService : IDialogService
 
     public LauncherSettings? ShowSettings(LauncherSettings currentSettings)
     {
-        var vm = new SettingsViewModel(currentSettings, _paths, _driveMonitor, _launcher);
+        var vm = new SettingsViewModel(currentSettings, _paths, _driveMonitor, _launcher, _programsStructure);
         var dialog = new SettingsDialog(vm);
         AttachOwner(dialog);
         return dialog.ShowDialog() == true ? vm.BuildResult() : null;

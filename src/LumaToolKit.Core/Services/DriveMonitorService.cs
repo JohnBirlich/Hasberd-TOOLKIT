@@ -23,11 +23,11 @@ public sealed class DriveMonitorService : IDriveMonitorService
 
     public DriveStatusInfo GetStatus(bool includeDetails = false)
     {
-        string driveRoot = _paths.DriveRoot;
+        string driveRoot = Path.GetPathRoot(_paths.ActiveStorageRoot) ?? _paths.DriveRoot;
 
         try
         {
-            if (string.IsNullOrWhiteSpace(driveRoot) || !Directory.Exists(_paths.BaseDirectory))
+            if (string.IsNullOrWhiteSpace(driveRoot) || !Directory.Exists(_paths.ActiveStorageRoot))
             {
                 return BuildUnavailableStatus(driveRoot, "Каталог лаунчера недоступен. Проверьте подключение USB-накопителя.");
             }

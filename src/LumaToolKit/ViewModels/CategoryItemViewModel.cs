@@ -1,4 +1,5 @@
 using LumaToolKit.Core.Models;
+using LumaToolKit.Services;
 
 namespace LumaToolKit.ViewModels;
 
@@ -18,11 +19,13 @@ public sealed class CategoryItemViewModel : ObservableObject
 
     public CategoryDefinition Definition { get; }
     public string Key => Definition.Key;
-    public string DisplayName => Definition.DisplayName;
+    public string DisplayName => LocalizationService.Translate(Definition.DisplayName);
     public string AccentHex => Definition.AccentHex;
     public string BadgeBackgroundHex => Definition.BadgeBackgroundHex;
     public string IconKey => Definition.IconKey;
     public bool IsAll => Definition.Category == AppCategory.All;
+
+    public void RefreshLocalizedProperties() => OnPropertyChanged(nameof(DisplayName));
 
     public int Count
     {

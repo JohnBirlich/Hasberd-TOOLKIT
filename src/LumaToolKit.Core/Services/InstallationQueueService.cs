@@ -129,6 +129,37 @@ public sealed class InstallationQueueService : IInstallationQueueService
                     continue;
                 }
 
+                if (item.Entry.ParsedProgramType == ProgramType.Portable &&
+                    TryResolvePortableSource(item.Entry, out string? portableSource))
+                {
+                    item.Status = InstallItemStatus.Running;
+                    item.StartedAt = DateTime.Now;
+                    item.StatusMessage = "Копирование Portable-папки на рабочий стол...";
+                    onItemUpdated?.Invoke(item);
+                    ReportProgress(progress, i, total, succeeded, failed, skipped, item, isRunning: true);
+
+                    string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                    if (string.IsNullOrWhiteSpace(desktop))
+                    {
+                        desktop = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Desktop");
+                    }
+
+                    PortableDeploymentResult deployment = await Task.Run(() =>
+                        PortableDeploymentService.Deploy(portableSource!, desktop, item.Entry.Name)).ConfigureAwait(false);
+                    item.CompletedAt = DateTime.Now;
+                    item.ExitCode = deployment.IsSuccess ? 0 : null;
+                    item.Status = deployment.IsSuccess ? InstallItemStatus.Succeeded : InstallItemStatus.Failed;
+                    item.StatusMessage = deployment.IsSuccess
+                        ? $"Скопировано на рабочий стол: {deployment.DestinationPath}"
+                        : $"Не удалось скопировать Portable-папку: {deployment.Message}";
+                    item.ResolvedExecutablePath = portableSource;
+                    if (deployment.IsSuccess) succeeded++; else failed++;
+                    onItemUpdated?.Invoke(item);
+                    RecordItemHistory(item, "PortableCopy");
+                    ReportProgress(progress, i + 1, total, succeeded, failed, skipped, item, isRunning: true);
+                    continue;
+                }
+
                 string? exePath = ResolveExecutable(item);
                 if ((string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath)) &&
                     options.DownloadMissingFromOfficialSources &&
@@ -507,6 +538,59 @@ public sealed class InstallationQueueService : IInstallationQueueService
                 return false;
             }
         }
+    }
+
+    private bool TryResolvePortableSource(AppEntry entry, out string? sourceFolder)
+    {
+        sourceFolder = null;
+        var configuredPaths = new List<string?> { entry.Path, entry.MainExecutable };
+        if (entry.Variants is not null)
+        {
+            foreach (AppVariant variant in entry.Variants)
+            {
+                if (variant.ParsedProgramType == ProgramType.Portable)
+                {
+                    configuredPaths.Add(variant.Path);
+                    configuredPaths.Add(variant.MainExecutable);
+                }
+            }
+        }
+
+        foreach (string? configuredPath in configuredPaths)
+        {
+            string? resolved = _paths.TryResolvePath(configuredPath);
+            if (string.IsNullOrWhiteSpace(resolved)) continue;
+            string candidate = Path.GetFullPath(resolved);
+            if (File.Exists(candidate) ||
+                (!Directory.Exists(candidate) && Path.GetExtension(candidate).Equals(".exe", StringComparison.OrdinalIgnoreCase)))
+            {
+                candidate = Path.GetDirectoryName(candidate) ?? candidate;
+            }
+
+            for (int depth = 0; depth < 5 && !string.IsNullOrWhiteSpace(candidate); depth++)
+            {
+                if (string.Equals(Path.GetFileName(candidate), "Portable", StringComparison.OrdinalIgnoreCase) &&
+                    Directory.Exists(candidate))
+                {
+                    sourceFolder = candidate;
+                    return true;
+                }
+
+                string possiblePortable = Path.Combine(candidate, "Portable");
+                if (Directory.Exists(possiblePortable))
+                {
+                    sourceFolder = possiblePortable;
+                    return true;
+                }
+
+                string? parent = Path.GetDirectoryName(candidate);
+                if (string.Equals(parent, candidate, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                    break;
+                candidate = parent ?? string.Empty;
+            }
+        }
+
+        return false;
     }
 
     private string? ResolveExecutable(InstallQueueItem item)
