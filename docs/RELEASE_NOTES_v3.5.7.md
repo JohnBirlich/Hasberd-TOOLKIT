@@ -11,8 +11,10 @@
 
 ## Проверки
 
-- Windows Release build, WPF startup smoke test и xUnit — результаты будут добавлены после проверки CI для v3.5.7.
+- Windows Release build и WPF startup smoke test прошли в CI workflow [`49321591432`](https://github.com/JohnBirlich/Luma-ToolKit/actions/runs/49321591432).
+- xUnit: **181 passed, 0 failed, 0 skipped**.
 - Portable `README.txt` синхронизирован между `src/LumaToolKit/Defaults/` и `usb-template/PortableLauncher/`.
+- Предрелизные SHA-256: portable ZIP `0b76d42646818bb9a2b34f5d122402c1a8ad6a0783cd5486fbb42364c656f2fa`; standalone EXE `4ddd203231a9b131f247eccd1ec37479ce4399bc6b1cf123ca208fbdd4c08cfd`.
 
 ## Загрузка и обновление
 
