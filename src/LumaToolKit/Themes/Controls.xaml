@@ -26,11 +26,14 @@
         </Setter>
     </Style>
 
-    <!-- Focus Visual Suppression for Custom Styled Controls -->
-    <Style x:Key="EmptyFocusVisual">
+    <!-- Shared visible keyboard focus ring (legacy key kept for compatibility). -->
+    <Style x:Key="EmptyFocusVisual" TargetType="Control">
         <Setter Property="Control.Template">
             <Setter.Value>
-                <ControlTemplate />
+                <ControlTemplate TargetType="Control">
+                    <Border Margin="-3" CornerRadius="9" BorderThickness="2"
+                            BorderBrush="{DynamicResource BrushBorderFocused}" Background="Transparent" />
+                </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
@@ -38,7 +41,7 @@
     <!-- Primary Accent Button -->
     <Style x:Key="PrimaryButtonStyle" TargetType="Button">
         <Setter Property="Background" Value="{DynamicResource BrushPrimaryButton}" />
-        <Setter Property="Foreground" Value="#FFFFFF" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextOnAccent}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BrushPurpleHover}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
@@ -132,7 +135,7 @@
     <!-- Danger Action Button -->
     <Style x:Key="DangerButtonStyle" TargetType="Button">
         <Setter Property="Background" Value="{DynamicResource BrushDanger}" />
-        <Setter Property="Foreground" Value="#FFFFFF" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextOnAccent}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BrushDangerSoft}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
@@ -273,11 +276,11 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource BrushDanger}" />
-                            <Setter Property="Foreground" Value="#FFFFFF" />
+                            <Setter Property="Foreground" Value="{DynamicResource BrushTextOnAccent}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource BrushDangerSoft}" />
-                            <Setter Property="Foreground" Value="#FFFFFF" />
+                            <Setter Property="Foreground" Value="{DynamicResource BrushTextOnAccent}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -546,12 +549,16 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Track" Property="Background" Value="{DynamicResource BrushPurple}" />
                             <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource BrushPurpleSoft}" />
-                            <Setter TargetName="Knob" Property="Background" Value="#FFFFFF" />
+                            <Setter TargetName="Knob" Property="Background" Value="{DynamicResource BrushTextOnAccent}" />
                             <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
                             <Setter TargetName="Knob" Property="Margin" Value="0,0,2,0" />
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource BrushPurpleHover}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Track" Property="Opacity" Value="0.55" />
+                            <Setter TargetName="SwitchContent" Property="Opacity" Value="0.55" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -577,7 +584,7 @@
                                 BorderThickness="1.5">
                             <Path x:Name="CheckMark"
                                   Data="{StaticResource IconCheck}"
-                                  Fill="#FFFFFF"
+                                  Fill="{DynamicResource BrushTextOnAccent}"
                                   Stretch="Uniform"
                                   Width="11"
                                   Height="11"
@@ -600,6 +607,10 @@
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource BrushPurpleHover}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Box" Property="Opacity" Value="0.5" />
+                            <Setter TargetName="CheckContent" Property="Opacity" Value="0.5" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -706,7 +717,7 @@
                             <Ellipse x:Name="InnerDot"
                                      Width="7"
                                      Height="7"
-                                     Fill="#FFFFFF"
+                                     Fill="{DynamicResource BrushTextOnAccent}"
                                      HorizontalAlignment="Center"
                                      VerticalAlignment="Center"
                                      Visibility="Collapsed" />
@@ -722,6 +733,10 @@
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="OuterRing" Property="BorderBrush" Value="{DynamicResource BrushPurpleHover}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="OuterRing" Property="Opacity" Value="0.5" />
+                            <Setter Property="Opacity" Value="0.65" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -741,7 +756,7 @@
     <!-- Accent Action Button (theme-aware, previously cyan hardcoded) -->
     <Style x:Key="CyanButtonStyle" TargetType="Button">
         <Setter Property="Background" Value="{DynamicResource BrushPrimaryButton}" />
-        <Setter Property="Foreground" Value="#FFFFFF" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextOnAccent}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BrushPurpleHover}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
@@ -859,7 +874,7 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Pill" Property="Background" Value="{DynamicResource BrushPrimaryButton}" />
                             <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource BrushBorderFocus}" />
-                            <Setter Property="Foreground" Value="#FFFFFF" />
+                            <Setter Property="Foreground" Value="{DynamicResource BrushTextOnAccent}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

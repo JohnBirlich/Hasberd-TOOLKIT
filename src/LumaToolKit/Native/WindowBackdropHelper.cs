@@ -5,60 +5,57 @@ using System.Windows.Interop;
 namespace LumaToolKit.Native;
 
 /// <summary>
-/// Best-effort "liquid glass" / acrylic backdrop for the macOS Glass theme.
-/// Uses DWM attributes on Windows 10/11; safely no-ops on unsupported systems.
+/// Best-effort Windows backdrop for the macOS-inspired theme. The WPF resource
+/// surfaces remain fully usable when DWM does not support a system backdrop.
 /// </summary>
 internal static class WindowBackdropHelper
 {
-    private enum DWMWINDOWATTRIBUTE
+    private enum DwmWindowAttribute
     {
-        DWMWA_USE_IMMERSIVE_DARK_MODE = 20,
-        DWMWA_SYSTEMBACKDROP_TYPE = 38,
-        DWMWA_WINDOW_CORNER_PREFERENCE = 33
+        UseImmersiveDarkMode = 20,
+        WindowCornerPreference = 33,
+        SystemBackdropType = 38
     }
 
-    private enum DWM_SYSTEMBACKDROP_TYPE
-    {
-        DWMSBT_AUTO = 0,
-        DWMSBT_NONE = 1,
-        DWMSBT_MAINWINDOW = 2,      // Mica
-        DWMSBT_TRANSIENTWINDOW = 3, // Acrylic
-        DWMSBT_TABBEDWINDOW = 4     // Tabbed
-    }
+    private enum SystemBackdropType { Auto = 0, None = 1, MainWindow = 2, TransientWindow = 3, TabbedWindow = 4 }
+    private enum WindowCornerPreference { Default = 0, DoNotRound = 1, Round = 2, RoundSmall = 3 }
 
-    private enum DWM_WINDOW_CORNER_PREFERENCE
-    {
-        DWMWCP_DEFAULT = 0,
-        DWMWCP_DONOTROUND = 1,
-        DWMWCP_ROUND = 2,
-        DWMWCP_ROUNDSMALL = 3
-    }
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, DwmWindowAttribute attribute, ref int value, int valueSize);
 
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, DWMWINDOWATTRIBUTE attr, ref int attrValue, int attrSize);
-
-    public static void Apply(Window window, bool enableGlass)
+    public static bool Apply(Window window, bool enableGlass, bool darkMode)
     {
+        if (!OperatingSystem.IsWindows()) return false;
         try
         {
             IntPtr hwnd = new WindowInteropHelper(window).Handle;
-            if (hwnd == IntPtr.Zero) return;
+            if (hwnd == IntPtr.Zero) return false;
 
-            // Rounded corners (Win11)
-            int corner = (int)(enableGlass ? DWM_WINDOW_CORNER_PREFERENCE.DWMWCP_ROUND : DWM_WINDOW_CORNER_PREFERENCE.DWMWCP_DEFAULT);
-            DwmSetWindowAttribute(hwnd, DWMWINDOWATTRIBUTE.DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
+            // DWM system backdrops require Windows 11 22H2 (build 22621). Older
+            // systems use the opaque WPF fallback and must never receive this attribute.
+            bool supportsSystemBackdrop = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621);
+            bool success = true;
+            success &= Set(hwnd, DwmWindowAttribute.UseImmersiveDarkMode, enableGlass && darkMode ? 1 : 0);
+            success &= Set(hwnd, DwmWindowAttribute.WindowCornerPreference,
+                OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) && enableGlass
+                    ? (int)WindowCornerPreference.Round
+                    : (int)WindowCornerPreference.Default);
 
-            // Dark mode off for glass (light), on otherwise
-            int dark = enableGlass ? 0 : 1;
-            DwmSetWindowAttribute(hwnd, DWMWINDOWATTRIBUTE.DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
-
-            // Backdrop: Acrylic/Transient for glass, None for normal dark themes
-            int backdrop = (int)(enableGlass ? DWM_SYSTEMBACKDROP_TYPE.DWMSBT_TRANSIENTWINDOW : DWM_SYSTEMBACKDROP_TYPE.DWMSBT_NONE);
-            DwmSetWindowAttribute(hwnd, DWMWINDOWATTRIBUTE.DWMWA_SYSTEMBACKDROP_TYPE, ref backdrop, sizeof(int));
+            if (supportsSystemBackdrop)
+            {
+                success &= Set(hwnd, DwmWindowAttribute.SystemBackdropType,
+                    enableGlass ? (int)SystemBackdropType.TransientWindow : (int)SystemBackdropType.None);
+            }
+            return enableGlass && supportsSystemBackdrop && success;
         }
-        catch
-        {
-            // Unsupported OS / DWM - ignore.
-        }
+        catch (DllNotFoundException) { return false; }
+        catch (EntryPointNotFoundException) { return false; }
+        catch { return false; }
+    }
+
+    private static bool Set(IntPtr hwnd, DwmWindowAttribute attribute, int value)
+    {
+        int result = DwmSetWindowAttribute(hwnd, attribute, ref value, sizeof(int));
+        return result == 0; // S_OK; caller can rely on WPF fallback on any HRESULT failure.
     }
 }

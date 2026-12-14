@@ -192,6 +192,57 @@
     <FontFamily x:Key="AppDisplayFontFamily">Segoe UI, Segoe UI Variable Display, Tahoma, Arial</FontFamily>
     <FontFamily x:Key="AppMonoFontFamily">Cascadia Code, Consolas, Courier New</FontFamily>
 
+    <!-- Semantic roles and typography scale; ThemeService updates the aliased brushes at runtime. -->
+    <SolidColorBrush x:Key="BrushContentBackground" Color="{StaticResource ColorBgBase}" />
+    <SolidColorBrush x:Key="BrushSidebarBackground" Color="{StaticResource ColorBgShell}" />
+    <SolidColorBrush x:Key="BrushToolbarBackground" Color="{StaticResource ColorBgShell}" />
+    <SolidColorBrush x:Key="BrushDialogBackground" Color="{StaticResource ColorSurfaceElevated}" />
+    <SolidColorBrush x:Key="BrushOverlayBackground" Color="#70000000" />
+    <SolidColorBrush x:Key="BrushSurfacePrimary" Color="{StaticResource ColorSurface}" />
+    <SolidColorBrush x:Key="BrushSurfaceSecondary" Color="{StaticResource ColorSurfaceElevated}" />
+    <SolidColorBrush x:Key="BrushSurfaceSelected" Color="{StaticResource ColorPurpleDim}" />
+    <SolidColorBrush x:Key="BrushSurfaceDisabled" Color="{StaticResource ColorInputBg}" />
+    <SolidColorBrush x:Key="BrushSurfaceGlass" Color="{StaticResource ColorBgShell}" />
+    <SolidColorBrush x:Key="BrushSurfaceGlassElevated" Color="{StaticResource ColorSurfaceElevated}" />
+    <SolidColorBrush x:Key="BrushBorderFocused" Color="{StaticResource ColorPurple}" />
+    <SolidColorBrush x:Key="BrushBorderSeparator" Color="{StaticResource ColorBorderSubtle}" />
+    <SolidColorBrush x:Key="BrushBorderSelected" Color="{StaticResource ColorPurple}" />
+    <SolidColorBrush x:Key="BrushTextPlaceholder" Color="{StaticResource ColorTextMuted}" />
+    <SolidColorBrush x:Key="BrushTextDisabled" Color="{StaticResource ColorTextSubtle}" />
+    <SolidColorBrush x:Key="BrushTextOnAccent" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="BrushAccentPrimary" Color="{StaticResource ColorPurple}" />
+    <SolidColorBrush x:Key="BrushAccentHover" Color="{StaticResource ColorPurpleHover}" />
+    <SolidColorBrush x:Key="BrushAccentPressed" Color="{StaticResource ColorPurplePressed}" />
+    <SolidColorBrush x:Key="BrushAccentSoft" Color="{StaticResource ColorPurpleSoft}" />
+    <SolidColorBrush x:Key="BrushAccentDisabled" Color="{StaticResource ColorBorderStrong}" />
+    <SolidColorBrush x:Key="BrushAccentBorder" Color="{StaticResource ColorPurple}" />
+    <SolidColorBrush x:Key="BrushInformation" Color="{StaticResource ColorBlue}" />
+    <!-- Compatibility aliases referenced by older dialogs/control templates. -->
+    <SolidColorBrush x:Key="BrushAccent" Color="{StaticResource ColorPurpleSoft}" />
+    <SolidColorBrush x:Key="BrushBorderFocus" Color="{StaticResource ColorPurple}" />
+    <SolidColorBrush x:Key="BrushSurfaceAlt" Color="{StaticResource ColorSurfaceElevated}" />
+    <SolidColorBrush x:Key="BrushBlueDim" Color="#243B82F6" />
+    <SolidColorBrush x:Key="BrushCyanDim" Color="#2206B6D4" />
+    <SolidColorBrush x:Key="BrushNeutralDim" Color="#2264748B" />
+    <SolidColorBrush x:Key="BrushSuccessDim" Color="{StaticResource ColorSuccessDim}" />
+    <SolidColorBrush x:Key="BrushDangerDim" Color="{StaticResource ColorDangerDim}" />
+    <SolidColorBrush x:Key="BrushWarningDim" Color="{StaticResource ColorWarningDim}" />
+    <LinearGradientBrush x:Key="BrushOverviewHero" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#1E1B36" Offset="0" />
+        <GradientStop Color="#14192A" Offset="0.55" />
+        <GradientStop Color="#101E2B" Offset="1" />
+    </LinearGradientBrush>
+
+    <x:Double x:Key="FontSizePageTitle">26</x:Double>
+    <x:Double x:Key="FontSizeSectionTitle">19</x:Double>
+    <x:Double x:Key="FontSizeCardTitle">15</x:Double>
+    <x:Double x:Key="FontSizeBody">13.5</x:Double>
+    <x:Double x:Key="FontSizeSecondary">12.5</x:Double>
+    <x:Double x:Key="FontSizeCaption">11.5</x:Double>
+    <x:Double x:Key="RadiusControl">8</x:Double>
+    <x:Double x:Key="RadiusCard">12</x:Double>
+    <x:Double x:Key="RadiusWindow">14</x:Double>
+
     <!-- Glass overlay resources (overridden by ThemeService for light/liquid-glass themes) -->
     <LinearGradientBrush x:Key="BrushGlassHighlight" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#18FFFFFF" Offset="0.0" />

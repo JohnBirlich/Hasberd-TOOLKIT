@@ -1,13 +1,14 @@
 using System.Windows;
 using System.Windows.Media;
+using Microsoft.Win32;
 
 namespace LumaToolKit.Services;
 
 public static class ThemeService
 {
+    // The original fields and resource keys remain stable for saved settings and existing XAML.
     public sealed record ThemePalette(
-        string Name,
-        string DisplayName,
+        string Name, string DisplayName,
         Color BgDeep, Color BgBase, Color BgShell,
         Color Surface, Color SurfaceElevated, Color SurfaceHover, Color SurfacePressed, Color InputBg,
         Color BorderSubtle, Color BorderDefault, Color BorderStrong,
@@ -15,354 +16,261 @@ public static class ThemeService
         Color Blue, Color BlueSoft, Color Cyan, Color CyanSoft, Color Teal,
         Color TextPrimary, Color TextSecondary, Color TextMuted, Color TextSubtle,
         Color NavHover, Color NavActive, Color NavIndicator,
-        bool IsLight = false);
+        bool IsLight = false, bool IsMacOS = false, bool IsAuto = false);
 
     public static readonly IReadOnlyList<ThemePalette> Palettes =
     [
-        new ThemePalette("LumaDark", "Luma Dark (фиолетовый)",
-            C("#0A0C12"), C("#0D1017"), C("#111520"),
-            C("#161B28"), C("#1B2131"), C("#21283B"), C("#272F45"), C("#0F131D"),
-            C("#1E2436"), C("#272F45"), C("#36415E"),
-            C("#7C3AED"), C("#8B5CF6"), C("#6D28D9"), C("#A78BFA"), C("#247C3AED"),
-            C("#3B82F6"), C("#60A5FA"), C("#06B6D4"), C("#22D3EE"), C("#14B8A6"),
-            C("#F8FAFC"), C("#CBD5E1"), C("#94A3B8"), C("#64748B"),
-            C("#188B5CF6"), C("#287C3AED"), C("#8B5CF6"),
-            false),
-
-        new ThemePalette("Midnight", "Midnight (синий)",
-            C("#080C14"), C("#0B1120"), C("#0F172A"),
-            C("#141C2E"), C("#19243A"), C("#1F2D47"), C("#263552"), C("#0C1322"),
-            C("#1C2740"), C("#263552"), C("#34486B"),
-            C("#3B82F6"), C("#60A5FA"), C("#2563EB"), C("#93C5FD"), C("#243B82F6"),
-            C("#6366F1"), C("#818CF8"), C("#38BDF8"), C("#7DD3FC"), C("#2DD4BF"),
-            C("#F8FAFC"), C("#CBD5E1"), C("#94A3B8"), C("#64748B"),
-            C("#183B82F6"), C("#283B82F6"), C("#60A5FA"),
-            false),
-
-        new ThemePalette("Ocean", "Ocean (бирюзовый)",
-            C("#071314"), C("#091A1C"), C("#0D2023"),
-            C("#122A2D"), C("#163336"), C("#1C3F43"), C("#234B50"), C("#0A181A"),
-            C("#1A363A"), C("#234B50"), C("#2F646B"),
-            C("#14B8A6"), C("#2DD4BF"), C("#0D9488"), C("#5EEAD4"), C("#2414B8A6"),
-            C("#06B6D4"), C("#22D3EE"), C("#22D3EE"), C("#67E8F9"), C("#34D399"),
-            C("#F0FDFA"), C("#CCFBF1"), C("#99F6E4"), C("#5EEAD4"),
-            C("#182DD4BF"), C("#282DD4BF"), C("#2DD4BF"),
-            false),
-
-        new ThemePalette("Forest", "Forest (зелёный)",
-            C("#0A120D"), C("#0D1811"), C("#111F16"),
-            C("#16281D"), C("#1B3224"), C("#21402D"), C("#284D36"), C("#0C1610"),
-            C("#1D3528"), C("#284D36"), C("#35664A"),
-            C("#10B981"), C("#34D399"), C("#059669"), C("#6EE7B7"), C("#2410B981"),
-            C("#22C55E"), C("#4ADE80"), C("#2DD4BF"), C("#5EEAD4"), C("#84CC16"),
-            C("#F0FDF4"), C("#D1FAE5"), C("#A7F3D0"), C("#6EE7B7"),
-            C("#1834D399"), C("#2834D399"), C("#34D399"),
-            false),
-
-        new ThemePalette("Rose", "Rose (розовый)",
-            C("#140A10"), C("#1A0D14"), C("#211119"),
-            C("#2A1621"), C("#341C29"), C("#402333"), C("#4D2A3D"), C("#170C12"),
-            C("#3A1F2F"), C("#4D2A3D"), C("#663A52"),
-            C("#E11D48"), C("#F43F5E"), C("#BE123C"), C("#FB7185"), C("#24E11D48"),
-            C("#EC4899"), C("#F472B6"), C("#F97316"), C("#FB923C"), C("#F59E0B"),
-            C("#FFF1F2"), C("#FECDD3"), C("#FDA4AF"), C("#FB7185"),
-            C("#18F43F5E"), C("#28F43F5E"), C("#F43F5E"),
-            false),
-
-        // macOS / iOS "Liquid Glass" inspired light theme
-        new ThemePalette("MacOS", "macOS Liquid Glass (светлая)",
-            C("#EEF1F6"), C("#F5F5F7"), C("#E9EDF3"),
-            C("#FBFCFE"), C("#FFFFFF"), C("#F1F4F8"), C("#E7EBF1"), C("#F8FAFC"),
-            C("#D7DDE6"), C("#C8D2DE"), C("#AEBACC"),
-            C("#007AFF"), C("#2F8CFF"), C("#0066D6"), C("#4FA3FF"), C("#16007AFF"),
-            C("#5AC8FA"), C("#7DD8FC"), C("#34AADC"), C("#64D2FF"), C("#30D158"),
-            C("#1D1D1F"), C("#3C3C43"), C("#6E6E73"), C("#8E8E93"),
-            C("#10007AFF"), C("#1A007AFF"), C("#007AFF"),
-            true),
-
-        // Cherry: deep red/crimson dark theme
-        new ThemePalette("Cherry", "Cherry (вишнёвая)",
-            C("#12080A"), C("#1A0C10"), C("#221015"),
-            C("#2C151C"), C("#361A23"), C("#42202B"), C("#4E2734"), C("#180B0F"),
-            C("#3D1C27"), C("#4E2734"), C("#6A3446"),
-            C("#DC143C"), C("#F43F5E"), C("#BE123C"), C("#FB7185"), C("#24DC143C"),
-            C("#FB7185"), C("#FDA4AF"), C("#F97316"), C("#FDBA74"), C("#FB7185"),
-            C("#FFF5F6"), C("#FECDD3"), C("#FDA4AF"), C("#F87171"),
-            C("#18DC143C"), C("#28DC143C"), C("#F43F5E"),
-            false),
+        new("LumaDark", "Luma Dark (фиолетовый)",
+            C("#0A0C12"), C("#0D1017"), C("#111520"), C("#161B28"), C("#1B2131"), C("#21283B"), C("#272F45"), C("#0F131D"),
+            C("#1E2436"), C("#272F45"), C("#36415E"), C("#7C3AED"), C("#8B5CF6"), C("#6D28D9"), C("#A78BFA"), C("#247C3AED"),
+            C("#3B82F6"), C("#60A5FA"), C("#06B6D4"), C("#22D3EE"), C("#14B8A6"), C("#F8FAFC"), C("#CBD5E1"), C("#94A3B8"), C("#64748B"),
+            C("#188B5CF6"), C("#287C3AED"), C("#8B5CF6")),
+        new("Midnight", "Midnight (синий)",
+            C("#080C14"), C("#0B1120"), C("#0F172A"), C("#141C2E"), C("#19243A"), C("#1F2D47"), C("#263552"), C("#0C1322"),
+            C("#1C2740"), C("#263552"), C("#34486B"), C("#3B82F6"), C("#60A5FA"), C("#2563EB"), C("#93C5FD"), C("#243B82F6"),
+            C("#6366F1"), C("#818CF8"), C("#38BDF8"), C("#7DD3FC"), C("#2DD4BF"), C("#F8FAFC"), C("#CBD5E1"), C("#94A3B8"), C("#64748B"),
+            C("#183B82F6"), C("#283B82F6"), C("#60A5FA")),
+        new("Ocean", "Ocean (бирюзовый)",
+            C("#071314"), C("#091A1C"), C("#0D2023"), C("#122A2D"), C("#163336"), C("#1C3F43"), C("#234B50"), C("#0A181A"),
+            C("#1A363A"), C("#234B50"), C("#2F646B"), C("#14B8A6"), C("#2DD4BF"), C("#0D9488"), C("#5EEAD4"), C("#2414B8A6"),
+            C("#06B6D4"), C("#22D3EE"), C("#22D3EE"), C("#67E8F9"), C("#34D399"), C("#F0FDFA"), C("#CCFBF1"), C("#99F6E4"), C("#5EEAD4"),
+            C("#182DD4BF"), C("#282DD4BF"), C("#2DD4BF")),
+        new("Forest", "Forest (зелёный)",
+            C("#0A120D"), C("#0D1811"), C("#111F16"), C("#16281D"), C("#1B3224"), C("#21402D"), C("#284D36"), C("#0C1610"),
+            C("#1D3528"), C("#284D36"), C("#35664A"), C("#10B981"), C("#34D399"), C("#059669"), C("#6EE7B7"), C("#2410B981"),
+            C("#22C55E"), C("#4ADE80"), C("#2DD4BF"), C("#5EEAD4"), C("#84CC16"), C("#F0FDF4"), C("#D1FAE5"), C("#A7F3D0"), C("#6EE7B7"),
+            C("#1834D399"), C("#2834D399"), C("#34D399")),
+        new("Rose", "Rose (розовый)",
+            C("#140A10"), C("#1A0D14"), C("#211119"), C("#2A1621"), C("#341C29"), C("#402333"), C("#4D2A3D"), C("#170C12"),
+            C("#3A1F2F"), C("#4D2A3D"), C("#663A52"), C("#E11D48"), C("#F43F5E"), C("#BE123C"), C("#FB7185"), C("#24E11D48"),
+            C("#EC4899"), C("#F472B6"), C("#F97316"), C("#FB923C"), C("#F59E0B"), C("#FFF1F2"), C("#FECDD3"), C("#FDA4AF"), C("#FB7185"),
+            C("#18F43F5E"), C("#28F43F5E"), C("#F43F5E")),
+        // Stable legacy key: MacOS always means the light appearance.
+        new("MacOS", "macOS Liquid Glass (светлая)",
+            C("#EEF1F6"), C("#F5F5F7"), C("#EBEDF0"), C("#FFFFFF"), C("#F8F9FB"), C("#F1F3F6"), C("#E6E8EC"), C("#FFFFFF"),
+            C("#E4E5E9"), C("#D2D2D7"), C("#A8A9AE"), C("#007AFF"), C("#006BE6"), C("#005AC1"), C("#4DA3FF"), C("#1A007AFF"),
+            C("#0A84FF"), C("#5AC8FA"), C("#34AADC"), C("#64D2FF"), C("#34C759"), C("#1D1D1F"), C("#515154"), C("#86868B"), C("#6E6E73"),
+            C("#10007AFF"), C("#1A007AFF"), C("#007AFF"), true, true),
+        new("MacOSAuto", "macOS Liquid Glass (системная)",
+            C("#EEF1F6"), C("#F5F5F7"), C("#EBEDF0"), C("#FFFFFF"), C("#F8F9FB"), C("#F1F3F6"), C("#E6E8EC"), C("#FFFFFF"),
+            C("#E4E5E9"), C("#D2D2D7"), C("#A8A9AE"), C("#007AFF"), C("#006BE6"), C("#005AC1"), C("#4DA3FF"), C("#1A007AFF"),
+            C("#0A84FF"), C("#5AC8FA"), C("#34AADC"), C("#64D2FF"), C("#34C759"), C("#1D1D1F"), C("#515154"), C("#86868B"), C("#6E6E73"),
+            C("#10007AFF"), C("#1A007AFF"), C("#007AFF"), true, true, true),
+        new("MacOSDark", "macOS Liquid Glass (тёмная)",
+            C("#17181B"), C("#1C1D21"), C("#24262B"), C("#292B30"), C("#32353B"), C("#3A3D44"), C("#42464E"), C("#202226"),
+            C("#373A40"), C("#454950"), C("#5A5F68"), C("#0A84FF"), C("#409CFF"), C("#0068D6"), C("#72B7FF"), C("#260A84FF"),
+            C("#64D2FF"), C("#8BE0FF"), C("#5AC8FA"), C("#8BE0FF"), C("#30D158"), C("#F5F5F7"), C("#D1D1D6"), C("#A1A1A6"), C("#86868B"),
+            C("#240A84FF"), C("#380A84FF"), C("#0A84FF"), false, true),
+        new("Cherry", "Cherry (вишнёвая)",
+            C("#12080A"), C("#1A0C10"), C("#221015"), C("#2C151C"), C("#361A23"), C("#42202B"), C("#4E2734"), C("#180B0F"),
+            C("#3D1C27"), C("#4E2734"), C("#6A3446"), C("#DC143C"), C("#F43F5E"), C("#BE123C"), C("#FB7185"), C("#24DC143C"),
+            C("#FB7185"), C("#FDA4AF"), C("#F97316"), C("#FDBA74"), C("#FB7185"), C("#FFF5F6"), C("#FECDD3"), C("#FDA4AF"), C("#F87171"),
+            C("#18DC143C"), C("#28DC143C"), C("#F43F5E"))
     ];
 
     public static IReadOnlyList<string> ThemeNames => Palettes.Select(p => p.Name).ToList();
 
     public static string GetDisplayName(string? name) =>
-        Palettes.FirstOrDefault(p => p.Name == name)?.DisplayName ?? Palettes[0].DisplayName;
+        Palettes.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))?.DisplayName
+        ?? Palettes[0].DisplayName;
 
     public static void Apply(string? themeName)
     {
-        var p = Palettes.FirstOrDefault(x => string.Equals(x.Name, themeName, StringComparison.OrdinalIgnoreCase))
-                ?? Palettes[0];
-        var r = Application.Current?.Resources;
-        if (r is null) return;
-
-        SetColor(r, "ColorBgDeep", p.BgDeep);
-        SetColor(r, "ColorBgBase", p.BgBase);
-        SetColor(r, "ColorBgShell", p.BgShell);
-        SetColor(r, "ColorSurface", p.Surface);
-        SetColor(r, "ColorSurfaceElevated", p.SurfaceElevated);
-        SetColor(r, "ColorSurfaceHover", p.SurfaceHover);
-        SetColor(r, "ColorSurfacePressed", p.SurfacePressed);
-        SetColor(r, "ColorInputBg", p.InputBg);
-
-        SetColor(r, "ColorBorderSubtle", p.BorderSubtle);
-        SetColor(r, "ColorBorderDefault", p.BorderDefault);
-        SetColor(r, "ColorBorderStrong", p.BorderStrong);
-
-        SetColor(r, "ColorPurple", p.Purple);
-        SetColor(r, "ColorPurpleHover", p.PurpleHover);
-        SetColor(r, "ColorPurplePressed", p.PurplePressed);
-        SetColor(r, "ColorPurpleSoft", p.PurpleSoft);
-        SetColor(r, "ColorPurpleDim", p.PurpleDim);
-
-        SetColor(r, "ColorBlue", p.Blue);
-        SetColor(r, "ColorBlueSoft", p.BlueSoft);
-        SetColor(r, "ColorCyan", p.Cyan);
-        SetColor(r, "ColorCyanSoft", p.CyanSoft);
-        SetColor(r, "ColorTeal", p.Teal);
-
-        SetColor(r, "ColorTextPrimary", p.TextPrimary);
-        SetColor(r, "ColorTextSecondary", p.TextSecondary);
-        SetColor(r, "ColorTextMuted", p.TextMuted);
-        SetColor(r, "ColorTextSubtle", p.TextSubtle);
-
-        // Rebuild key brushes that depend on these colors
-        SetBrush(r, "BrushBgDeep", p.BgDeep);
-        SetBrush(r, "BrushBgBase", p.BgBase);
-        SetBrush(r, "BrushBgShell", p.BgShell);
-        // For the light "glass" theme, make surfaces translucent so the
-        // acrylic/gradient backdrop reads through (liquid-glass feel).
-        if (p.IsLight)
+        ThemePalette selected = Palettes.FirstOrDefault(p => string.Equals(p.Name, themeName, StringComparison.OrdinalIgnoreCase)) ?? Palettes[0];
+        ThemePalette p = selected.IsAuto
+            ? Palettes.First(x => x.Name == (IsSystemDarkAppearance() ? "MacOSDark" : "MacOS"))
+            : selected;
+        if (SystemParameters.HighContrast)
         {
-            r["BrushSurface"] = new SolidColorBrush(Color.FromArgb(0xB8, p.Surface.R, p.Surface.G, p.Surface.B));
-            r["BrushSurfaceElevated"] = new SolidColorBrush(Color.FromArgb(0xD8, p.SurfaceElevated.R, p.SurfaceElevated.G, p.SurfaceElevated.B));
-            r["BrushSurfaceHover"] = new SolidColorBrush(Color.FromArgb(0xCC, p.SurfaceHover.R, p.SurfaceHover.G, p.SurfaceHover.B));
-            r["BrushSurfacePressed"] = new SolidColorBrush(Color.FromArgb(0xD8, p.SurfacePressed.R, p.SurfacePressed.G, p.SurfacePressed.B));
-            r["BrushInputBg"] = new SolidColorBrush(Color.FromArgb(0xC8, p.InputBg.R, p.InputBg.G, p.InputBg.B));
-            r["BrushBgCard"] = new SolidColorBrush(Color.FromArgb(0xA8, p.Surface.R, p.Surface.G, p.Surface.B));
-            r["BrushBgSurface"] = new SolidColorBrush(Color.FromArgb(0x9A, p.BgBase.R, p.BgBase.G, p.BgBase.B));
-            r["BrushBgShell"] = new SolidColorBrush(Color.FromArgb(0x90, p.BgShell.R, p.BgShell.G, p.BgShell.B));
-            r["BrushSidebarGlass"] = new LinearGradientBrush(
-                new GradientStopCollection
-                {
-                    new GradientStop(Color.FromArgb(0xA8, 0xF8, 0xFA, 0xFD), 0.0),
-                    new GradientStop(Color.FromArgb(0x7A, 0xEA, 0xEF, 0xF7), 0.45),
-                    new GradientStop(Color.FromArgb(0x96, 0xF4, 0xF7, 0xFB), 1.0)
-                }, new Point(0, 0), new Point(0.15, 1));
-            r["BrushWindowBackground"] = new LinearGradientBrush(
-                new GradientStopCollection
-                {
-                    new GradientStop(Color.FromArgb(0x88, 0xF0, 0xF4, 0xFA), 0.0),
-                    new GradientStop(Color.FromArgb(0x66, 0xF8, 0xFA, 0xFD), 0.45),
-                    new GradientStop(Color.FromArgb(0x88, 0xEC, 0xF1, 0xF8), 1.0)
-                }, new Point(0, 0), new Point(1, 1));
-            // Glass highlight/border overlays for "liquid glass" feel
-            r["BrushGlassHighlight"] = new LinearGradientBrush(
-                new GradientStopCollection
-                {
-                    new GradientStop(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF), 0.0),
-                    new GradientStop(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF), 0.35),
-                    new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 1.0)
-                }, new Point(0, 0), new Point(0, 1));
-            r["BrushGlassBorder"] = new LinearGradientBrush(
-                new GradientStopCollection
-                {
-                    new GradientStop(Color.FromArgb(0xAA, 0xFF, 0xFF, 0xFF), 0.0),
-                    new GradientStop(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF), 0.5),
-                    new GradientStop(Color.FromArgb(0x70, 0xC8, 0xD6, 0xE6), 1.0)
-                }, new Point(0, 0), new Point(0, 1));
+            Color window = SystemColors.WindowColor;
+            Color text = SystemColors.WindowTextColor;
+            Color control = SystemColors.ControlColor;
+            Color controlText = SystemColors.ControlTextColor;
+            Color highlight = SystemColors.HighlightColor;
+            p = p with
+            {
+                BgDeep = window, BgBase = window, BgShell = control,
+                Surface = control, SurfaceElevated = control, SurfaceHover = highlight, SurfacePressed = highlight, InputBg = window,
+                BorderSubtle = controlText, BorderDefault = controlText, BorderStrong = text,
+                Purple = highlight, PurpleHover = highlight, PurplePressed = highlight, PurpleSoft = highlight, PurpleDim = WithAlpha(highlight, 0x40),
+                Blue = highlight, BlueSoft = highlight, Cyan = highlight, CyanSoft = highlight, Teal = highlight,
+                TextPrimary = text, TextSecondary = controlText, TextMuted = controlText, TextSubtle = controlText,
+                NavHover = WithAlpha(highlight, 0x30), NavActive = WithAlpha(highlight, 0x50), NavIndicator = highlight, IsLight = true
+            };
         }
-        else
+        ResourceDictionary? resources = Application.Current?.Resources;
+        if (resources is null) return;
+
+        bool reduceTransparency = SystemParameters.HighContrast || !IsTransparencyEnabled();
+        resources["IsMacOSTheme"] = p.IsMacOS;
+        resources["IsMacOSDarkTheme"] = p.IsMacOS && !p.IsLight;
+
+        SetColor(resources, "ColorBgDeep", p.BgDeep); SetColor(resources, "ColorBgBase", p.BgBase); SetColor(resources, "ColorBgShell", p.BgShell);
+        SetColor(resources, "ColorSurface", p.Surface); SetColor(resources, "ColorSurfaceElevated", p.SurfaceElevated);
+        SetColor(resources, "ColorSurfaceHover", p.SurfaceHover); SetColor(resources, "ColorSurfacePressed", p.SurfacePressed); SetColor(resources, "ColorInputBg", p.InputBg);
+        SetColor(resources, "ColorBorderSubtle", p.BorderSubtle); SetColor(resources, "ColorBorderDefault", p.BorderDefault); SetColor(resources, "ColorBorderStrong", p.BorderStrong);
+        SetColor(resources, "ColorPurple", p.Purple); SetColor(resources, "ColorPurpleHover", p.PurpleHover); SetColor(resources, "ColorPurplePressed", p.PurplePressed);
+        SetColor(resources, "ColorPurpleSoft", p.PurpleSoft); SetColor(resources, "ColorPurpleDim", p.PurpleDim);
+        SetColor(resources, "ColorBlue", p.Blue); SetColor(resources, "ColorBlueSoft", p.BlueSoft); SetColor(resources, "ColorCyan", p.Cyan);
+        SetColor(resources, "ColorCyanSoft", p.CyanSoft); SetColor(resources, "ColorTeal", p.Teal);
+        SetColor(resources, "ColorTextPrimary", p.TextPrimary); SetColor(resources, "ColorTextSecondary", p.TextSecondary);
+        SetColor(resources, "ColorTextMuted", p.TextMuted); SetColor(resources, "ColorTextSubtle", p.TextSubtle);
+
+        SetBrush(resources, "BrushBgDeep", p.BgDeep); SetBrush(resources, "BrushBgBase", p.BgBase); SetBrush(resources, "BrushBgShell", p.BgShell);
+        SetBrush(resources, "BrushSurface", p.Surface); SetBrush(resources, "BrushSurfaceElevated", p.SurfaceElevated);
+        SetBrush(resources, "BrushSurfaceHover", p.SurfaceHover); SetBrush(resources, "BrushSurfacePressed", p.SurfacePressed); SetBrush(resources, "BrushInputBg", p.InputBg);
+        SetBrush(resources, "BrushBgCard", p.Surface); SetBrush(resources, "BrushBgSurface", p.BgBase);
+        SetBrush(resources, "BrushBorderSubtle", p.BorderSubtle); SetBrush(resources, "BrushBorderDefault", p.BorderDefault); SetBrush(resources, "BrushBorderStrong", p.BorderStrong);
+        SetBrush(resources, "BrushPurple", p.Purple); SetBrush(resources, "BrushPurpleHover", p.PurpleHover); SetBrush(resources, "BrushPurplePressed", p.PurplePressed);
+        SetBrush(resources, "BrushPurpleSoft", p.PurpleSoft); SetBrush(resources, "BrushPurpleDim", p.PurpleDim);
+        SetBrush(resources, "BrushBlue", p.Blue); SetBrush(resources, "BrushBlueSoft", p.BlueSoft); SetBrush(resources, "BrushCyan", p.Cyan);
+        SetBrush(resources, "BrushCyanSoft", p.CyanSoft); SetBrush(resources, "BrushTeal", p.Teal);
+        SetBrush(resources, "BrushTextPrimary", p.TextPrimary); SetBrush(resources, "BrushTextSecondary", p.TextSecondary);
+        SetBrush(resources, "BrushTextMuted", p.TextMuted); SetBrush(resources, "BrushTextSubtle", p.TextSubtle);
+        SetBrush(resources, "BrushSuccess", p.IsMacOS ? C("#30D158") : C("#10B981"));
+        SetBrush(resources, "BrushWarning", p.IsMacOS ? C("#FF9F0A") : C("#F59E0B"));
+        SetBrush(resources, "BrushDanger", p.IsMacOS ? C("#FF453A") : C("#EF4444"));
+        SetBrush(resources, "BrushDangerSoft", p.IsMacOS ? C("#FF6961") : C("#F87171"));
+        SetBrush(resources, "BrushSuccessDim", WithAlpha(p.IsMacOS ? C("#34C759") : C("#10B981"), 0x22));
+        SetBrush(resources, "BrushWarningDim", WithAlpha(p.IsMacOS ? C("#FF9F0A") : C("#F59E0B"), 0x24));
+        SetBrush(resources, "BrushDangerDim", WithAlpha(p.IsMacOS ? C("#FF453A") : C("#EF4444"), 0x24));
+
+        // New semantic tokens are aliases over the stable palette model; legacy resources remain intact.
+        SetBrush(resources, "BrushWindowBackground", p.IsMacOS
+            ? WithAlpha(p.BgBase, reduceTransparency ? (byte)255 : (byte)0xE8)
+            : p.BgDeep);
+        SetBrush(resources, "BrushContentBackground", p.BgBase);
+        SetBrush(resources, "BrushSidebarBackground", p.BgShell);
+        SetBrush(resources, "BrushToolbarBackground", p.BgShell);
+        SetBrush(resources, "BrushDialogBackground", p.SurfaceElevated);
+        SetBrush(resources, "BrushOverlayBackground", Color.FromArgb(0x70, 0, 0, 0));
+        SetBrush(resources, "BrushSurfacePrimary", p.Surface);
+        SetBrush(resources, "BrushSurfaceSecondary", p.SurfaceElevated);
+        SetBrush(resources, "BrushSurfaceSelected", p.NavActive);
+        SetBrush(resources, "BrushSurfaceDisabled", p.InputBg);
+        SetBrush(resources, "BrushSurfaceGlass", WithAlpha(p.BgShell, p.IsMacOS && !reduceTransparency ? (byte)0xE8 : (byte)255));
+        SetBrush(resources, "BrushSurfaceGlassElevated", WithAlpha(p.SurfaceElevated, p.IsMacOS && !reduceTransparency ? (byte)0xF0 : (byte)255));
+        SetBrush(resources, "BrushBorderFocused", p.Purple); SetBrush(resources, "BrushBorderSeparator", p.BorderSubtle); SetBrush(resources, "BrushBorderSelected", p.Purple);
+        SetBrush(resources, "BrushTextPlaceholder", p.TextMuted); SetBrush(resources, "BrushTextDisabled", p.TextSubtle); SetBrush(resources, "BrushTextOnAccent", SystemParameters.HighContrast ? SystemColors.HighlightTextColor : Colors.White);
+        SetBrush(resources, "BrushAccentPrimary", p.Purple); SetBrush(resources, "BrushAccentHover", p.PurpleHover); SetBrush(resources, "BrushAccentPressed", p.PurplePressed);
+        SetBrush(resources, "BrushAccentSoft", p.PurpleSoft); SetBrush(resources, "BrushAccentDisabled", p.BorderStrong); SetBrush(resources, "BrushAccentBorder", p.Purple);
+        SetBrush(resources, "BrushInformation", p.Blue);
+        SetBrush(resources, "BrushAccent", p.PurpleSoft);
+        SetBrush(resources, "BrushBorderFocus", p.Purple);
+        SetBrush(resources, "BrushSurfaceAlt", p.SurfaceElevated);
+        SetBrush(resources, "BrushBlueDim", WithAlpha(p.Blue, 0x24));
+        SetBrush(resources, "BrushCyanDim", WithAlpha(p.Cyan, 0x22));
+        SetBrush(resources, "BrushNeutralDim", WithAlpha(p.TextMuted, 0x22));
+
+        resources["BrushWindowBackground"] = p.IsMacOS
+            ? new SolidColorBrush(WithAlpha(p.BgBase, reduceTransparency ? (byte)255 : (byte)0xE8))
+            : new LinearGradientBrush(new GradientStopCollection { new(p.BgDeep, 0), new(p.BgBase, 0.5), new(p.BgDeep, 1) }, new Point(0, 0), new Point(1, 1));
+        resources["BrushSidebarGlass"] = p.IsMacOS
+            ? new SolidColorBrush(WithAlpha(p.BgShell, reduceTransparency ? (byte)255 : (byte)0xE8))
+            : new LinearGradientBrush(new GradientStopCollection { new(p.BgShell, 0), new(p.BgDeep, 1) }, new Point(0, 0), new Point(0, 1));
+        resources["BrushTitleBarBackground"] = p.IsMacOS
+            ? new SolidColorBrush(WithAlpha(p.BgShell, reduceTransparency ? (byte)255 : (byte)0xF2))
+            : new LinearGradientBrush(new GradientStopCollection { new(p.BgDeep, 0), new(p.BgShell, 1) }, new Point(0, 0), new Point(0, 1));
+        resources["BrushGlassHighlight"] = GlassHighlight(p, reduceTransparency);
+        resources["BrushGlassBorder"] = new SolidColorBrush(WithAlpha(p.BorderDefault, p.IsMacOS && !reduceTransparency ? (byte)0x90 : (byte)255));
+        resources["BrushHeaderGlowLine"] = p.IsMacOS
+            ? new SolidColorBrush(Colors.Transparent)
+            : new LinearGradientBrush(new GradientStopCollection { new(Color.FromArgb(0, p.Purple.R, p.Purple.G, p.Purple.B), 0), new(p.PurpleSoft, 0.5), new(Color.FromArgb(0, p.Cyan.R, p.Cyan.G, p.Cyan.B), 1) }, new Point(0, 0), new Point(1, 0));
+        resources["BrushOverviewHero"] = p.IsMacOS
+            ? new SolidColorBrush(p.SurfaceElevated)
+            : new LinearGradientBrush(new GradientStopCollection { new(C("#1E1B36"), 0), new(C("#14192A"), 0.55), new(C("#101E2B"), 1) }, new Point(0, 0), new Point(1, 1));
+        resources["BrushCardBackground"] = p.IsMacOS
+            ? new SolidColorBrush(p.Surface)
+            : new LinearGradientBrush(new GradientStopCollection { new(p.Surface, 0), new(p.BgShell, 1) }, new Point(0, 0), new Point(0, 1));
+        resources["BrushCardBackgroundHover"] = p.IsMacOS
+            ? new SolidColorBrush(p.SurfaceHover)
+            : new LinearGradientBrush(new GradientStopCollection { new(p.SurfaceHover, 0), new(p.Surface, 1) }, new Point(0, 0), new Point(0, 1));
+        resources["BrushCardMissingBackground"] = p.IsMacOS
+            ? new SolidColorBrush(Blend(p.Surface, p.IsLight ? C("#FFEBE9") : C("#4B2427"), 0.18))
+            : new LinearGradientBrush(new GradientStopCollection { new(C("#1E1721"), 0), new(C("#16121A"), 1) }, new Point(0, 0), new Point(0, 1));
+
+        SetBrush(resources, "BrushNavHover", p.NavHover); SetBrush(resources, "BrushNavActive", p.NavActive); SetBrush(resources, "BrushNavActiveIndicator", p.NavIndicator);
+        resources["BrushPrimaryButton"] = p.IsMacOS
+            ? new SolidColorBrush(p.Purple)
+            : new LinearGradientBrush(new GradientStopCollection { new(p.PurpleHover, 0), new(p.Purple, 0.55), new(p.PurplePressed, 1) }, new Point(0, 0), new Point(1, 1));
+        resources["BrushPrimaryButtonHover"] = p.IsMacOS
+            ? new SolidColorBrush(p.PurpleHover)
+            : new LinearGradientBrush(new GradientStopCollection { new(p.PurpleSoft, 0), new(p.PurpleHover, 0.55), new(p.Purple, 1) }, new Point(0, 0), new Point(1, 1));
+        resources["BrushPrimaryButtonPressed"] = p.IsMacOS
+            ? new SolidColorBrush(p.PurplePressed)
+            : new LinearGradientBrush(new GradientStopCollection { new(p.PurplePressed, 0), new(Darken(p.PurplePressed, 0.15), 1) }, new Point(0, 0), new Point(1, 1));
+        SetBrush(resources, "BrushPrimaryButtonDisabled", p.BorderStrong);
+        SetBrush(resources, "BrushSelection", WithAlpha(p.Purple, p.IsLight ? (byte)0x22 : (byte)0xC8));
+        SetBrush(resources, "BrushSelectionHover", WithAlpha(p.Purple, p.IsLight ? (byte)0x18 : (byte)0xA8));
+        SetBrush(resources, "BrushSelectionBorder", p.Purple);
+        SetBrush(resources, "BrushListRowHover", WithAlpha(p.TextPrimary, p.IsLight ? (byte)0x10 : (byte)0x14));
+        SetBrush(resources, "BrushListRowSelected", WithAlpha(p.Purple, p.IsLight ? (byte)0x16 : (byte)0x28));
+        SetBrush(resources, "BrushBadgeBasicBg", WithAlpha(p.Blue, 0x24)); SetBrush(resources, "BrushBadgeBasicFg", p.BlueSoft);
+        SetBrush(resources, "BrushBadgeAdvancedBg", WithAlpha(p.Purple, 0x24)); SetBrush(resources, "BrushBadgeAdvancedFg", p.PurpleSoft);
+        SetBrush(resources, "BrushScrollThumb", p.IsLight ? C("#B0BCCB") : C("#3A4560"));
+        SetBrush(resources, "BrushScrollThumbHover", p.IsLight ? C("#8E9BB0") : C("#566380"));
+
+        resources["BrushAccentGradient"] = new LinearGradientBrush(new GradientStopCollection { new(p.Purple, 0), new(Blend(p.Purple, p.Blue, 0.5), 0.55), new(p.Cyan, 1) }, new Point(0, 0), new Point(1, 0));
+        resources["BrushAccentVerticalGradient"] = new LinearGradientBrush(new GradientStopCollection { new(p.PurpleSoft, 0), new(p.Purple, 0.5), new(p.Cyan, 1) }, new Point(0, 0), new Point(0, 1));
+
+        if (Application.Current?.MainWindow is Window window)
         {
-            SetBrush(r, "BrushSurface", p.Surface);
-            SetBrush(r, "BrushSurfaceElevated", p.SurfaceElevated);
-            SetBrush(r, "BrushSurfaceHover", p.SurfaceHover);
-            SetBrush(r, "BrushSurfacePressed", p.SurfacePressed);
-            SetBrush(r, "BrushInputBg", p.InputBg);
-            SetBrush(r, "BrushBgCard", p.Surface);
-            SetBrush(r, "BrushBgSurface", p.BgBase);
-            r["BrushBgShell"] = new SolidColorBrush(p.BgShell);
-            r["BrushSidebarGlass"] = new LinearGradientBrush(
-                new GradientStopCollection
-                {
-                    new GradientStop(p.BgShell, 0.0),
-                    new GradientStop(p.BgDeep, 1.0)
-                }, new Point(0, 0), new Point(0, 1));
-            r["BrushWindowBackground"] = new LinearGradientBrush(
-                new GradientStopCollection
-                {
-                    new GradientStop(p.BgDeep, 0.0),
-                    new GradientStop(p.BgBase, 0.35),
-                    new GradientStop(p.BgDeep, 1.0)
-                }, new Point(0, 0), new Point(1, 1));
-            r["BrushGlassHighlight"] = new LinearGradientBrush(
-                new GradientStopCollection
-                {
-                    new GradientStop(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF), 0.0),
-                    new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 1.0)
-                }, new Point(0, 0), new Point(0, 1));
-            r["BrushGlassBorder"] = new LinearGradientBrush(
-                new GradientStopCollection
-                {
-                    new GradientStop(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF), 0.0),
-                    new GradientStop(Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF), 1.0)
-                }, new Point(0, 0), new Point(0, 1));
-        }
-
-        SetBrush(r, "BrushBorderSubtle", p.BorderSubtle);
-        SetBrush(r, "BrushBorderDefault", p.BorderDefault);
-        SetBrush(r, "BrushBorderStrong", p.BorderStrong);
-
-        SetBrush(r, "BrushPurple", p.Purple);
-        SetBrush(r, "BrushPurpleHover", p.PurpleHover);
-        SetBrush(r, "BrushPurplePressed", p.PurplePressed);
-        SetBrush(r, "BrushPurpleSoft", p.PurpleSoft);
-        SetBrush(r, "BrushPurpleDim", p.PurpleDim);
-
-        SetBrush(r, "BrushBlue", p.Blue);
-        SetBrush(r, "BrushBlueSoft", p.BlueSoft);
-        SetBrush(r, "BrushCyan", p.Cyan);
-        SetBrush(r, "BrushCyanSoft", p.CyanSoft);
-        SetBrush(r, "BrushTeal", p.Teal);
-
-        SetBrush(r, "BrushTextPrimary", p.TextPrimary);
-        SetBrush(r, "BrushTextSecondary", p.TextSecondary);
-        SetBrush(r, "BrushTextMuted", p.TextMuted);
-        SetBrush(r, "BrushTextSubtle", p.TextSubtle);
-
-        // Gradients
-        r["BrushAccentGradient"] = new LinearGradientBrush(
-            new GradientStopCollection
+            window.Background = (Brush)resources["BrushWindowBackground"];
+            bool backdropActive = false;
+            if (p.IsMacOS)
             {
-                new GradientStop(p.Purple, 0.0),
-                new GradientStop(Blend(p.Purple, p.Blue, 0.5), 0.55),
-                new GradientStop(p.Cyan, 1.0)
-            }, new Point(0, 0), new Point(1, 0));
-
-        r["BrushAccentVerticalGradient"] = new LinearGradientBrush(
-            new GradientStopCollection
-            {
-                new GradientStop(p.PurpleSoft, 0.0),
-                new GradientStop(p.Purple, 0.5),
-                new GradientStop(p.Cyan, 1.0)
-            }, new Point(0, 0), new Point(0, 1));
-
-        r["BrushPrimaryButton"] = new LinearGradientBrush(
-            new GradientStopCollection
-            {
-                new GradientStop(p.PurpleHover, 0.0),
-                new GradientStop(p.Purple, 0.55),
-                new GradientStop(p.PurplePressed, 1.0)
-            }, new Point(0, 0), new Point(1, 1));
-
-        r["BrushPrimaryButtonHover"] = new LinearGradientBrush(
-            new GradientStopCollection
-            {
-                new GradientStop(p.PurpleSoft, 0.0),
-                new GradientStop(p.PurpleHover, 0.55),
-                new GradientStop(p.Purple, 1.0)
-            }, new Point(0, 0), new Point(1, 1));
-
-        r["BrushPrimaryButtonPressed"] = new LinearGradientBrush(
-            new GradientStopCollection
-            {
-                new GradientStop(p.PurplePressed, 0.0),
-                new GradientStop(Darken(p.PurplePressed, 0.15), 1.0)
-            }, new Point(0, 0), new Point(1, 1));
-
-        // Window/shell background: for light "glass" theme use a translucent airy gradient (liquid glass).
-        r["BrushWindowBackground"] = p.IsLight
-            ? new LinearGradientBrush(
-                new GradientStopCollection
+                backdropActive = LumaToolKit.Native.WindowBackdropHelper.Apply(window, !reduceTransparency, !p.IsLight);
+                // A known opaque WPF fallback is used on Windows 10, older Windows 11,
+                // High Contrast, disabled transparency, and all DWM failures.
+                if (!backdropActive)
                 {
-                    new GradientStop(Color.FromArgb(0x78, 0xEC, 0xF2, 0xFA), 0.0),
-                    new GradientStop(Color.FromArgb(0x55, 0xF8, 0xFA, 0xFD), 0.45),
-                    new GradientStop(Color.FromArgb(0x78, 0xE8, 0xEE, 0xF7), 1.0)
-                }, new Point(0, 0), new Point(1, 1))
-            : new LinearGradientBrush(
-                new GradientStopCollection
-                {
-                    new GradientStop(p.BgDeep, 0.0),
-                    new GradientStop(p.BgBase, 0.5),
-                    new GradientStop(p.BgDeep, 1.0)
-                }, new Point(0, 0), new Point(1, 1));
-
-        r["BrushHeaderGlowLine"] = new LinearGradientBrush(
-            new GradientStopCollection
-            {
-                new GradientStop(Color.FromArgb(0, p.Purple.R, p.Purple.G, p.Purple.B), 0.0),
-                new GradientStop(Color.FromArgb(0xA0, p.Purple.R, p.Purple.G, p.Purple.B), 0.25),
-                new GradientStop(Color.FromArgb(0xD0, p.PurpleSoft.R, p.PurpleSoft.G, p.PurpleSoft.B), 0.5),
-                new GradientStop(Color.FromArgb(0x90, p.Cyan.R, p.Cyan.G, p.Cyan.B), 0.75),
-                new GradientStop(Color.FromArgb(0, p.Cyan.R, p.Cyan.G, p.Cyan.B), 1.0)
-            }, new Point(0, 0), new Point(1, 0));
-
-        r["BrushTitleBarBackground"] = p.IsLight
-            ? new LinearGradientBrush(
-                new GradientStopCollection
-                {
-                    new GradientStop(Color.FromArgb(0xF2, 0xF7, 0xF9, 0xFC), 0.0),
-                    new GradientStop(Color.FromArgb(0xEE, 0xEE, 0xF2, 0xF8), 1.0)
-                }, new Point(0, 0), new Point(0, 1))
-            : new LinearGradientBrush(
-                new GradientStopCollection
-                {
-                    new GradientStop(p.BgDeep, 0.0),
-                    new GradientStop(p.BgShell, 1.0)
-                }, new Point(0, 0), new Point(0, 1));
-
-        // update brushes
-        r["BrushNavHover"] = new SolidColorBrush(p.NavHover);
-        r["BrushNavActive"] = new SolidColorBrush(p.NavActive);
-        r["BrushNavActiveIndicator"] = new SolidColorBrush(p.NavIndicator);
-        r["BrushPrimaryButtonDisabled"] = new SolidColorBrush(p.IsLight ? Color.FromArgb(0xFF, 0xC8, 0xD6, 0xE5) : Color.FromArgb(0xFF, (byte)(p.PurplePressed.R/2), (byte)(p.PurplePressed.G/2), (byte)(Math.Min(255, p.PurplePressed.B/2+20))));
-
-        r["BrushSelection"] = new SolidColorBrush(p.IsLight ? Color.FromArgb(0x22, p.Purple.R, p.Purple.G, p.Purple.B) : C("#C8402A68"));
-        r["BrushSelectionHover"] = new SolidColorBrush(p.IsLight ? Color.FromArgb(0x18, p.Purple.R, p.Purple.G, p.Purple.B) : C("#A84C3578"));
-        r["BrushSelectionBorder"] = new SolidColorBrush(p.Purple);
-        r["BrushListRowHover"] = new SolidColorBrush(p.IsLight ? Color.FromArgb(0x10, 0x00, 0x00, 0x00) : C("#14FFFFFF"));
-        r["BrushListRowSelected"] = new SolidColorBrush(p.IsLight ? Color.FromArgb(0x16, p.Purple.R, p.Purple.G, p.Purple.B) : C("#1E7C3AED"));
-
-        // Badge/card shadows feel: soften for light theme via surface colors
-        r["BrushBadgeBasicBg"] = new SolidColorBrush(p.IsLight ? Color.FromArgb(0x18, 0x00, 0x7A, 0xFF) : C("#243B82F6"));
-        r["BrushBadgeBasicFg"] = new SolidColorBrush(p.IsLight ? C("#0062CC") : C("#60A5FA"));
-        r["BrushBadgeAdvancedBg"] = new SolidColorBrush(p.IsLight ? Color.FromArgb(0x18, 0xAF, 0x52, 0xDE) : C("#24A855F7"));
-        r["BrushBadgeAdvancedFg"] = new SolidColorBrush(p.IsLight ? C("#8E44AD") : C("#C084FC"));
-
-        // Scrollbar/thumb (used by some styles)
-        r["BrushScrollThumb"] = new SolidColorBrush(p.IsLight ? C("#B0BCCB") : C("#3A4560"));
-        r["BrushScrollThumbHover"] = new SolidColorBrush(p.IsLight ? C("#8E9BB0") : C("#566380"));
-
-        // Make the window itself feel more "glass" on light theme
-        if (Application.Current?.MainWindow is Window w)
-        {
-            try
-            {
-                w.Background = (Brush)r["BrushWindowBackground"];
-                LumaToolKit.Native.WindowBackdropHelper.Apply(w, p.IsLight);
+                    resources["BrushWindowBackground"] = new SolidColorBrush(p.BgBase);
+                    resources["BrushSidebarGlass"] = new SolidColorBrush(p.BgShell);
+                    resources["BrushTitleBarBackground"] = new SolidColorBrush(p.BgShell);
+                    window.Background = (Brush)resources["BrushWindowBackground"];
+                }
             }
-            catch { }
+            else
+            {
+                // Explicitly clear any macOS-specific DWM backdrop on theme changes.
+                LumaToolKit.Native.WindowBackdropHelper.Apply(window, enableGlass: false, darkMode: true);
+                LumaToolKit.Native.WindowDwmHelper.ApplyModernDarkFrame(window);
+            }
+            resources["SystemBackdropActive"] = backdropActive;
         }
     }
 
-    private static void SetColor(ResourceDictionary r, string key, Color value) => r[key] = value;
-    private static void SetBrush(ResourceDictionary r, string key, Color value) => r[key] = new SolidColorBrush(value);
+    private static LinearGradientBrush GlassHighlight(ThemePalette p, bool reduceTransparency) =>
+        new(new GradientStopCollection
+        {
+            new(WithAlpha(p.IsLight ? Colors.White : C("#FFFFFF"), p.IsMacOS && !reduceTransparency ? (byte)0x50 : (byte)0), 0),
+            new(WithAlpha(p.IsLight ? Colors.White : C("#FFFFFF"), 0), 1)
+        }, new Point(0, 0), new Point(0, 1));
+
+    private static bool IsSystemDarkAppearance()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return key?.GetValue("AppsUseLightTheme") is int value && value == 0;
+        }
+        catch { return false; }
+    }
+
+    private static bool IsTransparencyEnabled()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return key?.GetValue("EnableTransparency") is not int value || value != 0;
+        }
+        catch { return true; }
+    }
+
+    private static void SetColor(ResourceDictionary resources, string key, Color value) => resources[key] = value;
+    private static void SetBrush(ResourceDictionary resources, string key, Color value) => resources[key] = new SolidColorBrush(value);
     private static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
-
-    private static Color Blend(Color a, Color b, double t) => Color.FromArgb(
-        (byte)(a.A + (b.A - a.A) * t),
-        (byte)(a.R + (b.R - a.R) * t),
-        (byte)(a.G + (b.G - a.G) * t),
-        (byte)(a.B + (b.B - a.B) * t));
-
-    private static Color Darken(Color c, double amount) => Color.FromArgb(c.A,
-        (byte)(c.R * (1 - amount)), (byte)(c.G * (1 - amount)), (byte)(c.B * (1 - amount)));
+    private static Color WithAlpha(Color color, byte alpha) => Color.FromArgb(alpha, color.R, color.G, color.B);
+    private static Color Blend(Color a, Color b, double t) => Color.FromArgb((byte)(a.A + (b.A - a.A) * t), (byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
+    private static Color Darken(Color color, double amount) => Color.FromArgb(color.A, (byte)(color.R * (1 - amount)), (byte)(color.G * (1 - amount)), (byte)(color.B * (1 - amount)));
 }

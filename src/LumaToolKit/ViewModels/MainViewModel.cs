@@ -3811,6 +3811,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         _settings = updated;
         _settings.Normalize();
+        OnPropertyChanged(nameof(CurrentSettings));
         _paths.ApplyFolderOverrides(_settings.FolderPaths);
         LumaToolKit.Services.ThemeService.Apply(_settings.Theme);
 

@@ -22,8 +22,8 @@
                         <WrapPanel>
                             <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
                                        Foreground="{DynamicResource BrushTextPrimary}" TextWrapping="Wrap" />
-                            <Border Margin="8,0,0,0" Padding="7,2" CornerRadius="8" Background="#1A2B3F55">
-                                <TextBlock Text="{Binding MetaLabel}" FontSize="10" Foreground="#9FB0C7" />
+                            <Border Margin="8,0,0,0" Padding="7,2" CornerRadius="8" Background="{DynamicResource BrushNeutralDim}">
+                                <TextBlock Text="{Binding MetaLabel}" FontSize="10" Foreground="{DynamicResource BrushTextMuted}" />
                             </Border>
                         </WrapPanel>
                         <TextBlock Text="{Binding Hint}" Margin="0,4,0,0" FontSize="11.5"
@@ -63,7 +63,7 @@
                             <StackPanel Orientation="Horizontal">
                                 <Border Width="38" Height="38" CornerRadius="10" Margin="0,0,12,0"
                                         Background="{Binding TweakerStatusAccentHex, Converter={StaticResource HexToBrushConverter}}">
-                                    <Path Data="{StaticResource IconTweaker}" Fill="#0F172A" Width="18" Height="18"
+                                    <Path Data="{StaticResource IconTweaker}" Fill="{DynamicResource BrushTextOnAccent}" Width="18" Height="18"
                                           Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                                 <StackPanel VerticalAlignment="Center">
@@ -75,7 +75,7 @@
                             </StackPanel>
 
                             <Border Grid.Column="1" Padding="12,6" CornerRadius="9" VerticalAlignment="Top"
-                                    Background="#182333" BorderBrush="{DynamicResource BrushBorderDefault}" BorderThickness="1">
+                                    Background="{DynamicResource BrushSurface}" BorderBrush="{DynamicResource BrushBorderDefault}" BorderThickness="1">
                                 <TextBlock Text="{Binding TweakerStatusBadgeText}" FontSize="12" FontWeight="SemiBold"
                                            Foreground="{Binding TweakerStatusAccentHex, Converter={StaticResource HexToBrushConverter}}" />
                             </Border>
@@ -99,13 +99,13 @@
                                     Command="{Binding CreateTweakerRestorePointCommand}" Margin="0,0,8,8" />
                         </WrapPanel>
 
-                        <Border Margin="0,4,0,0" Padding="12,10" CornerRadius="10" Background="#16131A" BorderBrush="#5A3A1E" BorderThickness="1">
-                            <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="#FCD9A6"
+                        <Border Margin="0,4,0,0" Padding="12,10" CornerRadius="10" Background="{DynamicResource BrushWarningDim}" BorderBrush="{DynamicResource BrushWarning}" BorderThickness="1">
+                            <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource BrushWarning}"
                                        Text="Безопасность: твики применяются только по вашему действию. Перед массовыми изменениями создайте точку восстановления. Резервная копия исходных значений хранится в Data/Tweaker/backup.json (рядом с лаунчером). Для системных действий может потребоваться запуск Luma-ToolKit от имени администратора." />
                         </Border>
 
                         <TextBlock Text="{Binding TweakerOperationSummary}" Margin="0,10,0,0"
-                                   FontSize="11.5" Foreground="#A7F3D0" TextWrapping="Wrap">
+                                   FontSize="11.5" Foreground="{DynamicResource BrushSuccess}" TextWrapping="Wrap">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Visibility" Value="Visible" />
@@ -241,8 +241,8 @@
                                  Padding="10"
                                  FontFamily="Consolas"
                                  FontSize="11.5"
-                                 Background="#0D1420"
-                                 Foreground="#D7E3F3"
+                                 Background="{DynamicResource BrushInputBg}"
+                                 Foreground="{DynamicResource BrushTextSecondary}"
                                  BorderBrush="{DynamicResource BrushBorderSubtle}"
                                  BorderThickness="1" />
                     </StackPanel>
@@ -287,7 +287,7 @@
                                            Margin="0,4,0,0" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap" />
                             </StackPanel>
                             <Border Grid.Column="1" Padding="10,5" CornerRadius="8" VerticalAlignment="Top"
-                                    Background="#182333" BorderBrush="{DynamicResource BrushBorderDefault}" BorderThickness="1">
+                                    Background="{DynamicResource BrushSurface}" BorderBrush="{DynamicResource BrushBorderDefault}" BorderThickness="1">
                                 <TextBlock FontSize="11" Foreground="{DynamicResource BrushTextSecondary}">
                                     <Run Text="Скрипт: " />
                                     <Run Text="{Binding TweakerScriptSizeText, Mode=OneWay}" />
@@ -307,7 +307,7 @@
                                          Margin="0,4,0,0"
                                          TextWrapping="NoWrap"
                                          VerticalContentAlignment="Center"
-                                         Background="#101722"
+                                         Background="{DynamicResource BrushInputBg}"
                                          Foreground="{DynamicResource BrushTextSecondary}"
                                          BorderBrush="{DynamicResource BrushBorderSubtle}"
                                          BorderThickness="1"
@@ -343,8 +343,8 @@
                                      Padding="10"
                                      FontFamily="Consolas"
                                      FontSize="11.5"
-                                     Background="#0D1420"
-                                     Foreground="#D7E3F3"
+                                     Background="{DynamicResource BrushInputBg}"
+                                     Foreground="{DynamicResource BrushTextSecondary}"
                                      BorderBrush="{DynamicResource BrushBorderSubtle}"
                                      BorderThickness="1" />
                         </Expander>

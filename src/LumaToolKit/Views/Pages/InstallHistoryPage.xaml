@@ -51,16 +51,16 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{Binding Timestamp}" FontFamily="{StaticResource AppMonoFontFamily}" FontSize="11"
                                                Foreground="{DynamicResource BrushTextSubtle}" VerticalAlignment="Center" />
-                                    <Border Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="4" Padding="6,2" Background="#223B82F6">
-                                        <TextBlock Text="{Binding Profile}" FontSize="10" FontWeight="Bold" Foreground="#93C5FD" />
+                                    <Border Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="4" Padding="6,2" Background="{DynamicResource BrushBlueDim}">
+                                        <TextBlock Text="{Binding Profile}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource BrushBlueSoft}" />
                                     </Border>
                                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="6,0">
                                         <TextBlock Text="{Binding AppName}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding RelativePath}" FontFamily="{StaticResource AppMonoFontFamily}" FontSize="10" Foreground="{DynamicResource BrushTextSubtle}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <TextBlock Grid.Column="3" Text="{Binding Mode}" FontSize="11" Foreground="{DynamicResource BrushTextMuted}" VerticalAlignment="Center" />
-                                    <Border Grid.Column="4" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="5" Padding="6,2" Background="#247C3AED">
-                                        <TextBlock Text="{Binding Status}" FontSize="10" FontWeight="SemiBold" Foreground="#DDD6FE" />
+                                    <Border Grid.Column="4" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="5" Padding="6,2" Background="{DynamicResource BrushPurpleDim}">
+                                        <TextBlock Text="{Binding Status}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushPurpleSoft}" />
                                     </Border>
                                     <TextBlock Grid.Column="5" Text="{Binding Message}" FontSize="11" Foreground="{DynamicResource BrushTextSecondary}"
                                                VerticalAlignment="Center" TextWrapping="Wrap" Margin="6,0,0,0" />

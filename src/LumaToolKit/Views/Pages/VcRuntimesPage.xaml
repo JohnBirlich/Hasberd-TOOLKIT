@@ -4,7 +4,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,18,24,24">
         <StackPanel>
             <!-- Package Status Card -->
-            <Border Style="{StaticResource StatCardBorderStyle}" BorderBrush="#4406B6D4" Margin="0,0,0,16">
+            <Border Style="{StaticResource StatCardBorderStyle}" BorderBrush="{DynamicResource BrushCyanDim}" Margin="0,0,0,16">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -13,7 +13,7 @@
                     <StackPanel Margin="0,0,18,0">
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
                             <TextBlock Text="Visual C++ Runtimes All-in-One (Jul 2025)" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource BrushTextPrimary}" />
-                            <Border CornerRadius="6" Padding="8,2" Margin="10,0,0,0" Background="#2206B6D4" VerticalAlignment="Center">
+                            <Border CornerRadius="6" Padding="8,2" Margin="10,0,0,0" Background="{DynamicResource BrushCyanDim}" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding VcStatusBadgeText}" FontSize="10.5" FontWeight="Bold"
                                            Foreground="{Binding VcStatusAccentHex, Converter={StaticResource HexToBrushConverter}}" />
                             </Border>
@@ -48,14 +48,14 @@
             </Border>
 
             <!-- Warnings if incomplete -->
-            <Border Style="{StaticResource StatCardBorderStyle}" BorderBrush="#66F59E0B" Background="#1DF59E0B" Margin="0,0,0,16"
+            <Border Style="{StaticResource StatCardBorderStyle}" BorderBrush="{DynamicResource BrushWarningDim}" Background="{DynamicResource BrushWarningDim}" Margin="0,0,0,16"
                     Visibility="{Binding VcHasWarnings, Converter={StaticResource BoolToVisibilityConverter}}">
                 <StackPanel>
-                    <TextBlock Text="Предупреждения проверки пакета:" FontSize="12.5" FontWeight="SemiBold" Foreground="#FBBF24" Margin="0,0,0,4" />
+                    <TextBlock Text="Предупреждения проверки пакета:" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource BrushWarning}" Margin="0,0,0,4" />
                     <ItemsControl ItemsSource="{Binding VcRuntimeStatus.Warnings}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding StringFormat='• {0}'}" FontSize="11.5" Foreground="#FDE68A" TextWrapping="Wrap" Margin="0,1" />
+                                <TextBlock Text="{Binding StringFormat='• {0}'}" FontSize="11.5" Foreground="{DynamicResource BrushWarning}" TextWrapping="Wrap" Margin="0,1" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -85,7 +85,7 @@
                                  Height="250"
                                  FontFamily="{StaticResource AppMonoFontFamily}"
                                  FontSize="11"
-                                 Background="#0B0E15"
+                                 Background="{DynamicResource BrushInputBg}"
                                  Foreground="{DynamicResource BrushTextSecondary}"
                                  BorderBrush="{DynamicResource BrushBorderSubtle}"
                                  Padding="10" />
@@ -98,7 +98,7 @@
                                    Foreground="{DynamicResource BrushTextPrimary}" Margin="0,0,0,8" />
                         <ListBox ItemsSource="{Binding VcRuntimeStatus.DetectedFiles}"
                                  Height="266"
-                                 Background="#0B0E15"
+                                 Background="{DynamicResource BrushInputBg}"
                                  Foreground="{DynamicResource BrushTextSecondary}"
                                  BorderBrush="{DynamicResource BrushBorderSubtle}"
                                  FontFamily="{StaticResource AppMonoFontFamily}"
@@ -113,7 +113,7 @@
                     <Grid Margin="0,0,0,8">
                         <StackPanel>
                             <TextBlock Text="Журнал выполнения install_all.bat" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
-                            <TextBlock Text="{Binding VcLastResultSummary}" FontSize="11.5" Foreground="#34D399"
+                            <TextBlock Text="{Binding VcLastResultSummary}" FontSize="11.5" Foreground="{DynamicResource BrushSuccess}"
                                        Visibility="{Binding HasVcLastResult, Converter={StaticResource BoolToVisibilityConverter}}" />
                         </StackPanel>
                         <Button HorizontalAlignment="Right" VerticalAlignment="Center"
@@ -128,7 +128,7 @@
                              Height="145"
                              FontFamily="{StaticResource AppMonoFontFamily}"
                              FontSize="11"
-                             Background="#0B0E15"
+                             Background="{DynamicResource BrushInputBg}"
                              Foreground="{DynamicResource BrushTextPrimary}"
                              BorderBrush="{DynamicResource BrushBorderSubtle}"
                              Padding="10" />

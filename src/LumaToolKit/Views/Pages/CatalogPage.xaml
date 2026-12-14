@@ -211,7 +211,7 @@
                                                             <StackPanel Orientation="Horizontal">
                                                                 <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
                                                                            Foreground="{DynamicResource BrushTextPrimary}" TextTrimming="CharacterEllipsis" MaxWidth="180" />
-                                                                <Path Data="{StaticResource IconShieldFilled}" Fill="#FBBF24" Width="11" Height="11" Stretch="Uniform" Margin="5,0,0,0"
+                                                                <Path Data="{StaticResource IconShieldFilled}" Fill="{DynamicResource BrushWarning}" Width="11" Height="11" Stretch="Uniform" Margin="5,0,0,0"
                                                                       ToolTip="Запуск от имени администратора"
                                                                       Visibility="{Binding RunAsAdmin, Converter={StaticResource BoolToVisibilityConverter}}" />
                                                             </StackPanel>

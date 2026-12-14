@@ -4,7 +4,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,18,24,24">
         <StackPanel>
             <!-- Top Policy & Multi-Select Bar -->
-            <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,18" BorderBrush="#4438BDF8">
+            <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,18" BorderBrush="{DynamicResource BrushBlueDim}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -52,11 +52,11 @@
                                     <CheckBox Style="{StaticResource ModernCheckBoxStyle}"
                                               IsChecked="{Binding IsBrowserSelected, Mode=TwoWay}"
                                               VerticalAlignment="Center" Margin="0,0,8,0" />
-                                    <Border Grid.Column="1" Width="34" Height="34" CornerRadius="8" Background="#2438BDF8">
+                                    <Border Grid.Column="1" Width="34" Height="34" CornerRadius="8" Background="{DynamicResource BrushBlueDim}">
                                         <Grid>
                                             <Image Source="{Binding Icon}" Width="22" Height="22"
                                                    Visibility="{Binding HasIcon, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                            <Path Data="{StaticResource IconCategoryBrowsers}" Fill="#38BDF8" Width="17" Height="17" Stretch="Uniform"
+                                            <Path Data="{StaticResource IconCategoryBrowsers}" Fill="{DynamicResource BrushCyanSoft}" Width="17" Height="17" Stretch="Uniform"
                                                   Visibility="{Binding HasIcon, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}" />
                                         </Grid>
                                     </Border>
@@ -72,11 +72,11 @@
                                         <TextBlock Text="{Binding StateDisplayName}" FontSize="10" FontWeight="SemiBold"
                                                    Foreground="{Binding StateAccentHex, Converter={StaticResource HexToBrushConverter}}" />
                                     </Border>
-                                    <Border CornerRadius="5" Padding="6,2" Margin="0,0,5,3" Background="#2006B6D4"
+                                    <Border CornerRadius="5" Padding="6,2" Margin="0,0,5,3" Background="{DynamicResource BrushCyanDim}"
                                             Visibility="{Binding HasPortable, Converter={StaticResource BoolToVisibilityConverter}}">
                                         <TextBlock Text="Портативная ✓" FontSize="9.5" Foreground="{DynamicResource BrushCyanSoft}" FontWeight="SemiBold" />
                                     </Border>
-                                    <Border CornerRadius="5" Padding="6,2" Margin="0,0,0,3" Background="#207C3AED"
+                                    <Border CornerRadius="5" Padding="6,2" Margin="0,0,0,3" Background="{DynamicResource BrushPurpleDim}"
                                             Visibility="{Binding HasInstaller, Converter={StaticResource BoolToVisibilityConverter}}">
                                         <TextBlock Text="Установщик ✓" FontSize="9.5" Foreground="{DynamicResource BrushPurpleSoft}" FontWeight="SemiBold" />
                                     </Border>
@@ -85,7 +85,7 @@
                                 <TextBlock Text="{Binding DisplayDescription}" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}"
                                            TextWrapping="Wrap" Height="32" Margin="0,0,0,4" />
 
-                                <TextBlock Text="{Binding VersionInfoText}" FontSize="10.5" Foreground="#93C5FD" Margin="0,0,0,8"
+                                <TextBlock Text="{Binding VersionInfoText}" FontSize="10.5" Foreground="{DynamicResource BrushBlueSoft}" Margin="0,0,0,8"
                                            Visibility="{Binding HasVersionInfo, Converter={StaticResource BoolToVisibilityConverter}}" />
 
                                 <Grid>
@@ -123,26 +123,26 @@
             <ItemsControl ItemsSource="{Binding SystemBrowsers}" Margin="0,0,0,22">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Style="{StaticResource StatCardBorderStyle}" BorderBrush="#3310B981" Margin="0,0,0,8">
+                        <Border Style="{StaticResource StatCardBorderStyle}" BorderBrush="{DynamicResource BrushSuccessDim}" Margin="0,0,0,8">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="40" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <Border Width="38" Height="38" CornerRadius="9" Background="#2410B981">
+                                <Border Width="38" Height="38" CornerRadius="9" Background="{DynamicResource BrushSuccessDim}">
                                     <Grid>
                                         <Image Source="{Binding Icon}" Width="24" Height="24"
                                                Visibility="{Binding HasIcon, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                        <Path Data="{StaticResource IconCategoryBrowsers}" Fill="#34D399" Width="18" Height="18" Stretch="Uniform"
+                                        <Path Data="{StaticResource IconCategoryBrowsers}" Fill="{DynamicResource BrushSuccess}" Width="18" Height="18" Stretch="Uniform"
                                               Visibility="{Binding HasIcon, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}" />
                                     </Grid>
                                 </Border>
                                 <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
-                                        <Border CornerRadius="4" Padding="6,1" Margin="8,0,0,0" Background="#2410B981">
-                                            <TextBlock Text="Системная" FontSize="9.5" FontWeight="Bold" Foreground="#34D399" />
+                                        <Border CornerRadius="4" Padding="6,1" Margin="8,0,0,0" Background="{DynamicResource BrushSuccessDim}">
+                                            <TextBlock Text="Системная" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource BrushSuccess}" />
                                         </Border>
                                         <Border CornerRadius="4" Padding="6,1" Margin="6,0,0,0"
                                                 Background="{Binding StateBgHex, Converter={StaticResource HexToBrushConverter}}">
@@ -151,7 +151,7 @@
                                         </Border>
                                     </StackPanel>
                                     <TextBlock Text="{Binding DisplayDescription}" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" Margin="0,2,0,0" />
-                                    <TextBlock Text="{Binding VersionInfoText}" FontSize="10.5" Foreground="#6EE7B7"
+                                    <TextBlock Text="{Binding VersionInfoText}" FontSize="10.5" Foreground="{DynamicResource BrushSuccess}"
                                                Visibility="{Binding HasVersionInfo, Converter={StaticResource BoolToVisibilityConverter}}" />
                                 </StackPanel>
                                 <Button Grid.Column="2" Style="{StaticResource CyanButtonStyle}" Padding="14,7" FontSize="12"
@@ -165,7 +165,7 @@
             </ItemsControl>
 
             <!-- Separate Search Engines Subsection (NOT browsers!) -->
-            <Border Style="{StaticResource StatCardBorderStyle}" BorderBrush="#3360A5FA">
+            <Border Style="{StaticResource StatCardBorderStyle}" BorderBrush="{DynamicResource BrushBlueDim}">
                 <StackPanel>
                     <Grid Margin="0,0,0,12">
                         <StackPanel>

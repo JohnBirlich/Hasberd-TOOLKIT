@@ -93,7 +93,7 @@
                                         <!-- Grouped Candidate Main-EXE selector for Package / multi-EXE folders -->
                                         <StackPanel Orientation="Horizontal" Margin="28,6,0,0"
                                                     Visibility="{Binding HasMultipleExecutables, Converter={StaticResource BoolToVisibilityConverter}}">
-                                            <TextBlock Text="{Binding MultipleExeHint}" FontSize="10.5" Foreground="#22D3EE" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <TextBlock Text="{Binding MultipleExeHint}" FontSize="10.5" Foreground="{DynamicResource BrushCyanSoft}" VerticalAlignment="Center" Margin="0,0,8,0" />
                                             <ComboBox Width="380" Style="{StaticResource ModernComboBoxStyle}" FontSize="10.5"
                                                       ItemsSource="{Binding CandidateExecutables}"
                                                       SelectedItem="{Binding SelectedExecutable, Mode=TwoWay}"

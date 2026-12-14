@@ -5,6 +5,7 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using LumaToolKit.Core.Models;
 using LumaToolKit.Native;
+using LumaToolKit.Services;
 using LumaToolKit.ViewModels;
 
 namespace LumaToolKit.Views;
@@ -60,12 +61,10 @@ public partial class MainWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        // Apply theme-appropriate DWM frame/backdrop (startup ThemeService.Apply may run before HWND exists).
-        bool isMacLight = string.Equals(_viewModel.CurrentSettings.Theme, "MacOS", StringComparison.OrdinalIgnoreCase);
-        if (isMacLight)
-            WindowBackdropHelper.Apply(this, true);
-        else
-            WindowDwmHelper.ApplyModernDarkFrame(this);
+        // ThemeService owns the backdrop lifecycle; re-apply after HWND creation so DWM
+        // failures/unsupported versions always retain the WPF material fallback.
+        string theme = _viewModel.CurrentSettings.Theme;
+        ThemeService.Apply(theme);
 
         IntPtr hwnd = new WindowInteropHelper(this).Handle;
         _hwndSource = HwndSource.FromHwnd(hwnd);

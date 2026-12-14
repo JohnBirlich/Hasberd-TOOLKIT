@@ -24,7 +24,7 @@
                 <ColumnDefinition Width="48" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Border Width="44" Height="44" CornerRadius="10" Background="#247C3AED" VerticalAlignment="Center">
+            <Border Width="44" Height="44" CornerRadius="10" Background="{DynamicResource BrushPurpleDim}" VerticalAlignment="Center">
                 <Grid>
                     <Image Source="{Binding PreviewIcon}" Width="30" Height="30"
                            Visibility="{Binding HasPreviewIcon, Converter={StaticResource BoolToVisibilityConverter}}" />
@@ -132,10 +132,10 @@
                 <TextBlock Text="{Binding FileStatusText}" FontSize="10.5" Margin="0,0,0,8" TextWrapping="Wrap">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
-                            <Setter Property="Foreground" Value="#FBBF24" />
+                            <Setter Property="Foreground" Value="{DynamicResource BrushWarning}" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding FileExists}" Value="True">
-                                    <Setter Property="Foreground" Value="#34D399" />
+                                    <Setter Property="Foreground" Value="{DynamicResource BrushSuccess}" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -246,9 +246,9 @@
                     </StackPanel>
                 </Border>
 
-                <Border Margin="0,8,0,0" Padding="10,7" CornerRadius="7" Background="#2AEF4444" BorderBrush="#66EF4444" BorderThickness="1"
+                <Border Margin="0,8,0,0" Padding="10,7" CornerRadius="7" Background="{DynamicResource BrushDangerDim}" BorderBrush="{DynamicResource BrushDangerDim}" BorderThickness="1"
                         Visibility="{Binding HasValidationError, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <TextBlock Text="{Binding ValidationError}" Foreground="#FECACA" FontSize="11.5" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding ValidationError}" Foreground="{DynamicResource BrushDangerSoft}" FontSize="11.5" TextWrapping="Wrap" />
                 </Border>
             </StackPanel>
         </ScrollViewer>

@@ -17,13 +17,13 @@
                     </StackPanel>
 
                     <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border CornerRadius="6" Padding="8,3" Margin="0,0,6,0" Background="#2210B981">
-                            <TextBlock Text="{Binding QueueSucceededCount, StringFormat='Успешно: {0}'}" Foreground="#34D399" FontSize="11" FontWeight="SemiBold" />
+                        <Border CornerRadius="6" Padding="8,3" Margin="0,0,6,0" Background="{DynamicResource BrushSuccessDim}">
+                            <TextBlock Text="{Binding QueueSucceededCount, StringFormat='Успешно: {0}'}" Foreground="{DynamicResource BrushSuccess}" FontSize="11" FontWeight="SemiBold" />
                         </Border>
-                        <Border CornerRadius="6" Padding="8,3" Margin="0,0,6,0" Background="#24EF4444">
-                            <TextBlock Text="{Binding QueueFailedCount, StringFormat='Ошибок: {0}'}" Foreground="#F87171" FontSize="11" FontWeight="SemiBold" />
+                        <Border CornerRadius="6" Padding="8,3" Margin="0,0,6,0" Background="{DynamicResource BrushDangerDim}">
+                            <TextBlock Text="{Binding QueueFailedCount, StringFormat='Ошибок: {0}'}" Foreground="{DynamicResource BrushDangerSoft}" FontSize="11" FontWeight="SemiBold" />
                         </Border>
-                        <Border CornerRadius="6" Padding="8,3" Background="#2264748B">
+                        <Border CornerRadius="6" Padding="8,3" Background="{DynamicResource BrushNeutralDim}">
                             <TextBlock Text="{Binding QueueSkippedCount, StringFormat='Пропущено: {0}'}" Foreground="{DynamicResource BrushTextSecondary}" FontSize="11" FontWeight="SemiBold" />
                         </Border>
                     </StackPanel>

@@ -25,7 +25,7 @@
                 <TextBlock Text="Инструкция: как добавить свои приложения"
                            FontFamily="{StaticResource AppDisplayFontFamily}"
                            FontSize="19" FontWeight="Bold" />
-                <TextBlock x:Name="ActiveRootText" FontSize="11.5" Foreground="#22D3EE" Margin="0,2,0,0" />
+                <TextBlock x:Name="ActiveRootText" FontSize="11.5" Foreground="{DynamicResource BrushCyanSoft}" Margin="0,2,0,0" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="11.5" Margin="0,0,6,0"
@@ -40,7 +40,7 @@
             <TabControl.Resources>
                 <Style TargetType="TabItem">
                     <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}" />
-                    <Setter Property="Background" Value="#141926" />
+                    <Setter Property="Background" Value="{DynamicResource BrushSurface}" />
                     <Setter Property="Padding" Value="14,7" />
                     <Setter Property="FontSize" Value="12" />
                     <Setter Property="FontWeight" Value="SemiBold" />
@@ -53,8 +53,8 @@
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsSelected" Value="True">
-                                        <Setter TargetName="Bd" Property="Background" Value="#247C3AED" />
-                                        <Setter TargetName="Bd" Property="BorderBrush" Value="#8B5CF6" />
+                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrushPurpleDim}" />
+                                        <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrushPurpleSoft}" />
                                         <Setter Property="Foreground" Value="White" />
                                     </Trigger>
                                 </ControlTemplate.Triggers>
@@ -68,7 +68,7 @@
             <TabItem Header="Пошаговая инструкция">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,16">
                     <StackPanel>
-                        <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,12" BorderBrush="#448B5CF6">
+                        <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,12" BorderBrush="{DynamicResource BrushPurpleDim}">
                             <StackPanel>
                                 <TextBlock Text="Правило размещения файлов" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6" />
                                 <Border Background="{DynamicResource BrushBgDeep}" CornerRadius="6" Padding="10,7" Margin="0,0,0,8">
@@ -76,19 +76,19 @@
                                                FontFamily="{StaticResource AppMonoFontFamily}" FontSize="12" Foreground="{DynamicResource BrushPurpleSoft}" />
                                 </Border>
                                 <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource BrushTextSecondary}" LineHeight="19">
-                                    <Run Text="• " Foreground="#8B5CF6" FontWeight="Bold" /><Run Text="Единая папка: " FontWeight="SemiBold" />
+                                    <Run Text="• " Foreground="{DynamicResource BrushPurpleSoft}" FontWeight="Bold" /><Run Text="Единая папка: " FontWeight="SemiBold" />
                                     <Run Text="все программы лежат в одной общей папке Programs (без отдельных физических папок профилей). Профили настраиваются внутри приложения и используют общий каталог." />
                                     <LineBreak />
-                                    <Run Text="• " Foreground="#22D3EE" FontWeight="Bold" /><Run Text="Категория: " FontWeight="SemiBold" />
+                                    <Run Text="• " Foreground="{DynamicResource BrushCyanSoft}" FontWeight="Bold" /><Run Text="Категория: " FontWeight="SemiBold" />
                                     <Run Text="Browsers, Utilities, Network, Development, Diagnostics, Archives, Multimedia, Other." />
                                     <LineBreak />
-                                    <Run Text="• " Foreground="#34D399" FontWeight="Bold" /><Run Text="Portable\ — " FontWeight="SemiBold" />
+                                    <Run Text="• " Foreground="{DynamicResource BrushSuccess}" FontWeight="Bold" /><Run Text="Portable\ — " FontWeight="SemiBold" />
                                     <Run Text="портативная программа, запускается прямо с USB/диска со своим WorkingDirectory." />
                                     <LineBreak />
                                     <Run Text="• " Foreground="{DynamicResource BrushPurpleSoft}" FontWeight="Bold" /><Run Text="Installer\ — " FontWeight="SemiBold" />
                                     <Run Text="установщик .exe / .msi. Например, Steam НЕ имеет официальной Portable-версии — кладите SteamSetup.exe в Other\Steam\Installer\!" />
                                     <LineBreak />
-                                    <Run Text="• " Foreground="#60A5FA" FontWeight="Bold" /><Run Text="Package\ — " FontWeight="SemiBold" />
+                                    <Run Text="• " Foreground="{DynamicResource BrushBlueSoft}" FontWeight="Bold" /><Run Text="Package\ — " FontWeight="SemiBold" />
                                     <Run Text="комплектная папка со множеством DLL/конфигов (Office Pro Plus, DDU, Total Commander, Revo Uninstaller Pro). Копируйте целиком!" />
                                 </TextBlock>
                             </StackPanel>
@@ -97,7 +97,7 @@
                         <UniformGrid Columns="3" Margin="-5,0,-5,12">
                             <Border Style="{StaticResource StatCardBorderStyle}" Margin="5,0">
                                 <StackPanel>
-                                    <TextBlock Text="СПОСОБ 1 · СКАНЕР" FontSize="10" FontWeight="Bold" Foreground="#22D3EE" Margin="0,0,0,4" />
+                                    <TextBlock Text="СПОСОБ 1 · СКАНЕР" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource BrushCyanSoft}" Margin="0,0,0,4" />
                                     <TextBlock Text="Папка + автосканер" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,6" />
                                     <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" LineHeight="18"
                                                Text="1. Создайте папку, например Programs\Utilities\MyTool\Portable\&#x0a;2. Положите туда MyTool.exe (и DLL).&#x0a;3. Нажмите «Сканировать USB» в левом меню.&#x0a;4. Сканер определит категорию и тип. Отметьте и добавьте." />
@@ -115,7 +115,7 @@
 
                             <Border Style="{StaticResource StatCardBorderStyle}" Margin="5,0">
                                 <StackPanel>
-                                    <TextBlock Text="СПОСОБ 3 · ИНТЕРНЕТ" FontSize="10" FontWeight="Bold" Foreground="#34D399" Margin="0,0,0,4" />
+                                    <TextBlock Text="СПОСОБ 3 · ИНТЕРНЕТ" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource BrushSuccess}" Margin="0,0,0,4" />
                                     <TextBlock Text="Поиск и загрузка из сети" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,6" />
                                     <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" LineHeight="18"
                                                Text="1. Откройте «Источники (sources)».&#x0a;2. Введите название программы или Winget ID (например 7zip.7zip, Valve.Steam) либо owner/repo на GitHub.&#x0a;3. Нажмите «Найти релиз» → подтвердите загрузку (с проверкой SHA-256 и подписи)." />
@@ -123,7 +123,7 @@
                             </Border>
                         </UniformGrid>
 
-                        <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,12" BorderBrush="#4422D3EE">
+                        <Border Style="{StaticResource StatCardBorderStyle}" Margin="0,0,0,12" BorderBrush="{DynamicResource BrushCyanDim}">
                             <StackPanel>
                                 <TextBlock Text="Автопроверка USB-дисков" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,5" />
                                 <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource BrushTextSecondary}" LineHeight="18"
@@ -131,9 +131,9 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource StatCardBorderStyle}" BorderBrush="#44F59E0B">
+                        <Border Style="{StaticResource StatCardBorderStyle}" BorderBrush="{DynamicResource BrushWarningDim}">
                             <StackPanel>
-                                <TextBlock Text="Пример для приложений без Portable-версии (Steam)" FontSize="13" FontWeight="SemiBold" Foreground="#FDE68A" Margin="0,0,0,4" />
+                                <TextBlock Text="Пример для приложений без Portable-версии (Steam)" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushWarning}" Margin="0,0,0,4" />
                                 <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource BrushTextSecondary}" LineHeight="18"
                                            Text="Steam, Google Chrome, VS Code, WinRAR, qBittorrent и часть других программ не имеют официальной Portable-версии. В разделе «Источники (sources)» они отмечены бейджем «Только Installer (нет Portable)». Кнопка «Найти в сети» загрузит официальный SteamSetup.exe (с SHA-256 из Microsoft winget-pkgs или официального CDN Valve) прямо в Programs\Other\Steam\Installer\SteamSetup.exe." />
                             </StackPanel>
@@ -167,11 +167,11 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Text="{Binding DisplayName}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                            <Border Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="4" Padding="6,1" Background="#247C3AED">
+                                            <Border Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="4" Padding="6,1" Background="{DynamicResource BrushPurpleDim}">
                                                 <TextBlock Text="{Binding StorageSubfolder}" FontSize="10" Foreground="{DynamicResource BrushPurpleSoft}" FontWeight="SemiBold" />
                                             </Border>
                                             <TextBlock Grid.Column="2" Text="{Binding ExampleWindowsPath}" FontFamily="{StaticResource AppMonoFontFamily}"
-                                                       FontSize="10.5" Foreground="#93C5FD" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="6,0" />
+                                                       FontSize="10.5" Foreground="{DynamicResource BrushBlueSoft}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="6,0" />
                                             <Button Grid.Column="3" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" FontSize="10.5"
                                                     Tag="{Binding ExampleWindowsPath}" Click="OnCopyPathClick" Content="Копировать" />
                                         </Grid>
@@ -193,7 +193,7 @@
         </TabControl>
 
         <Grid Grid.Row="2" Margin="0,12,0,0">
-            <TextBlock x:Name="FeedbackText" FontSize="11.5" Foreground="#34D399" VerticalAlignment="Center"
+            <TextBlock x:Name="FeedbackText" FontSize="11.5" Foreground="{DynamicResource BrushSuccess}" VerticalAlignment="Center"
                        Text="Файл Programs\HOW_TO_ADD_APPS.txt создаётся автоматически при проверке дисков (существующий файл не перезаписывается)." />
             <Button HorizontalAlignment="Right" Style="{StaticResource PrimaryButtonStyle}" Content="Закрыть" Padding="18,7"
                     IsDefault="True" Click="OnCloseClick" />

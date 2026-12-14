@@ -52,7 +52,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Border Width="38" Height="38" CornerRadius="9" Background="#223B82F6" Margin="0,0,12,0">
+                    <Border Width="38" Height="38" CornerRadius="9" Background="{DynamicResource BrushBlueDim}" Margin="0,0,12,0">
                         <Path Data="{StaticResource IconLog}"
                               Fill="{DynamicResource BrushBlueSoft}"
                               Stretch="Uniform"
@@ -115,7 +115,7 @@
                                 <Style TargetType="Button" BasedOn="{StaticResource LevelPillButtonStyle}">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsFilterAll}" Value="True">
-                                            <Setter Property="Background" Value="#337C3AED" />
+                                            <Setter Property="Background" Value="{DynamicResource BrushPurpleDim}" />
                                             <Setter Property="BorderBrush" Value="{DynamicResource BrushPurpleHover}" />
                                             <Setter Property="Foreground" Value="#FFFFFF" />
                                         </DataTrigger>
@@ -129,9 +129,9 @@
                                 <Style TargetType="Button" BasedOn="{StaticResource LevelPillButtonStyle}">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsFilterError}" Value="True">
-                                            <Setter Property="Background" Value="#33EF4444" />
+                                            <Setter Property="Background" Value="{DynamicResource BrushDangerDim}" />
                                             <Setter Property="BorderBrush" Value="{DynamicResource BrushDangerSoft}" />
-                                            <Setter Property="Foreground" Value="#FCA5A5" />
+                                            <Setter Property="Foreground" Value="{DynamicResource BrushDangerSoft}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -143,9 +143,9 @@
                                 <Style TargetType="Button" BasedOn="{StaticResource LevelPillButtonStyle}">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsFilterWarning}" Value="True">
-                                            <Setter Property="Background" Value="#33F59E0B" />
+                                            <Setter Property="Background" Value="{DynamicResource BrushWarningDim}" />
                                             <Setter Property="BorderBrush" Value="{DynamicResource BrushWarningSoft}" />
-                                            <Setter Property="Foreground" Value="#FDE68A" />
+                                            <Setter Property="Foreground" Value="{DynamicResource BrushWarning}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -158,9 +158,9 @@
                                 <Style TargetType="Button" BasedOn="{StaticResource LevelPillButtonStyle}">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsFilterInfo}" Value="True">
-                                            <Setter Property="Background" Value="#3306B6D4" />
+                                            <Setter Property="Background" Value="{DynamicResource BrushCyanDim}" />
                                             <Setter Property="BorderBrush" Value="{DynamicResource BrushCyanSoft}" />
-                                            <Setter Property="Foreground" Value="#A5F3FC" />
+                                            <Setter Property="Foreground" Value="{DynamicResource BrushCyanSoft}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -217,8 +217,8 @@
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="RowBorder" Property="Background" Value="#171D2D" />
-                                                <Setter TargetName="RowBorder" Property="BorderBrush" Value="#2D3650" />
+                                                <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                                                <Setter TargetName="RowBorder" Property="BorderBrush" Value="{DynamicResource BrushBorderDefault}" />
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -277,7 +277,7 @@
                             VerticalAlignment="Center"
                             Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibilityConverter}}">
                     <Path Data="{StaticResource IconLog}"
-                          Fill="#323C56"
+                          Fill="{DynamicResource BrushTextMuted}"
                           Stretch="Uniform"
                           Width="36"
                           Height="36"
