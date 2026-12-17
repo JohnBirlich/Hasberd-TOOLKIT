@@ -129,6 +129,38 @@ public sealed class InstallationQueueService : IInstallationQueueService
                     continue;
                 }
 
+                // The built-in runtime package must use the exact same pinned validation
+                // as the dedicated page, never the ordinary optional unsigned-file gate.
+                if (VcRuntimesService.IsDedicatedRuntime(item.Entry))
+                {
+                    item.Status = InstallItemStatus.Running;
+                    item.StartedAt = DateTime.Now;
+                    item.StatusMessage = "Проверка целостности комплекта Visual C++ Runtimes...";
+                    onItemUpdated?.Invoke(item);
+                    ReportProgress(progress, i, total, succeeded, failed, skipped, item, isRunning: true);
+
+                    var runtimes = new VcRuntimesService(_paths, _runner, this, _logger);
+                    var runtimeResult = await runtimes.RunInstallAllAsync(item.RunAsAdmin, item.ProfileKey).ConfigureAwait(false);
+                    item.CompletedAt = DateTime.Now;
+                    item.ExitCode = runtimeResult.ExitCode;
+                    item.StatusMessage = runtimeResult.Summary;
+                    item.AppliedArguments = runtimeResult.Arguments;
+                    item.Status = runtimeResult.VerificationBlocked ? InstallItemStatus.BlockedSecurity
+                        : runtimeResult.CancelledByUser ? InstallItemStatus.CancelledByUser
+                        : runtimeResult.ExitCode is 3010 or 1641 && runtimeResult.Succeeded ? InstallItemStatus.SucceededRebootRequired
+                        : runtimeResult.Succeeded ? InstallItemStatus.Succeeded
+                        : runtimeResult.ProcessStarted && runtimeResult.ExitCode is null ? InstallItemStatus.LaunchedUnverified
+                        : InstallItemStatus.Failed;
+                    if (runtimeResult.Succeeded) succeeded++;
+                    else if (item.Status is InstallItemStatus.CancelledByUser or InstallItemStatus.LaunchedUnverified) skipped++;
+                    else failed++;
+                    if (runtimeResult.VerificationBlocked)
+                        RecordItemHistory(item, "BlockedSecurity");
+                    onItemUpdated?.Invoke(item);
+                    ReportProgress(progress, i + 1, total, succeeded, failed, skipped, item, isRunning: true);
+                    continue;
+                }
+
                 if (item.Entry.ParsedProgramType == ProgramType.Portable &&
                     TryResolvePortableSource(item.Entry, out string? portableSource))
                 {
@@ -161,6 +193,8 @@ public sealed class InstallationQueueService : IInstallationQueueService
                 }
 
                 string? exePath = ResolveExecutable(item);
+                bool resolvedByDownload = false;
+                string? downloadedExecutableHash = null;
                 if ((string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath)) &&
                     options.DownloadMissingFromOfficialSources &&
                     _missingDownloader is not null)
@@ -186,17 +220,17 @@ public sealed class InstallationQueueService : IInstallationQueueService
                         new BatchDownloadOptions(AutoExtractPortableZips: options.AutoExtractPortableZips),
                         dlProg).ConfigureAwait(false);
 
-                    if (dlRes.IsSuccess && !string.IsNullOrWhiteSpace(dlRes.ResolvedExecutablePath) && File.Exists(dlRes.ResolvedExecutablePath))
+                    if (dlRes.IsSuccess && !string.IsNullOrWhiteSpace(dlRes.ResolvedExecutablePath) &&
+                        !FileVerificationService.IsArchiveContainer(dlRes.ResolvedExecutablePath) &&
+                        File.Exists(dlRes.ResolvedExecutablePath))
                     {
                         exePath = dlRes.ResolvedExecutablePath;
                         if (!string.IsNullOrWhiteSpace(exePath))
                         {
                             ApplyVariantMetadataForResolvedPath(item, exePath);
                         }
-                        if (!string.IsNullOrWhiteSpace(dlRes.ExpectedSha256))
-                        {
-                            item.ExpectedSha256 = dlRes.ExpectedSha256;
-                        }
+                        resolvedByDownload = dlRes.Status == BatchDownloadItemStatus.Downloaded;
+                        downloadedExecutableHash = dlRes.ExpectedSha256;
                         item.VerificationResult = dlRes.Verification;
                         item.StatusMessage = $"Загружено ({dlRes.SourceUsed}) — проверка безопасности перед запуском...";
                         onItemUpdated?.Invoke(item);
@@ -215,6 +249,7 @@ public sealed class InstallationQueueService : IInstallationQueueService
                             BatchDownloadItemStatus.BlockedSecurity => $"Заблокировано проверкой безопасности — {dlRes.Message}",
                             BatchDownloadItemStatus.SkippedUserFile => "Пользовательский файл отсутствует на флешке — пропущено",
                             BatchDownloadItemStatus.ManualWebsiteRequired => "Нет прямой ссылки (требуется ручная загрузка с оф. сайта) — пропущено",
+                            BatchDownloadItemStatus.Downloaded => "Скачан архив, но установщик не распакован или не найден — пропущено",
                             _ => $"Не удалось скачать с оф. сайта — переход к следующему ({dlRes.Message})"
                         };
                         item.CompletedAt = DateTime.Now;
@@ -258,9 +293,13 @@ public sealed class InstallationQueueService : IInstallationQueueService
                     onItemUpdated?.Invoke(item);
 
                     SourceEntry? itemSource = _sourceLookup?.Invoke(item.Entry.EffectiveSourceId);
-                    string? expectedSha = !string.IsNullOrWhiteSpace(item.ExpectedSha256)
-                        ? item.ExpectedSha256
-                        : (!string.IsNullOrWhiteSpace(item.Entry.Sha256) ? item.Entry.Sha256 : itemSource?.Sha256);
+                    // A completed download already resolved its digest scope. Do not
+                    // fall back to archive metadata when launching an extracted executable.
+                    string? expectedSha = resolvedByDownload
+                        ? downloadedExecutableHash
+                        : (!string.IsNullOrWhiteSpace(item.ExpectedSha256)
+                            ? item.ExpectedSha256
+                            : (!string.IsNullOrWhiteSpace(item.Entry.Sha256) ? item.Entry.Sha256 : itemSource?.Sha256));
                     string? expectedPublisher = itemSource?.Publisher;
 
                     FileVerificationResult verification;

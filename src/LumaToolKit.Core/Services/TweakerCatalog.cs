@@ -12,6 +12,7 @@ public static class TweakerCatalog
     public static IReadOnlyList<TweakerCategoryDefinition> Categories { get; } = new List<TweakerCategoryDefinition>
     {
         new() { Id = "privacy",   Name = "Приватность и рекомендации",        Hint = "Реклама, советы, телеметрия, разрешения приложений",            DefaultScope = TweakerProfileScope.Common },
+        new() { Id = "context",   Name = "Контекстное меню",                   Hint = "Меню рабочего стола и Проводника",                              DefaultScope = TweakerProfileScope.Common },
         new() { Id = "explorer",  Name = "Проводник и интерфейс",             Hint = "Проводник, панель задач, внешний вид, меню",                    DefaultScope = TweakerProfileScope.Common },
         new() { Id = "gaming",    Name = "Игры и производительность",         Hint = "Game Mode, Game DVR, визуальные эффекты, мышь",                 DefaultScope = TweakerProfileScope.Common },
         new() { Id = "system",    Name = "Система, питание и службы",         Hint = "Службы, питание, накопители, поиск",                            DefaultScope = TweakerProfileScope.Advanced },
@@ -65,6 +66,28 @@ public static class TweakerCatalog
 
     public static IReadOnlyList<TweakerDefinition> Tweaks { get; } = Build();
 
+    public static bool IsBuildSupported(TweakerDefinition tweak, int build)
+        => build >= (tweak.MinimumBuild ?? 10240) && (tweak.Id switch
+        {
+            "news_interests" => build < 22000,
+            // This changes the old taskbar control, not the standalone Copilot app.
+            "copilot_button" => build < 26100,
+            // The Chat taskbar integration was retired in the Windows 11 23H2 baseline.
+            "windows_chat_icon" => build < 22631,
+            _ => true
+        });
+
+    public static string DisplaySection(TweakerDefinition tweak) => tweak.CategoryId switch
+    {
+        "privacy" or "qwik_privacy" => "privacy",
+        "explorer" => "appearance",
+        "context" => "context",
+        "qwik_perf" when tweak.Id is "windows_chat_icon" or "widgets_policy" or "lockscreen_policy" or "verbose_logon_bg"
+            => "appearance",
+        "dangerous" => "dangerous",
+        _ => "system"
+    };
+
     private static IReadOnlyList<TweakerDefinition> Build()
     {
         var list = new List<TweakerDefinition>();
@@ -87,7 +110,7 @@ public static class TweakerCatalog
             DRemove(@"HKCU:\Software\Policies\Microsoft\Windows\Explorer","DisableSearchBoxSuggestions",1)));
         list.Add(Reg("consumer_features","Отключить потребительские приложения Microsoft","Уменьшает автоматические рекомендации и установку промо-приложений","privacy",TweakerProfileScope.Common,false,true,false,null,
             DRemove(@"HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent","DisableWindowsConsumerFeatures",1)));
-        list.Add(Reg("news_interests","Панель задач: отключить «Новости и интересы»","Скрывает ленту Windows 10; применяется политикой для компьютера","privacy",TweakerProfileScope.Common,false,true,false,null,
+        list.Add(Reg("news_interests","Панель задач: отключить «Новости и интересы»","Скрывает ленту Windows 10; применяется политикой для компьютера","privacy",TweakerProfileScope.Common,false,true,false,19041,
             DRemove(@"HKLM:\SOFTWARE\Policies\Microsoft\Windows\Dsh","AllowNewsAndInterests",0)));
         list.Add(Reg("lockscreen_tips","Отключить советы Windows на экране блокировки","Выключает контент Spotlight-подсказок на экране блокировки","privacy",TweakerProfileScope.Common,false,true,false,null,
             D(@"HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager","RotatingLockScreenEnabled",0,1),
@@ -109,7 +132,7 @@ public static class TweakerCatalog
             DRestoreSet(@"HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced","Start_TrackProgs",0,1)));
         list.Add(Reg("feedback_frequency","Снизить частоту запросов обратной связи","Ограничивает системные запросы Windows на отправку отзывов","privacy",TweakerProfileScope.Common,false,true,false,null,
             DRestoreRemove(@"HKCU:\Software\Microsoft\Siuf\Rules","NumberOfSIUFInPeriod",0)));
-        list.Add(Reg("copilot_button","Windows 11: скрыть кнопку Copilot","Доступно только на Windows 11; скрывает кнопку на панели задач","privacy",TweakerProfileScope.Common,false,true,false,22000,
+        list.Add(Reg("copilot_button","Windows 11: скрыть кнопку Copilot","Доступно только на Windows 11; скрывает кнопку на панели задач","privacy",TweakerProfileScope.Common,false,true,false,22621,
             DRestoreSet(@"HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced","ShowCopilotButton",0,1)));
         list.Add(Reg("windows_tips_softlanding","Отключить советы и предложения Windows","Убирает всплывающие советы в Settings и меню Пуск","privacy",TweakerProfileScope.Common,true,false,false,null,
             DRestoreSet(@"HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager","SoftLandingEnabled",0,1)));
@@ -147,11 +170,11 @@ public static class TweakerCatalog
             DRestoreSet(@"HKCU:\Software\Microsoft\Windows\CurrentVersion\SearchSettings","IsDynamicSearchBoxEnabled",0,1)));
         list.Add(Reg("verbose_logon","Подробный статус входа и завершения работы","Показывает системные этапы; не ускоряет запуск","explorer",TweakerProfileScope.Advanced,true,false,false,null,
             DRestoreRemove(@"HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System","VerboseStatus",1)));
-        list.Add(Reg("explorer_compact_mode","Проводник Windows 11: компактный режим","Уменьшает интервалы между элементами Проводника; Windows 11","explorer",TweakerProfileScope.Advanced,true,false,false,null,
+        list.Add(Reg("explorer_compact_mode","Проводник Windows 11: компактный режим","Уменьшает интервалы между элементами Проводника; Windows 11","explorer",TweakerProfileScope.Advanced,true,false,false,22000,
             DRestoreSet(@"HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced","UseCompactMode",1,0)));
-        list.Add(Reg("classic_context_menu","Windows 11: классическое контекстное меню Проводника","Возвращает расширенное меню правой кнопки; перезапусти Проводник","explorer",TweakerProfileScope.Advanced,true,false,false,null,
+        list.Add(Reg("classic_context_menu","Windows 11: классическое контекстное меню Проводника","Возвращает расширенное меню правой кнопки; перезапусти Проводник","context",TweakerProfileScope.Advanced,true,false,false,22000,
             new RegistryTweakEntry { Path = @"HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32", Name = "", Kind = TweakerRegistryValueKind.String, OnValue = "", OffAction = TweakerOffAction.RestoreOriginalOrRemove, OffKind = TweakerRegistryValueKind.String }));
-        list.Add(Reg("snap_assist_flyout","Отключить Snap Layouts при наведении на разворот","Меняет поведение привязки окон в Windows 11; остальные способы Snap остаются","explorer",TweakerProfileScope.Advanced,true,false,false,null,
+        list.Add(Reg("snap_assist_flyout","Отключить Snap Layouts при наведении на разворот","Меняет поведение привязки окон в Windows 11; остальные способы Snap остаются","explorer",TweakerProfileScope.Advanced,true,false,false,22000,
             DRestoreSet(@"HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced","EnableSnapAssistFlyout",0,1)));
         list.Add(Reg("xbox_game_dvr","Игровая запись Xbox Game Bar / Game DVR","Выключает фоновую запись и захват клипов; саму Game Bar не удаляет","gaming",TweakerProfileScope.Common,false,true,false,null,
             D(@"HKCU:\System\GameConfigStore","GameDVR_Enabled",0,1),
@@ -186,9 +209,9 @@ public static class TweakerCatalog
             DRestoreSet(@"HKCU:\Software\Microsoft\Clipboard","EnableCloudClipboard",0,1)));
         list.Add(Reg("feedback_scheduled","Отключить подсказки Windows Feedback","Убирает запросы на отправку отзывов; диагностические журналы не очищает","qwik_privacy",TweakerProfileScope.Advanced,true,false,false,null,
             DRestoreRemove(@"HKCU:\Software\Microsoft\Siuf\Rules","PeriodInNanoSeconds",0)));
-        list.Add(Reg("windows_recall","Отключить Windows Recall (Windows 11, если доступно)","Политика Windows 11; не удаляет компонент и не затрагивает версии без Recall","qwik_privacy",TweakerProfileScope.Advanced,true,false,false,22000,
+        list.Add(Reg("windows_recall","Отключить Windows Recall (Windows 11, если доступно)","Политика Windows 11; не удаляет компонент и не затрагивает версии без Recall","qwik_privacy",TweakerProfileScope.Advanced,true,false,false,26100,
             DRestoreRemove(@"HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI","DisableAIDataAnalysis",1)));
-        list.Add(Reg("click_to_do","Отключить Click to Do (Windows 11, если доступно)","Политика ИИ-функции Windows 11; действие зависит от редакции и сборки","qwik_privacy",TweakerProfileScope.Advanced,true,false,false,22000,
+        list.Add(Reg("click_to_do","Отключить Click to Do (Windows 11, если доступно)","Политика ИИ-функции Windows 11; действие зависит от редакции и сборки","qwik_privacy",TweakerProfileScope.Advanced,true,false,false,26100,
             DRestoreRemove(@"HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI","DisableClickToDo",1)));
         list.Add(Reg("edge_usage_data","Отключить сбор Edge usage data через policy","Политики Microsoft Edge; применяются при установленном Edge и перезапуске браузера","qwik_privacy",TweakerProfileScope.Advanced,true,false,false,null,
             DRestoreRemove(@"HKLM:\SOFTWARE\Policies\Microsoft\Edge","MetricsReportingEnabled",0)));
@@ -203,7 +226,7 @@ public static class TweakerCatalog
             DRestoreRemove(@"HKLM:\SOFTWARE\Policies\Microsoft\Windows\Device Metadata","PreventDeviceMetadataFromNetwork",1)));
         list.Add(Reg("cpu_power_throttling","Отключить CPU Power Throttling","Повышает активность фоновых приложений и расход энергии; тепловое ограничение не меняет","qwik_perf",TweakerProfileScope.Advanced,true,false,false,null,
             DRestoreRemove(@"HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling","PowerThrottlingOff",1)));
-        list.Add(Reg("gpu_hags","Аппаратное планирование GPU (HAGS)","Windows 10 2004+ и поддерживаемый GPU; требует перезагрузки, результаты зависят от драйвера","qwik_perf",TweakerProfileScope.Advanced,true,false,true,null,
+        list.Add(Reg("gpu_hags","Аппаратное планирование GPU (HAGS)","Windows 10 2004+ и поддерживаемый GPU; требует перезагрузки, результаты зависят от драйвера","qwik_perf",TweakerProfileScope.Advanced,true,false,true,19041,
             DRestoreRemove(@"HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers","HwSchMode",2)));
         list.Add(Reg("dwm_mpo","Отключить MPO (Multi-Plane Overlay)","Диагностический обход мерцания/подёргивания на отдельных GPU; требует перезагрузки","qwik_perf",TweakerProfileScope.Advanced,true,false,true,null,
             DRestoreRemove(@"HKLM:\SOFTWARE\Microsoft\Windows\Dwm","OverlayTestMode",5)));
@@ -229,13 +252,13 @@ public static class TweakerCatalog
             DRestoreRemove(@"HKLM:\SOFTWARE\Policies\Microsoft\Edge","HubsSidebarEnabled",0),
             DRestoreRemove(@"HKLM:\SOFTWARE\Policies\Microsoft\Edge","DiscoverPageContextEnabled",0),
             DRestoreRemove(@"HKLM:\SOFTWARE\Policies\Microsoft\Edge","EdgeCopilotEnabled",0)));
-        list.Add(Reg("windows_chat_icon","Скрыть кнопку Chat на панели задач (Windows 10/11 build dependent)","Отключает только элемент UI; параметры политики могут не поддерживаться некоторыми сборками","qwik_perf",TweakerProfileScope.Advanced,true,false,false,null,
+        list.Add(Reg("windows_chat_icon","Скрыть кнопку Chat на панели задач (Windows 10/11 build dependent)","Отключает только элемент UI; параметры политики могут не поддерживаться некоторыми сборками","qwik_perf",TweakerProfileScope.Advanced,true,false,false,22000,
             DRestoreRemove(@"HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Chat","ChatIcon",3)));
         list.Add(Reg("wu_exclude_drivers","Windows Update: не получать драйверы вместе с quality updates","Обновления Windows остаются включены; драйверы нужно обновлять отдельно","qwik_perf",TweakerProfileScope.Advanced,true,false,false,null,
             DRestoreRemove(@"HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate","ExcludeWUDriversInQualityUpdate",1)));
         list.Add(Reg("wu_no_auto_reboot","Windows Update: не перезагружать автоматически при входе пользователя","Policy может игнорироваться отдельными версиями; Active Hours остаётся штатным способом","qwik_perf",TweakerProfileScope.Advanced,true,false,false,null,
             DRestoreRemove(@"HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU","NoAutoRebootWithLoggedOnUsers",1)));
-        list.Add(Reg("widgets_policy","Windows 11: отключить Widgets policy","Скрывает/ограничивает Widgets на поддерживаемых редакциях и сборках Windows 11","qwik_perf",TweakerProfileScope.Advanced,true,false,false,null,
+        list.Add(Reg("widgets_policy","Windows 11: отключить Widgets policy","Скрывает/ограничивает Widgets на поддерживаемых редакциях и сборках Windows 11","qwik_perf",TweakerProfileScope.Advanced,true,false,false,22000,
             DRestoreRemove(@"HKLM:\SOFTWARE\Policies\Microsoft\Dsh","AllowNewsAndInterests",0)));
         list.Add(Reg("lockscreen_policy","Отключить экран блокировки policy","На части редакций Windows 10/11 policy может игнорироваться","qwik_perf",TweakerProfileScope.Advanced,true,false,false,null,
             DRestoreRemove(@"HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization","NoLockScreen",1)));

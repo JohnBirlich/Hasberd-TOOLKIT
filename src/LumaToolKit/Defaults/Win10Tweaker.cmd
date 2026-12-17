@@ -1,292 +1,330 @@
 <# : batch
 @echo off
+setlocal
+set "LUMA_TWEAKER_FILE=%~f0"
 chcp 65001 >nul
-fltmc >nul 2>&1 || (powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "try { Start-Process -FilePath '%~f0' -Verb RunAs } catch { Write-Host $_ -ForegroundColor Red; Read-Host 'Enter для выхода' }" & exit /b)
 title Win10Tweaker
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$f='%~f0'; try { iex ([IO.File]::ReadAllText($f,[Text.Encoding]::UTF8)) } catch { Write-Host $_ -ForegroundColor Red; Read-Host 'Enter для выхода' }"
-exit /b
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -Command "try { $f = $env:LUMA_TWEAKER_FILE; $u = [Security.Principal.WindowsIdentity]::GetCurrent(); if (([Security.Principal.WindowsPrincipal]::new($u)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { & ([ScriptBlock]::Create([IO.File]::ReadAllText($f,[Text.Encoding]::UTF8))) } else { $b = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($f)); $q = [char]39; $c = 'try{if([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne '+$q+$u.User.Value+$q+'){throw '+$q+'Administrator and caller must be the same Windows account.'+$q+'};$f=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('+$q+$b+$q+'));& ([ScriptBlock]::Create([IO.File]::ReadAllText($f,[Text.Encoding]::UTF8)))}catch{Write-Host $_ -ForegroundColor Red;Read-Host Enter}' ; $x = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($c)); Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList '-NoLogo','-NoProfile','-EncodedCommand',$x -Verb RunAs } } catch { Write-Host $_ -ForegroundColor Red; Read-Host Enter; exit 1 }"
+exit /b %errorlevel%
 #>
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $ErrorActionPreference = 'Stop'
 $Host.UI.RawUI.WindowTitle = 'Win10Tweaker — настройки Windows 10'
 
-$script:BackupDir = Join-Path $env:LOCALAPPDATA 'Win10Tweaker'
-$script:BackupPath = Join-Path $script:BackupDir 'backup.json'
-$script:AdvancedStatePath = Join-Path $script:BackupDir 'advanced-state.json'
-$script:AdvancedState = @{}
-if (-not (Test-Path -LiteralPath $script:BackupDir)) {
-    New-Item -ItemType Directory -Path $script:BackupDir -Force | Out-Null
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+if (-not ([Security.Principal.WindowsPrincipal]::new($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw 'Резервному твикеру требуется запуск с правами администратора.'
 }
-if (Test-Path -LiteralPath $script:AdvancedStatePath) {
-    try {
-        $stateObj = Get-Content -LiteralPath $script:AdvancedStatePath -Raw -Encoding UTF8 | ConvertFrom-Json
-        foreach ($prop in $stateObj.PSObject.Properties) { $script:AdvancedState[$prop.Name] = $prop.Value }
-    } catch { Write-Host 'Не удалось прочитать advanced-state.json; опасные переключатели будут недоступны.' -ForegroundColor Red; Read-Host 'Enter' | Out-Null; exit 1 }
+$script:Machine = [string](Get-ItemPropertyValue -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Cryptography' -Name 'MachineGuid')
+if ([string]::IsNullOrWhiteSpace($script:Machine)) { throw 'Не удалось определить компьютер.' }
+$script:UserSid = $identity.User.Value
+$script:BackupDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Win10Tweaker'
+$script:BackupPath = Join-Path $script:BackupDir 'journal-v1.json'
+[IO.Directory]::CreateDirectory($script:BackupDir) | Out-Null
+if ((Get-Item -LiteralPath $script:BackupDir).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+    throw 'Папка резервного журнала не должна быть точкой перенаправления.'
 }
-$script:BackupItems = @()
-if (Test-Path -LiteralPath $script:BackupPath) {
+$script:JournalLock = [IO.File]::Open((Join-Path $script:BackupDir 'journal-v1.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+$script:Entries = @{}
+$script:JournalUsable = $true
+if ([IO.File]::Exists($script:BackupPath)) {
+    $journal = [IO.File]::ReadAllText($script:BackupPath) | ConvertFrom-Json
+    if ($journal.Version -ne 1 -or $journal.Machine -cne $script:Machine -or $journal.UserSid -cne $script:UserSid -or $null -eq $journal.Entries) {
+        throw 'Журнал не принадлежит этому ПК и пользователю или имеет неизвестный формат. Файл не изменён.'
+    }
+    foreach ($entry in $journal.Entries.PSObject.Properties) {
+        if ($entry.Name -notmatch '^[0-9]+$' -or $null -eq $entry.Value) { throw 'Журнал повреждён.' }
+        $script:Entries[$entry.Name] = @($entry.Value)
+    }
+}
+foreach ($legacy in @('backup.json','advanced-state.json')) {
+    if ([IO.File]::Exists((Join-Path $script:BackupDir $legacy))) {
+        Write-Host "Старый журнал $legacy сохранён. Его нельзя восстановить безопасно: исходное состояние записывалось не полностью." -ForegroundColor Yellow
+    }
+}
+
+function Save-Journal {
+    param([hashtable]$Entries)
+    if (-not $script:JournalUsable) { throw 'Журнал недоступен. Перезапустите скрипт перед изменением настроек.' }
+    $snapshot = @{Version=1; Machine=$script:Machine; UserSid=$script:UserSid; Entries=$Entries}
+    $json = ConvertTo-Json -InputObject $snapshot -Depth 12 -Compress
+    $bytes = [Text.UTF8Encoding]::new($false).GetBytes($json)
+    $temp = Join-Path $script:BackupDir ([Guid]::NewGuid().ToString('N') + '.tmp')
     try {
-        $raw = Get-Content -LiteralPath $script:BackupPath -Raw -Encoding UTF8
-        if (-not [string]::IsNullOrWhiteSpace($raw)) { $script:BackupItems = @($raw | ConvertFrom-Json) }
+        $file = [IO.File]::Open($temp, 'CreateNew', 'Write', 'None')
+        try { $file.Write($bytes, 0, $bytes.Length); $file.Flush($true) }
+        finally { $file.Dispose() }
+        if ([IO.File]::Exists($script:BackupPath)) { [IO.File]::Replace($temp, $script:BackupPath, [System.Management.Automation.Language.NullString]::Value) }
+        else { [IO.File]::Move($temp, $script:BackupPath) }
+        if ([IO.File]::ReadAllText($script:BackupPath) -cne $json) { throw 'Не удалось проверить записанный журнал.' }
+        $script:Entries = $Entries
     } catch {
-        Write-Host "Не удалось прочитать резервную копию: $script:BackupPath" -ForegroundColor Red
-        Write-Host 'Скрипт остановлен, чтобы не перезаписать повреждённый файл.' -ForegroundColor Red
-        Read-Host 'Нажмите Enter для выхода' | Out-Null
-        exit 1
+        $script:JournalUsable = $false
+        throw
+    } finally { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
+}
+
+function Get-RegRoot {
+    param([string]$Path)
+    if ($Path.StartsWith('HKCU:\')) { return [Microsoft.Win32.Registry]::CurrentUser }
+    if ($Path.StartsWith('HKLM:\')) { return [Microsoft.Win32.Registry]::LocalMachine }
+    throw 'Неподдерживаемая ветвь реестра.'
+}
+
+function Get-RegState {
+    param([string]$Path, [string]$Name)
+    $root = Get-RegRoot $Path
+    $relative = $Path.Substring(6)
+    $missing = 0
+    $ancestor = $relative
+    while ($ancestor.Length -gt 0) {
+        $probe = $root.OpenSubKey($ancestor)
+        if ($null -ne $probe) { $probe.Dispose(); break }
+        $missing++
+        $split = $ancestor.LastIndexOf('\')
+        if ($split -lt 0) { break }
+        $ancestor = $ancestor.Substring(0,$split)
     }
-}
-
-function Save-BackupFile {
-    $json = ConvertTo-Json -InputObject @($script:BackupItems) -Depth 8
-    [System.IO.File]::WriteAllText($script:BackupPath, $json, (New-Object System.Text.UTF8Encoding($false)))
-}
-
-function Save-AdvancedState {
-    [System.IO.File]::WriteAllText($script:AdvancedStatePath, (ConvertTo-Json -InputObject $script:AdvancedState -Depth 5), (New-Object System.Text.UTF8Encoding($false)))
-}
-
-function Save-AdvancedOriginal {
-    param([string]$Name, $Value)
-    if (-not $script:AdvancedState.ContainsKey($Name)) {
-        $script:AdvancedState[$Name] = $Value
-        Save-AdvancedState
-    }
-}
-
-function Get-TestSigningState {
+    $key = $root.OpenSubKey($relative)
     try {
-        $lines = & bcdedit.exe /enum '{current}' 2>&1
-        if ($LASTEXITCODE -ne 0) { return $null }
-        return [bool]($lines | Select-String 'testsigning\s+Yes')
-    } catch { return $null }
-}
-
-function Set-TestSigningState {
-    param([bool]$Enabled)
-    $state = if ($Enabled) { 'on' } else { 'off' }
-    & bcdedit.exe /set testsigning $state
-    if ($LASTEXITCODE -ne 0) { throw 'BCDEdit отказал. Secure Boot может блокировать тестовый режим; проверь настройки безопасной загрузки.' }
-}
-
-function Get-BcdNoIntegrityState {
-    try {
-        $lines = & bcdedit.exe /enum '{current}' 2>&1
-        if ($LASTEXITCODE -ne 0) { return $null }
-        return [bool]($lines | Select-String 'nointegritychecks\s+Yes')
-    } catch { return $null }
-}
-
-function Set-BcdNoIntegrityState {
-    param([bool]$Enabled)
-    $state = if ($Enabled) { 'on' } else { 'off' }
-    & bcdedit.exe /set nointegritychecks $state
-    if ($LASTEXITCODE -ne 0) { throw 'BCDEdit отказал. Secure Boot или конфигурация загрузки могут запрещать изменение.' }
+        if ($null -eq $key -or $key.GetValueNames() -notcontains $Name) {
+            return @{Exists=$false; Kind=''; Value=$null; MissingKeys=$missing}
+        }
+        $kind = [string]$key.GetValueKind($Name)
+        if ($kind -notin @('DWord','QWord','String','ExpandString','MultiString','Binary')) {
+            throw "Неподдерживаемый тип исходного значения: $kind"
+        }
+        $value = $key.GetValue($Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        if ($kind -eq 'Binary') { $value = [Convert]::ToBase64String($value) }
+        if ($kind -in @('DWord','QWord')) { $value = [string]$value }
+        return @{Exists=$true; Kind=$kind; Value=$value; MissingKeys=0}
+    } finally { if ($null -ne $key) { $key.Dispose() } }
 }
 
 function Get-RegValue {
-    param([Parameter(Mandatory=$true)][string]$Path, [Parameter(Mandatory=$true)][string]$Name)
-    try { return (Get-ItemProperty -LiteralPath $Path -Name $Name -ErrorAction Stop).$Name }
-    catch { return $null }
-}
-
-function Save-RegOriginal {
     param([string]$Path, [string]$Name)
-    $key = $Path + '|' + $Name
-    foreach ($item in $script:BackupItems) {
-        if (($item.Path + '|' + $item.Name) -ieq $key) { return }
-    }
-    $exists = $false
-    $kind = 'String'
-    $value = $null
-    try {
-        $rk = Get-Item -LiteralPath $Path -ErrorAction Stop
-        if ($rk.GetValueNames() -contains $Name) {
-            $exists = $true
-            $kind = [string]$rk.GetValueKind($Name)
-            $value = $rk.GetValue($Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
-            if ($value -is [byte[]]) { $value = [Convert]::ToBase64String($value) }
-            elseif ($value -is [string[]]) { $value = @($value) }
-        }
-    } catch { }
-    $script:BackupItems += [pscustomobject]@{ Path=$Path; Name=$Name; Exists=$exists; Kind=$kind; Value=$value }
-    Save-BackupFile
+    $state = Get-RegState $Path $Name
+    if (-not $state.Exists) { return $null }
+    if ($state.Kind -eq 'DWord') { return [int]$state.Value }
+    if ($state.Kind -eq 'QWord') { return [long]$state.Value }
+    return $state.Value
 }
 
 function Set-RegValue {
-    param(
-        [Parameter(Mandatory=$true)][string]$Path,
-        [Parameter(Mandatory=$true)][string]$Name,
-        [Parameter(Mandatory=$true)]$Value,
-        [ValidateSet('DWord','String','ExpandString','MultiString','Binary','QWord')][string]$Kind = 'DWord'
-    )
-    Save-RegOriginal -Path $Path -Name $Name
-    if (-not (Test-Path -LiteralPath $Path)) { New-Item -Path $Path -Force | Out-Null }
-    New-ItemProperty -LiteralPath $Path -Name $Name -Value $Value -PropertyType $Kind -Force | Out-Null
+    param([string]$Path, [string]$Name, $Value, [string]$Kind = 'DWord')
+    if ($Kind -eq 'DWord' -and [long]$Value -gt [int]::MaxValue) {
+        $Value = [BitConverter]::ToInt32([BitConverter]::GetBytes([uint32]$Value),0)
+    }
+    if ($Kind -in @('DWord','QWord')) { $Value = [string]$Value }
+    $script:Plan.Add(@{Type='Registry'; Id="$Path|$Name"; Path=$Path; Name=$Name; Desired=@{Exists=$true; Kind=$Kind; Value=$Value}})
 }
 
-function Restore-OriginalValue {
-    param([string]$Path, [string]$Name)
-    $key = $Path + '|' + $Name
-    $item = $script:BackupItems | Where-Object { (($_.Path + '|' + $_.Name) -ieq $key) } | Select-Object -First 1
-    if (-not $item) { return }
-    if ($item.Exists) {
-        if (-not (Test-Path -LiteralPath $item.Path)) { New-Item -Path $item.Path -Force | Out-Null }
-        $kind = [string]$item.Kind
-        $value = $item.Value
-        switch ($kind) {
-            'DWord'       { $value = [int]$value }
-            'QWord'       { $value = [long]$value }
-            'String'      { $value = [string]$value }
-            'ExpandString'{ $value = [string]$value }
+function Write-RegState {
+    param($Item, $State, [switch]$Restore)
+    $root = Get-RegRoot $Item.Path
+    $relative = $Item.Path.Substring(6)
+    $missing = 0
+    if ($Restore) {
+        $missing = [int]$State.MissingKeys
+        if ($missing -lt 0 -or $missing -gt @($relative.Split('\')).Count -or ($State.Exists -and $missing -ne 0)) { throw 'Некорректная запись журнала реестра.' }
+    }
+    if ($State.Exists) {
+        $value = $State.Value
+        switch ([string]$State.Kind) {
+            'DWord' { $value = [int]$value }
+            'QWord' { $value = [long]$value }
+            'String' { $value = [string]$value }
+            'ExpandString' { $value = [string]$value }
             'MultiString' { $value = [string[]]@($value) }
-            'Binary'      { $value = [Convert]::FromBase64String([string]$value) }
+            'Binary' { $value = [Convert]::FromBase64String([string]$value) }
+            default { throw 'Некорректный тип в журнале реестра.' }
         }
-        if ([string]::IsNullOrEmpty([string]$Name)) {
-            $rk = Get-Item -LiteralPath $Path -ErrorAction Stop
-            $rk.SetValue('', $value, [Microsoft.Win32.RegistryValueKind]$kind)
-        } else {
-            New-ItemProperty -LiteralPath $item.Path -Name $item.Name -Value $value -PropertyType $kind -Force | Out-Null
-        }
+        $key = $root.CreateSubKey($relative)
+        try { $key.SetValue($Item.Name, $value, [Microsoft.Win32.RegistryValueKind]$State.Kind) }
+        finally { $key.Dispose() }
     } else {
-        if ([string]::IsNullOrEmpty([string]$Name)) {
-            try { (Get-Item -LiteralPath $Path -ErrorAction Stop).DeleteValue('', $false) } catch { }
-        } else {
-            Remove-ItemProperty -LiteralPath $item.Path -Name $item.Name -Force -ErrorAction SilentlyContinue
+        $key = $root.OpenSubKey($relative, $true)
+        if ($null -ne $key) {
+            try { $key.DeleteValue($Item.Name, $false) }
+            finally { $key.Dispose() }
+        }
+        $parent = $relative
+        for ($i = 0; $i -lt $missing; $i++) {
+            $key = $root.OpenSubKey($parent)
+            if ($null -ne $key) {
+                try { $empty = $key.ValueCount -eq 0 -and $key.SubKeyCount -eq 0 }
+                finally { $key.Dispose() }
+                if (-not $empty) { break }
+                $root.DeleteSubKey($parent,$false)
+            }
+            $split = $parent.LastIndexOf('\')
+            if ($split -lt 0) { break }
+            $parent = $parent.Substring(0,$split)
         }
     }
-}
-
-function Restore-RegOriginalOrRemove {
-    param([string]$Path, [string]$Name)
-    $key = $Path + '|' + $Name
-    $item = $script:BackupItems | Where-Object { (($_.Path + '|' + $_.Name) -ieq $key) } | Select-Object -First 1
-    if ($item) { Restore-OriginalValue -Path $Path -Name $Name }
-    else { Remove-ItemProperty -LiteralPath $Path -Name $Name -Force -ErrorAction SilentlyContinue }
-}
-
-function Restore-RegOriginalOrSet {
-    param([string]$Path, [string]$Name, $DefaultValue, [ValidateSet('DWord','String','ExpandString','MultiString','Binary','QWord')][string]$Kind = 'DWord')
-    $key = $Path + '|' + $Name
-    $item = $script:BackupItems | Where-Object { (($_.Path + '|' + $_.Name) -ieq $key) } | Select-Object -First 1
-    if ($item) { Restore-OriginalValue -Path $Path -Name $Name }
-    else { Set-RegValue -Path $Path -Name $Name -Value $DefaultValue -Kind $Kind }
-}
-
-function Restore-ServiceStartup {
-    param([string]$ServiceName, [ValidateSet('Automatic','Manual')][string]$DefaultStartupType = 'Manual')
-    $service = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
-    if (-not $service) { return }
-    $path = "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName"
-    Restore-OriginalValue -Path $path -Name 'Start'
-    $key = $path + '|Start'
-    $item = $script:BackupItems | Where-Object { (($_.Path + '|' + $_.Name) -ieq $key) } | Select-Object -First 1
-    if (-not $item) {
-        Set-Service -Name $ServiceName -StartupType $DefaultStartupType -ErrorAction Stop
-        return
+    $actual = Get-RegState $Item.Path $Item.Name
+    if ($actual.Exists -ne $State.Exists -or ($State.Exists -and ($actual.Kind -cne $State.Kind -or
+        (ConvertTo-Json -InputObject $actual.Value -Compress) -cne (ConvertTo-Json -InputObject $State.Value -Compress)))) {
+        throw "Проверка значения $($Item.Id) не прошла."
     }
-    if (-not $item.Exists) { Set-Service -Name $ServiceName -StartupType $DefaultStartupType -ErrorAction Stop; return }
-    $start = [int]$item.Value
-    $startupType = switch ($start) { 2 { 'Automatic' } 3 { 'Manual' } 4 { 'Disabled' } default { $DefaultStartupType } }
-    if ($startupType) { Set-Service -Name $ServiceName -StartupType $startupType -ErrorAction Stop }
-}
-
-function Restore-Backup {
-    if ($script:BackupItems.Count -eq 0 -and $script:AdvancedState.Count -eq 0) {
-        Write-Host 'Резервная копия пока пуста — изменённых настроек нет.' -ForegroundColor Yellow
-        return
-    }
-    Write-Host "Будут восстановлены сохранённые исходные настройки из $script:BackupPath" -ForegroundColor Yellow
-    if ((Read-Host 'Продолжить? (Д/н)').Trim().ToLower() -notin @('д','да','y','yes')) { return }
-    $errors = 0
-    foreach ($item in $script:BackupItems) {
-        try { Restore-OriginalValue -Path ([string]$item.Path) -Name ([string]$item.Name) }
-        catch {
-            $errors++
-            Write-Host "Не удалось восстановить $($item.Path) :: $($item.Name) — $($_.Exception.Message)" -ForegroundColor Red
-        }
-    }
-    $serviceItems = @($script:BackupItems | Where-Object { $_.Name -eq 'Start' -and $_.Path -like 'HKLM:\SYSTEM\CurrentControlSet\Services\*' })
-    foreach ($serviceItem in $serviceItems) {
-        $serviceName = Split-Path -Path $serviceItem.Path -Leaf
-        try { Restore-ServiceStartup -ServiceName $serviceName } catch { $errors++; Write-Host "Не удалось восстановить тип запуска ${serviceName}: $($_.Exception.Message)" -ForegroundColor Red }
-    }
-    if ($script:AdvancedState.ContainsKey('DefenderRealtimeOriginal')) {
-        try {
-            Set-MpPreference -DisableRealtimeMonitoring ([bool]$script:AdvancedState['DefenderRealtimeOriginal']) -ErrorAction Stop
-            $script:AdvancedState.Remove('DefenderRealtimeOriginal') | Out-Null
-            Save-AdvancedState
-        } catch { $errors++; Write-Host "Не удалось восстановить настройку Defender: $($_.Exception.Message)" -ForegroundColor Red }
-    }
-    if ($script:AdvancedState.ContainsKey('BcdTestSigningOriginal')) {
-        try {
-            Set-TestSigningState -Enabled ([bool]$script:AdvancedState['BcdTestSigningOriginal'])
-            $script:AdvancedState.Remove('BcdTestSigningOriginal') | Out-Null
-            Save-AdvancedState
-        } catch { $errors++; Write-Host "Не удалось восстановить test-signing: $($_.Exception.Message)" -ForegroundColor Red }
-    }
-    if ($script:AdvancedState.ContainsKey('BcdNoIntegrityOriginal')) {
-        try {
-            Set-BcdNoIntegrityState -Enabled ([bool]$script:AdvancedState['BcdNoIntegrityOriginal'])
-            $script:AdvancedState.Remove('BcdNoIntegrityOriginal') | Out-Null
-            Save-AdvancedState
-        } catch { $errors++; Write-Host "Не удалось восстановить nointegritychecks: $($_.Exception.Message)" -ForegroundColor Red }
-    }
-    if ($script:AdvancedState.ContainsKey('PowerSchemeOriginal')) {
-        try {
-            Set-ActivePowerScheme ([string]$script:AdvancedState['PowerSchemeOriginal'])
-            $script:AdvancedState.Remove('PowerSchemeOriginal') | Out-Null
-            Save-AdvancedState
-        } catch { $errors++; Write-Host "Не удалось восстановить схему питания: $($_.Exception.Message)" -ForegroundColor Red }
-    }
-    if ($script:AdvancedState.ContainsKey('HibernateFileExisted')) {
-        try {
-            $state = if ([bool]$script:AdvancedState['HibernateFileExisted']) { 'on' } else { 'off' }
-            & powercfg.exe /hibernate $state
-            if ($LASTEXITCODE -ne 0) { throw 'PowerCfg вернул ошибку.' }
-            $script:AdvancedState.Remove('HibernateFileExisted') | Out-Null
-            Save-AdvancedState
-        } catch { $errors++; Write-Host "Не удалось восстановить состояние гибернации: $($_.Exception.Message)" -ForegroundColor Red }
-    }
-    if ($errors -eq 0) {
-        $script:BackupItems = @()
-        $script:AdvancedState = @{}
-        Save-BackupFile
-        Save-AdvancedState
-        Write-Host 'Исходные значения восстановлены. Для части настроек может понадобиться выйти из системы или перезагрузить ПК.' -ForegroundColor Green
-    } else {
-        Write-Host "Восстановление завершено с ошибками ($errors). Файл резервной копии сохранён для повторной попытки." -ForegroundColor Yellow
-    }
-}
-
-function Test-ServiceDisabled {
-    param([string]$ServiceName)
-    $service=Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
-    if (-not $service) { return $null }
-    return ((Get-RegValue "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName" 'Start') -eq 4)
-}
-
-function Set-ServiceDisabled {
-    param([string]$ServiceName)
-    $service=Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
-    if (-not $service) { throw "Служба $ServiceName отсутствует." }
-    Set-RegValue "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName" 'Start' 4
-    if ($service.Status -ne 'Stopped') { Stop-Service -Name $ServiceName -Force -ErrorAction SilentlyContinue }
-    Set-Service -Name $ServiceName -StartupType Disabled -ErrorAction Stop
 }
 
 function Get-ActivePowerScheme {
-    $result=& powercfg.exe /getactivescheme 2>&1
+    $result = & (Join-Path ([Environment]::SystemDirectory) 'powercfg.exe') /getactivescheme 2>&1
     if ($LASTEXITCODE -ne 0) { throw 'Не удалось прочитать активную схему питания.' }
-    $match=[regex]::Match(($result -join ' '),'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}')
+    $match = [regex]::Match(($result -join ' '),'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}')
     if (-not $match.Success) { throw 'Не удалось определить GUID схемы питания.' }
     return $match.Value.ToLowerInvariant()
 }
 
 function Set-ActivePowerScheme {
     param([string]$Guid)
-    & powercfg.exe /setactive $Guid
-    if ($LASTEXITCODE -ne 0) { throw "Не удалось активировать схему питания $Guid." }
+    $script:Plan.Add(@{Type='Power'; Id='PowerScheme'; Desired=$Guid})
 }
+
+function Get-ServiceState {
+    param([string]$Name)
+    $service = Get-Service -Name $Name -ErrorAction Stop
+    if ([string]$service.Status -notin @('Running','Stopped')) { throw "Служба $Name сейчас меняет состояние." }
+    $path = "HKLM:\SYSTEM\CurrentControlSet\Services\$Name"
+    $start = Get-RegValue $path 'Start'
+    $delayed = Get-RegValue $path 'DelayedAutoStart'
+    if ($start -notin @(2,3,4) -or ($null -ne $delayed -and $delayed -notin @(0,1)) -or
+        ($start -eq 4 -and $service.Status -eq 'Running')) { throw "Состояние службы $Name нельзя точно восстановить." }
+    return @{Start=$start; Delayed=$delayed; Running=($service.Status -eq 'Running')}
+}
+
+function Test-ServiceDisabled {
+    param([string]$Name)
+    if (-not (Get-Service -Name $Name -ErrorAction SilentlyContinue)) { return $null }
+    return ((Get-ServiceState $Name).Start -eq 4)
+}
+
+function Set-ServiceDisabled {
+    param([string]$Name)
+    $script:Plan.Add(@{Type='Service'; Id="Service:$Name"; Name=$Name; Desired=@{Start=4; Running=$false; Delayed=$null}})
+}
+
+function Write-ServiceState {
+    param([string]$Name, $State, [switch]$Restore)
+    if ($State.Start -notin @(2,3,4) -or $State.Running -isnot [bool] -or
+        ($State.Start -eq 4 -and $State.Running) -or ($null -ne $State.Delayed -and $State.Delayed -notin @(0,1))) {
+        throw "Некорректная запись службы $Name."
+    }
+    $service = Get-Service -Name $Name -ErrorAction Stop
+    $duration = [TimeSpan]::FromSeconds(15)
+    if (-not $State.Running -and $service.Status -ne 'Stopped') {
+        Stop-Service -Name $Name -ErrorAction Stop
+        $service.WaitForStatus('Stopped',$duration)
+    }
+    if ($State.Start -eq 2 -and $State.Delayed -eq 1) {
+        & (Join-Path ([Environment]::SystemDirectory) 'sc.exe') config $Name start= delayed-auto | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Не удалось восстановить отложенный запуск службы $Name." }
+    } else {
+        $startup = @{2='Automatic';3='Manual';4='Disabled'}[[int]$State.Start]
+        Set-Service -Name $Name -StartupType $startup -ErrorAction Stop
+    }
+    if ($Restore) {
+        $path = "HKLM:\SYSTEM\CurrentControlSet\Services\$Name"
+        $delayedState = @{Exists=($null -ne $State.Delayed); Kind='DWord'; Value=[string]$State.Delayed}
+        Write-RegState @{Path=$path; Name='DelayedAutoStart'; Id="Service:$Name/DelayedAutoStart"} $delayedState
+    }
+    if ($State.Running -and $service.Status -ne 'Running') {
+        Start-Service -Name $Name -ErrorAction Stop
+        $service.WaitForStatus('Running',$duration)
+    }
+    $actual = Get-ServiceState $Name
+    if ($actual.Start -ne $State.Start -or $actual.Running -ne $State.Running -or
+        ($Restore -and $actual.Delayed -ne $State.Delayed)) {
+        throw "Не удалось подтвердить состояние службы $Name."
+    }
+}
+
+function Get-Plan {
+    param([int]$Index)
+    $tweak = $Tweaks[$Index]
+    if ($tweak.Unavailable) { throw $tweak.Unavailable }
+    $script:Plan = [Collections.Generic.List[hashtable]]::new()
+    & $tweak.On
+    if ($script:Plan.Count -eq 0) { throw 'Нет поддерживаемых изменений.' }
+    $script:Plan.ToArray()
+}
+
+function Get-Original {
+    param($Item)
+    switch ($Item.Type) {
+        Registry { Get-RegState $Item.Path $Item.Name }
+        Service { Get-ServiceState $Item.Name }
+        Power { Get-ActivePowerScheme }
+        default { throw 'Неподдерживаемый тип изменения.' }
+    }
+}
+
+function Write-TweakState {
+    param($Item, $State, [switch]$Restore)
+    switch ($Item.Type) {
+        Registry { Write-RegState $Item $State -Restore:$Restore }
+        Service { Write-ServiceState $Item.Name $State -Restore:$Restore }
+        Power {
+            $guid = [guid]::ParseExact($State,'D').ToString()
+            & (Join-Path ([Environment]::SystemDirectory) 'powercfg.exe') /setactive $guid | Out-Null
+            if ($LASTEXITCODE -ne 0 -or (Get-ActivePowerScheme) -cne $guid) { throw 'Не удалось подтвердить активную схему питания.' }
+        }
+        default { throw 'Неподдерживаемый тип изменения.' }
+    }
+}
+
+function Apply-Tweak {
+    param([int]$Index)
+    if (-not $script:JournalUsable) { throw 'Журнал недоступен. Перезапустите скрипт перед изменением настроек.' }
+    $id = [string]$Index
+    if ($script:Entries.ContainsKey($id)) { throw 'Для этого пункта уже есть журнал. Сначала выполните откат.' }
+    $plan = @(Get-Plan $Index)
+    $changes = foreach ($item in $plan) {
+        foreach ($other in $script:Entries.Values) {
+            if (@($other.Id) -contains $item.Id) { throw "Параметр $($item.Id) уже связан с другим сохранённым твиком. Сначала откатите его." }
+        }
+        [pscustomobject]@{Id=$item.Id; Original=(Get-Original $item)}
+    }
+    $next = $script:Entries.Clone()
+    $next[$id] = @($changes)
+    Save-Journal $next
+    foreach ($item in $plan) { Write-TweakState $item $item.Desired }
+}
+
+function Restore-Tweak {
+    param([int]$Index)
+    if (-not $script:JournalUsable) { throw 'Журнал недоступен. Перезапустите скрипт перед изменением настроек.' }
+    $id = [string]$Index
+    if (-not $script:Entries.ContainsKey($id)) { throw 'Нечего откатывать: снимок этого пункта отсутствует.' }
+    $plan = @(Get-Plan $Index)
+    $saved = @($script:Entries[$id])
+    if ($saved.Count -ne $plan.Count) { throw 'Состав снимка не совпадает с текущим каталогом.' }
+    for ($i = 0; $i -lt $plan.Count; $i++) {
+        if ($saved[$i].Id -cne $plan[$i].Id -or $null -eq $saved[$i].Original) { throw 'Снимок не соответствует каталогу.' }
+    }
+    for ($i = $plan.Count - 1; $i -ge 0; $i--) {
+        Write-TweakState $plan[$i] $saved[$i].Original -Restore
+    }
+    $next = $script:Entries.Clone()
+    $next.Remove($id)
+    Save-Journal $next
+}
+
+function Restore-Backup {
+    if ($script:Entries.Count -eq 0) { Write-Host 'Нечего откатывать: журнал пуст.' -ForegroundColor Yellow; return }
+    if ((Read-Host 'Восстановить сохранённые значения? (Д/н)').Trim().ToLowerInvariant() -notin @('д','да','y','yes')) { return }
+    $errors = 0
+    foreach ($id in @($script:Entries.Keys)) {
+        try {
+            if ([int]$id -ge $Tweaks.Count) { throw 'Запись отсутствует в текущем каталоге.' }
+            Restore-Tweak ([int]$id)
+        } catch { $errors++; Write-Host $_ -ForegroundColor Red }
+    }
+    if ($errors -eq 0) { Write-Host 'Исходные значения восстановлены и проверены.' -ForegroundColor Green }
+    else { Write-Host "Не удалось восстановить пунктов: $errors. Их снимки сохранены." -ForegroundColor Yellow }
+}
+
 $Tweaks = @(
     @{
         Name = 'Реклама, подсказки и рекомендации Windows'
@@ -298,19 +336,12 @@ $Tweaks = @(
             $p = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
             foreach ($n in @('SubscribedContent-338388Enabled','SubscribedContent-338389Enabled','SubscribedContent-353698Enabled','SystemPaneSuggestionsEnabled','SilentInstalledAppsEnabled','SoftLandingEnabled')) { Set-RegValue $p $n 0 }
         }
-        Off = {
-            Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo' 'Enabled' 1
-            Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Privacy' 'TailoredExperiencesWithDiagnosticDataEnabled' 1
-            $p = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
-            foreach ($n in @('SubscribedContent-338388Enabled','SubscribedContent-338389Enabled','SubscribedContent-353698Enabled','SystemPaneSuggestionsEnabled','SilentInstalledAppsEnabled','SoftLandingEnabled')) { Set-RegValue $p $n 1 }
-        }
     },
     @{
         Name = 'Раздача обновлений другим ПК'
         Hint = 'запрещает peer-to-peer раздачу обновлений; получение обновлений Windows остаётся включённым'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' 'DODownloadMode') -eq 0 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' 'DODownloadMode' 0 }
-        Off = { Remove-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' -Name 'DODownloadMode' -Force -ErrorAction SilentlyContinue }
     },
     @{
         Name = 'Фоновая работа приложений UWP'
@@ -319,10 +350,6 @@ $Tweaks = @(
         On = {
             Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications' 'GlobalUserDisabled' 1
             Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search' 'BackgroundAppGlobalToggle' 0
-        }
-        Off = {
-            Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications' 'GlobalUserDisabled' 0
-            Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search' 'BackgroundAppGlobalToggle' 1
         }
     },
     @{
@@ -333,38 +360,30 @@ $Tweaks = @(
             Set-RegValue 'HKCU:\System\GameConfigStore' 'GameDVR_Enabled' 0
             Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' 'AppCaptureEnabled' 0
         }
-        Off = {
-            Set-RegValue 'HKCU:\System\GameConfigStore' 'GameDVR_Enabled' 1
-            Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' 'AppCaptureEnabled' 1
-        }
     },
     @{
         Name = 'Подсказки Bing в поиске Windows'
         Hint = 'убирает веб-предложения в поиске меню Пуск; локальный поиск остаётся доступен'
         Test = { (Get-RegValue 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' 'DisableSearchBoxSuggestions') -eq 1 }
         On = { Set-RegValue 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' 'DisableSearchBoxSuggestions' 1 }
-        Off = { Remove-ItemProperty -LiteralPath 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' -Name 'DisableSearchBoxSuggestions' -Force -ErrorAction SilentlyContinue }
     },
     @{
         Name = 'Проводник: показывать расширения файлов'
         Hint = 'например, будет видно .txt, .exe и .jpg'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'HideFileExt') -eq 0 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'HideFileExt' 0 }
-        Off = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'HideFileExt' 1 }
     },
     @{
         Name = 'Проводник: открывать «Этот компьютер»'
         Hint = 'вместо раздела быстрого доступа'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'LaunchTo') -eq 1 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'LaunchTo' 1 }
-        Off = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'LaunchTo' 2 }
     },
     @{
         Name = 'Ускорить открытие меню'
         Hint = 'MenuShowDelay: 400 → 20 мс'
         Test = { (Get-RegValue 'HKCU:\Control Panel\Desktop' 'MenuShowDelay') -eq '20' }
         On = { Set-RegValue 'HKCU:\Control Panel\Desktop' 'MenuShowDelay' '20' 'String' }
-        Off = { Set-RegValue 'HKCU:\Control Panel\Desktop' 'MenuShowDelay' '400' 'String' }
     },
     @{
         Name = 'Тёмный режим Windows и приложений'
@@ -375,25 +394,18 @@ $Tweaks = @(
             Set-RegValue $p 'SystemUsesLightTheme' 0
             Set-RegValue $p 'AppsUseLightTheme' 0
         }
-        Off = {
-            $p = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
-            Set-RegValue $p 'SystemUsesLightTheme' 1
-            Set-RegValue $p 'AppsUseLightTheme' 1
-        }
     },
     @{
         Name = 'Отключить анимацию сворачивания окон'
         Hint = 'не меняет драйверы, службы или параметры безопасности'
         Test = { (Get-RegValue 'HKCU:\Control Panel\Desktop\WindowMetrics' 'MinAnimate') -eq '0' }
         On = { Set-RegValue 'HKCU:\Control Panel\Desktop\WindowMetrics' 'MinAnimate' '0' 'String' }
-        Off = { Set-RegValue 'HKCU:\Control Panel\Desktop\WindowMetrics' 'MinAnimate' '1' 'String' }
     },
     @{
         Name = 'Проводник: показывать скрытые файлы'
         Hint = 'показывает скрытые элементы; защищённые системные файлы не раскрывает'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'Hidden') -eq 1 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'Hidden' 1 }
-        Off = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'Hidden' 2 }
     },
     @{
         Name = 'Проводник: скрыть недавние файлы и папки'
@@ -406,38 +418,30 @@ $Tweaks = @(
             Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer' 'ShowRecent' 0
             Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer' 'ShowFrequent' 0
         }
-        Off = {
-            Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer' 'ShowRecent' 1
-            Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer' 'ShowFrequent' 1
-        }
     },
     @{
         Name = 'Панель задач: отключить «Новости и интересы»'
         Hint = 'скрывает ленту Windows 10; применяется политикой для компьютера'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Dsh' 'AllowNewsAndInterests') -eq 0 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Dsh' 'AllowNewsAndInterests' 0 }
-        Off = { Remove-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Dsh' -Name 'AllowNewsAndInterests' -Force -ErrorAction SilentlyContinue }
     },
     @{
         Name = 'Отключить потребительские приложения Microsoft'
         Hint = 'уменьшает автоматические рекомендации и установку промо-приложений'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent' 'DisableWindowsConsumerFeatures') -eq 1 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent' 'DisableWindowsConsumerFeatures' 1 }
-        Off = { Remove-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent' -Name 'DisableWindowsConsumerFeatures' -Force -ErrorAction SilentlyContinue }
     },
     @{
         Name = 'Отключить прозрачность интерфейса'
         Hint = 'может немного снизить графические эффекты; меняет только оформление'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'EnableTransparency') -eq 0 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'EnableTransparency' 0 }
-        Off = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'EnableTransparency' 1 }
     },
     @{
         Name = 'Отключить анимацию панели задач'
         Hint = 'выключает анимацию значков и элементов панели задач'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'TaskbarAnimations') -eq 0 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'TaskbarAnimations' 0 }
-        Off = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'TaskbarAnimations' 1 }
     },
     @{
         Name = 'Отключить ускорение мыши'
@@ -447,11 +451,6 @@ $Tweaks = @(
             Set-RegValue 'HKCU:\Control Panel\Mouse' 'MouseSpeed' '0' 'String'
             Set-RegValue 'HKCU:\Control Panel\Mouse' 'MouseThreshold1' '0' 'String'
             Set-RegValue 'HKCU:\Control Panel\Mouse' 'MouseThreshold2' '0' 'String'
-        }
-        Off = {
-            Set-RegValue 'HKCU:\Control Panel\Mouse' 'MouseSpeed' '1' 'String'
-            Set-RegValue 'HKCU:\Control Panel\Mouse' 'MouseThreshold1' '6' 'String'
-            Set-RegValue 'HKCU:\Control Panel\Mouse' 'MouseThreshold2' '10' 'String'
         }
     },
     @{
@@ -463,11 +462,6 @@ $Tweaks = @(
             Set-RegValue $p 'RotatingLockScreenEnabled' 0
             Set-RegValue $p 'RotatingLockScreenOverlayEnabled' 0
         }
-        Off = {
-            $p = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
-            Set-RegValue $p 'RotatingLockScreenEnabled' 1
-            Set-RegValue $p 'RotatingLockScreenOverlayEnabled' 1
-        }
     },
     @{
         Name = 'Включить игровой режим Windows'
@@ -477,17 +471,12 @@ $Tweaks = @(
             Set-RegValue 'HKCU:\Software\Microsoft\GameBar' 'AutoGameModeEnabled' 1
             Set-RegValue 'HKCU:\Software\Microsoft\GameBar' 'AllowAutoGameMode' 1
         }
-        Off = {
-            Set-RegValue 'HKCU:\Software\Microsoft\GameBar' 'AutoGameModeEnabled' 0
-            Set-RegValue 'HKCU:\Software\Microsoft\GameBar' 'AllowAutoGameMode' 0
-        }
     },
     @{
         Name = 'Минимальный уровень диагностических данных'
         Hint = 'задаёт минимальный поддерживаемый уровень; телеметрию полностью не отключает'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection' 'AllowTelemetry') -eq 1 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection' 'AllowTelemetry' 1 }
-        Off = { Remove-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection' -Name 'AllowTelemetry' -Force -ErrorAction SilentlyContinue }
     },
     @{
         Name = 'Отключить синхронизацию журнала активности'
@@ -497,45 +486,36 @@ $Tweaks = @(
             Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'PublishUserActivities' 0
             Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'UploadUserActivities' 0
         }
-        Off = {
-            Remove-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Name 'PublishUserActivities' -Force -ErrorAction SilentlyContinue
-            Remove-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Name 'UploadUserActivities' -Force -ErrorAction SilentlyContinue
-        }
     },
     @{
         Name = 'Отключить всплывающие уведомления Windows'
         Hint = 'выключает системные toast-уведомления; может скрыть полезные оповещения приложений'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\PushNotifications' 'ToastEnabled') -eq 0 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\PushNotifications' 'ToastEnabled' 0 }
-        Off = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\PushNotifications' 'ToastEnabled' 1 }
     },
     @{
         Name = 'Включить Контроль памяти (Storage Sense)'
         Hint = 'включает штатную функцию очистки; сроки удаления файлов можно настроить в Параметрах'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy' '01') -eq 1 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy' '01' 1 }
-        Off = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy' '01' 0 }
     },
     @{
         Name = 'Проводник: полный путь в заголовке окна'
         Hint = 'показывает полный путь текущей папки в заголовке Проводника'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\CabinetState' 'ShowFullPath') -eq 1 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\CabinetState' 'ShowFullPath' 1 }
-        Off = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\CabinetState' 'ShowFullPath' 0 }
     },
     @{
         Name = 'Ограничить доступ приложений к диагностике'
         Hint = 'запрещает приложениям доступ к диагностическим данным текущего пользователя'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\appDiagnostics' 'Value') -eq 'Deny' }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\appDiagnostics' 'Value' 'Deny' 'String' }
-        Off = { Remove-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\appDiagnostics' -Name 'Value' -Force -ErrorAction SilentlyContinue }
     }
     ,@{
         Name = 'Запретить приложениям доступ к местоположению'
         Hint = 'отключает геолокацию для приложений текущего пользователя; может повлиять на карты и погоду'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location' 'Value') -eq 'Deny' }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location' 'Value' 'Deny' 'String' }
-        Off = { Restore-RegOriginalOrRemove 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location' 'Value' }
         BulkApply = $false
     },
     @{
@@ -543,7 +523,6 @@ $Tweaks = @(
         Hint = 'ограничивает персонализацию списка часто используемых приложений'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'Start_TrackProgs') -eq 0 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'Start_TrackProgs' 0 }
-        Off = { Restore-RegOriginalOrSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'Start_TrackProgs' 1 }
     },
     @{
         Name = 'Game Bar: отключить стартовые подсказки'
@@ -553,73 +532,60 @@ $Tweaks = @(
             Set-RegValue 'HKCU:\Software\Microsoft\GameBar' 'ShowStartupPanel' 0
             Set-RegValue 'HKCU:\Software\Microsoft\GameBar' 'GamePanelStartupTipIndex' 3
         }
-        Off = {
-            Restore-RegOriginalOrSet 'HKCU:\Software\Microsoft\GameBar' 'ShowStartupPanel' 1
-            Restore-RegOriginalOrSet 'HKCU:\Software\Microsoft\GameBar' 'GamePanelStartupTipIndex' 0
-        }
     },
     @{
         Name = 'Визуальные эффекты: профиль максимальной производительности'
         Hint = 'отключает часть анимаций и эффектов; внешний вид Windows станет проще'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' 'VisualFXSetting') -eq 2 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' 'VisualFXSetting' 2 }
-        Off = { Restore-RegOriginalOrSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' 'VisualFXSetting' 0 }
     },
     @{
         Name = 'Отключить Aero Peek'
         Hint = 'отключает предпросмотр рабочего стола при наведении на кнопку «Свернуть все окна»'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\DWM' 'EnableAeroPeek') -eq 0 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\DWM' 'EnableAeroPeek' 0 }
-        Off = { Restore-RegOriginalOrSet 'HKCU:\Software\Microsoft\Windows\DWM' 'EnableAeroPeek' 1 }
     },
     @{
         Name = 'Отключить недавние документы в списках переходов'
         Hint = 'не сохраняет недавно открытые документы в Jump Lists'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'Start_TrackDocs') -eq 0 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'Start_TrackDocs' 0 }
-        Off = { Restore-RegOriginalOrSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'Start_TrackDocs' 1 }
     },
     @{
         Name = 'Проводник: скрыть уведомления поставщиков синхронизации'
         Hint = 'скрывает OneDrive и другие информационные сообщения в Проводнике'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ShowSyncProviderNotifications') -eq 0 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ShowSyncProviderNotifications' 0 }
-        Off = { Restore-RegOriginalOrSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ShowSyncProviderNotifications' 1 }
     },
     @{
         Name = 'Панель задач: скрыть поле поиска'
         Hint = 'скрывает поле поиска; поиск Windows остаётся доступен через Win+S'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search' 'SearchboxTaskbarMode') -eq 0 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search' 'SearchboxTaskbarMode' 0 }
-        Off = { Restore-RegOriginalOrSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search' 'SearchboxTaskbarMode' 2 }
     },
     @{
         Name = 'Отключить Search Highlights'
         Hint = 'убирает тематические подсказки в поиске Windows; локальный поиск остаётся доступен'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\SearchSettings' 'IsDynamicSearchBoxEnabled') -eq 0 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\SearchSettings' 'IsDynamicSearchBoxEnabled' 0 }
-        Off = { Restore-RegOriginalOrSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\SearchSettings' 'IsDynamicSearchBoxEnabled' 1 }
     },
     @{
         Name = 'Снизить частоту запросов обратной связи'
         Hint = 'ограничивает системные запросы Windows на отправку отзывов'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Siuf\Rules' 'NumberOfSIUFInPeriod') -eq 0 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Siuf\Rules' 'NumberOfSIUFInPeriod' 0 }
-        Off = { Restore-RegOriginalOrRemove 'HKCU:\Software\Microsoft\Siuf\Rules' 'NumberOfSIUFInPeriod' }
     },
     @{
         Name = 'Windows 11: скрыть кнопку Copilot'
         Hint = 'доступно только на Windows 11; скрывает кнопку на панели задач'
         Test = { if ([Environment]::OSVersion.Version.Build -lt 22000) { return $null }; (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ShowCopilotButton') -eq 0 }
         On = { if ([Environment]::OSVersion.Version.Build -lt 22000) { throw 'Только Windows 11.' }; Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ShowCopilotButton' 0 }
-        Off = { Restore-RegOriginalOrSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ShowCopilotButton' 1 }
     },
     @{
         Name = 'Служба SysMain: отключить'
         Hint = 'экспериментально; отключение SysMain не гарантирует ускорения'
         Test = { Test-ServiceDisabled 'SysMain' }
         On = { Set-ServiceDisabled 'SysMain' }
-        Off = { Restore-ServiceStartup -ServiceName 'SysMain' -DefaultStartupType 'Automatic' }
         BulkApply = $false
     },
     @{
@@ -627,7 +593,6 @@ $Tweaks = @(
         Hint = 'уменьшает индексирование, но ухудшает поиск в меню Пуск и Проводнике'
         Test = { Test-ServiceDisabled 'WSearch' }
         On = { Set-ServiceDisabled 'WSearch' }
-        Off = { Restore-ServiceStartup -ServiceName 'WSearch' -DefaultStartupType 'Automatic' }
         BulkApply = $false
     },
     @{
@@ -635,7 +600,6 @@ $Tweaks = @(
         Hint = 'может ограничить часть диагностики Windows; не отключает обновления'
         Test = { Test-ServiceDisabled 'DiagTrack' }
         On = { Set-ServiceDisabled 'DiagTrack' }
-        Off = { Restore-ServiceStartup -ServiceName 'DiagTrack' -DefaultStartupType 'Manual' }
         BulkApply = $false
     },
     @{
@@ -648,8 +612,7 @@ $Tweaks = @(
             foreach ($name in $found) { if ((Test-ServiceDisabled $name) -ne $true) { return $false } }
             return $true
         }
-        On = { foreach ($name in @('XblAuthManager','XblGameSave','XboxNetApiSvc')) { if (Get-Service -Name $name -ErrorAction SilentlyContinue) { Set-ServiceDisabled $name } } }
-        Off = { foreach ($name in @('XblAuthManager','XblGameSave','XboxNetApiSvc')) { Restore-ServiceStartup -ServiceName $name -DefaultStartupType 'Manual' } }
+        On = { foreach ($name in @('XblAuthManager','XblGameSave','XboxNetApiSvc')) { Set-ServiceDisabled $name } }
         BulkApply = $false
     },
     @{
@@ -657,16 +620,7 @@ $Tweaks = @(
         Hint = 'на ноутбуке увеличивает расход энергии; эффект на FPS зависит от системы'
         Test = { (Get-ActivePowerScheme) -eq '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' }
         On = {
-            $current=Get-ActivePowerScheme
-            Save-AdvancedOriginal 'PowerSchemeOriginal' $current
             Set-ActivePowerScheme '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
-        }
-        Off = {
-            if ($script:AdvancedState.ContainsKey('PowerSchemeOriginal')) {
-                Set-ActivePowerScheme ([string]$script:AdvancedState['PowerSchemeOriginal'])
-                $script:AdvancedState.Remove('PowerSchemeOriginal') | Out-Null
-                Save-AdvancedState
-            } else { Set-ActivePowerScheme '381b4222-f694-41f0-9685-ff5bb260df2e' }
         }
         BulkApply = $false
     },
@@ -674,20 +628,7 @@ $Tweaks = @(
         Name = 'Отключить гибернацию'
         Hint = 'удаляет hiberfil.sys; быстрый запуск также может перестать работать'
         Test = { -not (Test-Path -LiteralPath (Join-Path $env:SystemDrive 'hiberfil.sys')) }
-        On = {
-            Save-AdvancedOriginal 'HibernateFileExisted' ([bool](Test-Path -LiteralPath (Join-Path $env:SystemDrive 'hiberfil.sys')))
-            & powercfg.exe /hibernate off
-            if ($LASTEXITCODE -ne 0) { throw 'Не удалось отключить гибернацию.' }
-        }
-        Off = {
-            $wasEnabled = $false
-            if ($script:AdvancedState.ContainsKey('HibernateFileExisted')) { $wasEnabled = [bool]$script:AdvancedState['HibernateFileExisted'] }
-            $state = if ($wasEnabled) { 'on' } else { 'off' }
-            & powercfg.exe /hibernate $state
-            if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить исходное состояние гибернации.' }
-            $script:AdvancedState.Remove('HibernateFileExisted') | Out-Null
-            Save-AdvancedState
-        }
+        Unavailable = 'Гибернация недоступна в резервном режиме: полного обратимого снимка нет.'
         BulkApply = $false
     },
     @{
@@ -695,7 +636,6 @@ $Tweaks = @(
         Hint = 'может увеличить время загрузки; требует перезагрузки для полного эффекта'
         Test = { (Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' 'HiberbootEnabled') -eq 0 }
         On = { Set-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' 'HiberbootEnabled' 0 }
-        Off = { Restore-RegOriginalOrSet 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' 'HiberbootEnabled' 1 }
         BulkApply = $false
     },
     @{
@@ -703,7 +643,6 @@ $Tweaks = @(
         Hint = 'экспериментальный MMCSS-параметр; сравни результаты до и после, ping может не измениться'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile' 'NetworkThrottlingIndex') -eq -1 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile' 'NetworkThrottlingIndex' ([uint32]::MaxValue) }
-        Off = { Restore-RegOriginalOrSet 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile' 'NetworkThrottlingIndex' 10 }
         BulkApply = $false
     },
     @{
@@ -711,7 +650,6 @@ $Tweaks = @(
         Hint = 'меняет резерв CPU для мультимедийных задач; не является прямой настройкой ping'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile' 'SystemResponsiveness') -eq 10 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile' 'SystemResponsiveness' 10 }
-        Off = { Restore-RegOriginalOrSet 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile' 'SystemResponsiveness' 20 }
         BulkApply = $false
     }
     ,@{
@@ -720,7 +658,6 @@ $Tweaks = @(
         Hint = 'отключает локальную историю скопированного; текущий буфер продолжит работать'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Clipboard' 'EnableClipboardHistory') -eq 0 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Clipboard' 'EnableClipboardHistory' 0 }
-        Off = { Restore-RegOriginalOrSet 'HKCU:\Software\Microsoft\Clipboard' 'EnableClipboardHistory' 1 }
         BulkApply = $false
     }
     ,@{
@@ -729,7 +666,6 @@ $Tweaks = @(
         Hint = 'не передаёт элементы буфера обмена через учётную запись Microsoft'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Clipboard' 'EnableCloudClipboard') -eq 0 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Clipboard' 'EnableCloudClipboard' 0 }
-        Off = { Restore-RegOriginalOrSet 'HKCU:\Software\Microsoft\Clipboard' 'EnableCloudClipboard' 1 }
         BulkApply = $false
     }
     ,@{
@@ -738,7 +674,6 @@ $Tweaks = @(
         Hint = 'убирает запросы на отправку отзывов; диагностические журналы не очищает'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Siuf\Rules' 'PeriodInNanoSeconds') -eq 0 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Siuf\Rules' 'PeriodInNanoSeconds' 0 }
-        Off = { Restore-RegOriginalOrRemove 'HKCU:\Software\Microsoft\Siuf\Rules' 'PeriodInNanoSeconds' }
         BulkApply = $false
     }
     ,@{
@@ -747,7 +682,6 @@ $Tweaks = @(
         Hint = 'политика Windows 11; не удаляет компонент и не затрагивает версии без Recall'
         Test = { if ([Environment]::OSVersion.Version.Build -lt 22000) { return $null }; (Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis') -eq 1 }
         On = { if ([Environment]::OSVersion.Version.Build -lt 22000) { throw 'Этот параметр предназначен для Windows 11.' }; Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis' 1 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis' }
         BulkApply = $false
     }
     ,@{
@@ -756,7 +690,6 @@ $Tweaks = @(
         Hint = 'политика ИИ-функции Windows 11; действие зависит от редакции и сборки'
         Test = { if ([Environment]::OSVersion.Version.Build -lt 22000) { return $null }; (Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'DisableClickToDo') -eq 1 }
         On = { if ([Environment]::OSVersion.Version.Build -lt 22000) { throw 'Этот параметр предназначен для Windows 11.' }; Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'DisableClickToDo' 1 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'DisableClickToDo' }
         BulkApply = $false
     }
     ,@{
@@ -765,7 +698,6 @@ $Tweaks = @(
         Hint = 'политики Microsoft Edge; применяются при установленном Edge и перезапуске браузера'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'MetricsReportingEnabled') -eq 0 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'MetricsReportingEnabled' 0 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'MetricsReportingEnabled' }
         BulkApply = $false
     }
     ,@{
@@ -774,7 +706,6 @@ $Tweaks = @(
         Hint = 'браузер может запускаться медленнее; политики применяются после перезапуска Edge'
         Test = { ((Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'BackgroundModeEnabled') -eq 0) -and ((Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'StartupBoostEnabled') -eq 0) }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'BackgroundModeEnabled' 0; Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'StartupBoostEnabled' 0 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'BackgroundModeEnabled'; Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'StartupBoostEnabled' }
         BulkApply = $false
     }
     ,@{
@@ -783,7 +714,6 @@ $Tweaks = @(
         Hint = 'политика Google Chrome; если браузер установлен, применяется после его перезапуска'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Google\Chrome' 'MetricsReportingEnabled') -eq 0 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Google\Chrome' 'MetricsReportingEnabled' 0 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Google\Chrome' 'MetricsReportingEnabled' }
         BulkApply = $false
     }
     ,@{
@@ -792,7 +722,6 @@ $Tweaks = @(
         Hint = 'политика Mozilla Firefox; применяется при установленном браузере'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Mozilla\Firefox' 'DisableTelemetry') -eq 1 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Mozilla\Firefox' 'DisableTelemetry' 1 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Mozilla\Firefox' 'DisableTelemetry' }
         BulkApply = $false
     }
     ,@{
@@ -801,7 +730,6 @@ $Tweaks = @(
         Hint = 'Windows не будет загружать часть сведений и приложений производителя устройств'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Device Metadata' 'PreventDeviceMetadataFromNetwork') -eq 1 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Device Metadata' 'PreventDeviceMetadataFromNetwork' 1 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Device Metadata' 'PreventDeviceMetadataFromNetwork' }
         BulkApply = $false
     }
     ,@{
@@ -810,7 +738,6 @@ $Tweaks = @(
         Hint = 'показывает системные этапы; не ускоряет запуск'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' 'VerboseStatus') -eq 1 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' 'VerboseStatus' 1 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' 'VerboseStatus' }
         BulkApply = $false
     }
     ,@{
@@ -819,7 +746,6 @@ $Tweaks = @(
         Hint = 'уменьшает интервалы между элементами Проводника; Windows 11'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'UseCompactMode') -eq 1 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'UseCompactMode' 1 }
-        Off = { Restore-RegOriginalOrSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'UseCompactMode' 0 }
         BulkApply = $false
     }
     ,@{
@@ -827,8 +753,7 @@ $Tweaks = @(
         Confirm = $true
         Hint = 'возвращает расширенное меню правой кнопки; перезапусти Проводник'
         Test = { $k='HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32'; try { (Get-Item -LiteralPath $k -ErrorAction Stop).GetValue('') -eq '' } catch { $false } }
-        On = { $k='HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32'; if (-not (Test-Path $k)) { New-Item -Path $k -Force | Out-Null }; Save-RegOriginal -Path $k -Name ''; Set-Item -LiteralPath $k -Value '' }
-        Off = { Restore-OriginalValue -Path 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32' -Name '' }
+        On = { Set-RegValue 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32' '' '' 'String' }
         BulkApply = $false
     }
     ,@{
@@ -837,7 +762,6 @@ $Tweaks = @(
         Hint = 'меняет поведение привязки окон в Windows 11; остальные способы Snap остаются'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'EnableSnapAssistFlyout') -eq 0 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'EnableSnapAssistFlyout' 0 }
-        Off = { Restore-RegOriginalOrSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'EnableSnapAssistFlyout' 1 }
         BulkApply = $false
     }
     ,@{
@@ -846,7 +770,6 @@ $Tweaks = @(
         Hint = 'убирает всплывающие советы в Settings и меню Пуск'
         Test = { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SoftLandingEnabled') -eq 0 }
         On = { Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SoftLandingEnabled' 0 }
-        Off = { Restore-RegOriginalOrSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SoftLandingEnabled' 1 }
         BulkApply = $false
     }
     ,@{
@@ -855,7 +778,6 @@ $Tweaks = @(
         Hint = 'повышает активность фоновых приложений и расход энергии; тепловое ограничение не меняет'
         Test = { (Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling' 'PowerThrottlingOff') -eq 1 }
         On = { Set-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling' 'PowerThrottlingOff' 1 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling' 'PowerThrottlingOff' }
         BulkApply = $false
     }
     ,@{
@@ -864,7 +786,6 @@ $Tweaks = @(
         Hint = 'Windows 10 2004+ и поддерживаемый GPU; требует перезагрузки, результаты зависят от драйвера'
         Test = { (Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode') -eq 2 }
         On = { if ([Environment]::OSVersion.Version.Build -lt 19041) { throw 'Требуется Windows 10 версии 2004 или новее.' }; Set-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode' 2 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode' }
         BulkApply = $false
         Restart = $true
     }
@@ -874,7 +795,6 @@ $Tweaks = @(
         Hint = 'диагностический обход мерцания/подёргивания на отдельных GPU; требует перезагрузки'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' 'OverlayTestMode') -eq 5 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' 'OverlayTestMode' 5 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' 'OverlayTestMode' }
         BulkApply = $false
         Restart = $true
     }
@@ -884,7 +804,6 @@ $Tweaks = @(
         Hint = 'Microsoft округляет значения ниже 10 до 20; возможный эффект может быть малым'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile' 'SystemResponsiveness') -eq 0 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile' 'SystemResponsiveness' 0 }
-        Off = { Restore-RegOriginalOrSet 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile' 'SystemResponsiveness' 20 }
         BulkApply = $false
     }
     ,@{
@@ -893,7 +812,6 @@ $Tweaks = @(
         Hint = 'начальное состояние клавиатуры; фактический эффект зависит от настроек профиля и устройства'
         Test = { (Get-RegValue 'HKCU:\Control Panel\Keyboard' 'InitialKeyboardIndicators') -eq '2' }
         On = { Set-RegValue 'HKCU:\Control Panel\Keyboard' 'InitialKeyboardIndicators' '2' 'String' }
-        Off = { Restore-RegOriginalOrSet 'HKCU:\Control Panel\Keyboard' 'InitialKeyboardIndicators' '0' 'String' }
         BulkApply = $false
     }
     ,@{
@@ -902,7 +820,6 @@ $Tweaks = @(
         Hint = 'убирает всплывающие диалоги Sticky/Filter/Toggle Keys; доступность функций можно вернуть в Settings'
         Test = { (Get-RegValue 'HKCU:\Control Panel\Accessibility\StickyKeys' 'Flags') -eq '506' }
         On = { Set-RegValue 'HKCU:\Control Panel\Accessibility\StickyKeys' 'Flags' '506' 'String'; Set-RegValue 'HKCU:\Control Panel\Accessibility\Keyboard Response' 'Flags' '122' 'String'; Set-RegValue 'HKCU:\Control Panel\Accessibility\ToggleKeys' 'Flags' '58' 'String' }
-        Off = { Restore-RegOriginalOrSet 'HKCU:\Control Panel\Accessibility\StickyKeys' 'Flags' '510' 'String'; Restore-RegOriginalOrSet 'HKCU:\Control Panel\Accessibility\Keyboard Response' 'Flags' '126' 'String'; Restore-RegOriginalOrSet 'HKCU:\Control Panel\Accessibility\ToggleKeys' 'Flags' '62' 'String' }
         BulkApply = $false
     }
     ,@{
@@ -911,7 +828,6 @@ $Tweaks = @(
         Hint = 'только если устройство не участвует в Windows Insider; может влиять на получение сборок'
         Test = { Test-ServiceDisabled 'wisvc' }
         On = { Set-ServiceDisabled 'wisvc' }
-        Off = { Restore-ServiceStartup -ServiceName 'wisvc' -DefaultStartupType 'Manual' }
         BulkApply = $false
     }
     ,@{
@@ -920,7 +836,6 @@ $Tweaks = @(
         Hint = 'отключай только если факс-модем/факс-службы не используются'
         Test = { Test-ServiceDisabled 'Fax' }
         On = { Set-ServiceDisabled 'Fax' }
-        Off = { Restore-ServiceStartup -ServiceName 'Fax' -DefaultStartupType 'Manual' }
         BulkApply = $false
     }
     ,@{
@@ -929,7 +844,6 @@ $Tweaks = @(
         Hint = 'отключает синхронизацию офлайн-карт; влияет на приложения, использующие карты офлайн'
         Test = { Test-ServiceDisabled 'MapsBroker' }
         On = { Set-ServiceDisabled 'MapsBroker' }
-        Off = { Restore-ServiceStartup -ServiceName 'MapsBroker' -DefaultStartupType 'Automatic' }
         BulkApply = $false
     }
     ,@{
@@ -938,7 +852,6 @@ $Tweaks = @(
         Hint = 'служба DoSvc управляет оптимизацией доставки; выключение может менять загрузку обновлений'
         Test = { Test-ServiceDisabled 'DoSvc' }
         On = { Set-ServiceDisabled 'DoSvc' }
-        Off = { Restore-ServiceStartup -ServiceName 'DoSvc' -DefaultStartupType 'Automatic' }
         BulkApply = $false
         Restart = $true
     }
@@ -948,7 +861,6 @@ $Tweaks = @(
         Hint = 'разрешает приложениям, поддерживающим long paths, открывать пути длиннее MAX_PATH'
         Test = { (Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' 'LongPathsEnabled') -eq 1 }
         On = { Set-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' 'LongPathsEnabled' 1 }
-        Off = { Restore-RegOriginalOrSet 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' 'LongPathsEnabled' 0 }
         BulkApply = $false
         Restart = $true
     }
@@ -958,7 +870,6 @@ $Tweaks = @(
         Hint = 'отключает размытие фонового изображения экрана входа; Windows 10/11'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'DisableAcrylicBackgroundOnLogon') -eq 1 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'DisableAcrylicBackgroundOnLogon' 1 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'DisableAcrylicBackgroundOnLogon' }
         BulkApply = $false
     }
     ,@{
@@ -967,7 +878,6 @@ $Tweaks = @(
         Hint = 'может экономить память/трафик, но ссылки открываются медленнее; перезапусти Edge'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'NetworkPredictionOptions') -eq 2 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'NetworkPredictionOptions' 2 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'NetworkPredictionOptions' }
         BulkApply = $false
     }
     ,@{
@@ -976,7 +886,6 @@ $Tweaks = @(
         Hint = 'Chrome полностью завершается после закрытия окон; политика применяется после перезапуска'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Google\Chrome' 'BackgroundModeEnabled') -eq 0 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Google\Chrome' 'BackgroundModeEnabled' 0 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Google\Chrome' 'BackgroundModeEnabled' }
         BulkApply = $false
     }
     ,@{
@@ -985,7 +894,6 @@ $Tweaks = @(
         Hint = 'экономит трафик/память; может замедлить переход по ссылкам; перезапусти Chrome'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Google\Chrome' 'NetworkPredictionOptions') -eq 2 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Google\Chrome' 'NetworkPredictionOptions' 2 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Google\Chrome' 'NetworkPredictionOptions' }
         BulkApply = $false
     }
     ,@{
@@ -994,7 +902,6 @@ $Tweaks = @(
         Hint = 'снижает сбор контекста страницы Edge; настройки policy зависят от версии браузера'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'HubsSidebarEnabled') -eq 0 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'HubsSidebarEnabled' 0; Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'DiscoverPageContextEnabled' 0; Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'EdgeCopilotEnabled' 0 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'HubsSidebarEnabled'; Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'DiscoverPageContextEnabled'; Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'EdgeCopilotEnabled' }
         BulkApply = $false
     }
     ,@{
@@ -1003,7 +910,6 @@ $Tweaks = @(
         Hint = 'отключает только элемент UI; параметры политики могут не поддерживаться некоторыми сборками'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Chat' 'ChatIcon') -eq 3 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Chat' 'ChatIcon' 3 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Chat' 'ChatIcon' }
         BulkApply = $false
     }
 
@@ -1013,7 +919,6 @@ $Tweaks = @(
         Hint = 'Отключает WAP Push Routing; обычным домашним ПК обычно не нужен.'
         Test = { Test-ServiceDisabled 'dmwappushservice' }
         On = { Set-ServiceDisabled 'dmwappushservice' }
-        Off = { Restore-ServiceStartup -ServiceName 'dmwappushservice' -DefaultStartupType 'Manual' }
         BulkApply = $false
     }
     ,@{
@@ -1022,7 +927,6 @@ $Tweaks = @(
         Hint = 'Уменьшает часть диагностических средств Windows; может усложнить автоматическое устранение неполадок.'
         Test = { Test-ServiceDisabled 'DPS' }
         On = { Set-ServiceDisabled 'DPS' }
-        Off = { Restore-ServiceStartup -ServiceName 'DPS' -DefaultStartupType 'Automatic' }
         BulkApply = $false
     }
     ,@{
@@ -1031,7 +935,6 @@ $Tweaks = @(
         Hint = 'Останавливает хост диагностических служб Windows.'
         Test = { Test-ServiceDisabled 'WdiServiceHost' }
         On = { Set-ServiceDisabled 'WdiServiceHost' }
-        Off = { Restore-ServiceStartup -ServiceName 'WdiServiceHost' -DefaultStartupType 'Manual' }
         BulkApply = $false
     }
     ,@{
@@ -1040,7 +943,6 @@ $Tweaks = @(
         Hint = 'Останавливает системный хост диагностики Windows.'
         Test = { Test-ServiceDisabled 'WdiSystemHost' }
         On = { Set-ServiceDisabled 'WdiSystemHost' }
-        Off = { Restore-ServiceStartup -ServiceName 'WdiSystemHost' -DefaultStartupType 'Manual' }
         BulkApply = $false
     }
     ,@{
@@ -1049,7 +951,6 @@ $Tweaks = @(
         Hint = 'Может мешать подсказкам/исправлениям совместимости старых программ.'
         Test = { Test-ServiceDisabled 'PcaSvc' }
         On = { Set-ServiceDisabled 'PcaSvc' }
-        Off = { Restore-ServiceStartup -ServiceName 'PcaSvc' -DefaultStartupType 'Manual' }
         BulkApply = $false
     }
     ,@{
@@ -1058,7 +959,6 @@ $Tweaks = @(
         Hint = 'Только уведомления принтера; печать обычно остаётся доступна.'
         Test = { Test-ServiceDisabled 'PrintNotify' }
         On = { Set-ServiceDisabled 'PrintNotify' }
-        Off = { Restore-ServiceStartup -ServiceName 'PrintNotify' -DefaultStartupType 'Manual' }
         BulkApply = $false
     }
     ,@{
@@ -1067,7 +967,6 @@ $Tweaks = @(
         Hint = 'Может отключить экранную клавиатуру и рукописный ввод на сенсорных устройствах.'
         Test = { Test-ServiceDisabled 'TabletInputService' }
         On = { Set-ServiceDisabled 'TabletInputService' }
-        Off = { Restore-ServiceStartup -ServiceName 'TabletInputService' -DefaultStartupType 'Manual' }
         BulkApply = $false
     }
     ,@{
@@ -1076,7 +975,6 @@ $Tweaks = @(
         Hint = 'Может повлиять на QoS для потокового аудио/видео в сети.'
         Test = { Test-ServiceDisabled 'QWAVE' }
         On = { Set-ServiceDisabled 'QWAVE' }
-        Off = { Restore-ServiceStartup -ServiceName 'QWAVE' -DefaultStartupType 'Manual' }
         BulkApply = $false
     }
     ,@{
@@ -1085,7 +983,6 @@ $Tweaks = @(
         Hint = 'Отключает общий доступ к Интернету и связанные функции точки доступа Windows.'
         Test = { Test-ServiceDisabled 'SharedAccess' }
         On = { Set-ServiceDisabled 'SharedAccess' }
-        Off = { Restore-ServiceStartup -ServiceName 'SharedAccess' -DefaultStartupType 'Manual' }
         BulkApply = $false
     }
     ,@{
@@ -1094,7 +991,6 @@ $Tweaks = @(
         Hint = 'Отключает обнаружение UPnP-устройств в локальной сети.'
         Test = { Test-ServiceDisabled 'SSDPSRV' }
         On = { Set-ServiceDisabled 'SSDPSRV' }
-        Off = { Restore-ServiceStartup -ServiceName 'SSDPSRV' -DefaultStartupType 'Manual' }
         BulkApply = $false
     }
     ,@{
@@ -1103,7 +999,6 @@ $Tweaks = @(
         Hint = 'Отключает управление UPnP-устройствами; может повлиять на обнаружение устройств.'
         Test = { Test-ServiceDisabled 'upnphost' }
         On = { Set-ServiceDisabled 'upnphost' }
-        Off = { Restore-ServiceStartup -ServiceName 'upnphost' -DefaultStartupType 'Manual' }
         BulkApply = $false
     }
     ,@{
@@ -1112,7 +1007,6 @@ $Tweaks = @(
         Hint = 'Отключай только если Bluetooth-устройства не используются.'
         Test = { Test-ServiceDisabled 'bthserv' }
         On = { Set-ServiceDisabled 'bthserv' }
-        Off = { Restore-ServiceStartup -ServiceName 'bthserv' -DefaultStartupType 'Manual' }
         BulkApply = $false
     }
     ,@{
@@ -1121,7 +1015,6 @@ $Tweaks = @(
         Hint = 'Может нарушить работу Bluetooth-гарнитур и hands-free аудио.'
         Test = { Test-ServiceDisabled 'BTAGService' }
         On = { Set-ServiceDisabled 'BTAGService' }
-        Off = { Restore-ServiceStartup -ServiceName 'BTAGService' -DefaultStartupType 'Manual' }
         BulkApply = $false
     }
     ,@{
@@ -1130,7 +1023,6 @@ $Tweaks = @(
         Hint = 'Может нарушить поддержку контроллеров Xbox и игровых аксессуаров.'
         Test = { Test-ServiceDisabled 'XboxGipSvc' }
         On = { Set-ServiceDisabled 'XboxGipSvc' }
-        Off = { Restore-ServiceStartup -ServiceName 'XboxGipSvc' -DefaultStartupType 'Manual' }
         BulkApply = $false
     }
     ,@{
@@ -1139,7 +1031,6 @@ $Tweaks = @(
         Hint = 'NVIDIA only; отключение может повлиять на телеметрию/обновление драйвера.'
         Test = { Test-ServiceDisabled 'NvTelemetryContainer' }
         On = { Set-ServiceDisabled 'NvTelemetryContainer' }
-        Off = { Restore-ServiceStartup -ServiceName 'NvTelemetryContainer' -DefaultStartupType 'Manual' }
         BulkApply = $false
     }
     ,@{
@@ -1148,7 +1039,6 @@ $Tweaks = @(
         Hint = 'Отключает отправку диагностических crash reports; сбор локальных данных может измениться.'
         Test = { Test-ServiceDisabled 'WerSvc' }
         On = { Set-ServiceDisabled 'WerSvc' }
-        Off = { Restore-ServiceStartup -ServiceName 'WerSvc' -DefaultStartupType 'Manual' }
         BulkApply = $false
     }
     ,@{
@@ -1157,7 +1047,6 @@ $Tweaks = @(
         Hint = 'Останавливает отправку error reports по policy; локальные события могут сохраниться.'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting' 'Disabled') -eq 1 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting' 'Disabled' 1 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting' 'Disabled' }
         BulkApply = $false
     }
     ,@{
@@ -1166,7 +1055,6 @@ $Tweaks = @(
         Hint = 'Обновления Windows остаются включены; драйверы нужно обновлять отдельно.'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' 'ExcludeWUDriversInQualityUpdate') -eq 1 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' 'ExcludeWUDriversInQualityUpdate' 1 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' 'ExcludeWUDriversInQualityUpdate' }
         BulkApply = $false
     }
     ,@{
@@ -1175,7 +1063,6 @@ $Tweaks = @(
         Hint = 'Policy может игнорироваться отдельными версиями; Active Hours остаётся штатным способом.'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' 'NoAutoRebootWithLoggedOnUsers') -eq 1 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' 'NoAutoRebootWithLoggedOnUsers' 1 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' 'NoAutoRebootWithLoggedOnUsers' }
         BulkApply = $false
     }
     ,@{
@@ -1184,7 +1071,6 @@ $Tweaks = @(
         Hint = 'Скрывает/ограничивает Widgets на поддерживаемых редакциях и сборках Windows 11.'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' 'AllowNewsAndInterests') -eq 0 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' 'AllowNewsAndInterests' 0 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' 'AllowNewsAndInterests' }
         BulkApply = $false
     }
     ,@{
@@ -1193,180 +1079,13 @@ $Tweaks = @(
         Hint = 'На части редакций Windows 10/11 policy может игнорироваться.'
         Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization' 'NoLockScreen') -eq 1 }
         On = { Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization' 'NoLockScreen' 1 }
-        Off = { Restore-RegOriginalOrRemove 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization' 'NoLockScreen' }
         BulkApply = $false
     }
 )
 
-$ExperimentalTweaks = @(
-    @{
-        Name = 'Microsoft Defender: отключить защиту в реальном времени'
-        Hint = 'Tamper Protection может блокировать настройку; проверяй фактический статус в [D]'
-        Test = {
-            $pref = $null; try { $pref = Get-MpPreference -ErrorAction Stop } catch { }
-            (($pref -and $pref.DisableRealtimeMonitoring) -or
-             ((Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection' 'DisableRealtimeMonitoring') -eq 1))
-        }
-        On = {
-            $pref = Get-MpPreference -ErrorAction Stop
-            Save-AdvancedOriginal 'DefenderRealtimeOriginal' ([bool]$pref.DisableRealtimeMonitoring)
-            Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction Stop
-            Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender' 'DisableAntiSpyware' 1
-            Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection' 'DisableRealtimeMonitoring' 1
-        }
-        Off = {
-            $original = $false
-            if ($script:AdvancedState.ContainsKey('DefenderRealtimeOriginal')) { $original = [bool]$script:AdvancedState['DefenderRealtimeOriginal'] }
-            Set-MpPreference -DisableRealtimeMonitoring $original -ErrorAction Stop
-            Restore-OriginalValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender' 'DisableAntiSpyware'
-            Restore-OriginalValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection' 'DisableRealtimeMonitoring'
-        }
-        Restart = $false
-    },
-    @{
-        Name = 'SmartScreen: отключить проверки Windows и Edge'
-        Hint = 'ослабляет защиту от скачанных вредоносных файлов и сайтов'
-        Test = {
-            ((Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'EnableSmartScreen') -eq 0) -or
-            ((Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'SmartScreenEnabled') -eq 0)
-        }
-        On = {
-            Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'EnableSmartScreen' 0
-            Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'SmartScreenEnabled' 0
-            Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'SmartScreenPuaEnabled' 0
-            Set-RegValue 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' 'SmartScreenEnabled' 'Off' 'String'
-        }
-        Off = {
-            Restore-OriginalValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'EnableSmartScreen'
-            Restore-OriginalValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'SmartScreenEnabled'
-            Restore-OriginalValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'SmartScreenPuaEnabled'
-            Restore-OriginalValue 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' 'SmartScreenEnabled'
-        }
-        Restart = $false
-    },
-    @{
-        Name = 'UAC: отключить контроль учётных записей'
-        Hint = 'снижает защиту от несанкционированных изменений; требуется перезагрузка'
-        Test = { (Get-RegValue 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' 'EnableLUA') -eq 0 }
-        On = { Set-RegValue 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' 'EnableLUA' 0 }
-        Off = { Restore-OriginalValue 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' 'EnableLUA' }
-        Restart = $true
-    },
-    @{
-        Name = 'System Restore: отключить защиту и создание точек'
-        Hint = 'не удаляет уже созданные точки, но отключает System Restore; требуется перезагрузка'
-        Test = { (Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\SystemRestore' 'DisableSR') -eq 1 }
-        On = {
-            Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\SystemRestore' 'DisableSR' 1
-            Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\SystemRestore' 'DisableConfig' 1
-        }
-        Off = {
-            Restore-OriginalValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\SystemRestore' 'DisableSR'
-            Restore-OriginalValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\SystemRestore' 'DisableConfig'
-        }
-        Restart = $true
-    },
-    @{
-        Name = 'Windows Update: блокировать автообновления и службы'
-        Hint = 'может оставить систему без обновлений безопасности; Windows может восстановить службы'
-        Test = {
-            ((Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' 'NoAutoUpdate') -eq 1) -or
-            ((Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Services\wuauserv' 'Start') -eq 4)
-        }
-        On = {
-            Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' 'NoAutoUpdate' 1
-            foreach ($svc in @('wuauserv','UsoSvc','WaaSMedicSvc')) {
-                try {
-                    Set-RegValue "HKLM:\SYSTEM\CurrentControlSet\Services\$svc" 'Start' 4
-                    Stop-Service -Name $svc -Force -ErrorAction SilentlyContinue
-                    Set-Service -Name $svc -StartupType Disabled -ErrorAction Stop
-                } catch { Write-Host "Не удалось полностью отключить ${svc}: $($_.Exception.Message)" -ForegroundColor Yellow }
-            }
-        }
-        Off = {
-            Restore-OriginalValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' 'NoAutoUpdate'
-            foreach ($svc in @('wuauserv','UsoSvc','WaaSMedicSvc')) {
-                try { Restore-ServiceStartup -ServiceName $svc } catch { Write-Host "Не удалось восстановить ${svc}: $($_.Exception.Message)" -ForegroundColor Yellow }
-            }
-        }
-        Restart = $true
-    },
-    @{
-        Name = 'Отключить проверку целостности подписей драйверов (BCDEdit)'
-        Hint = 'сильно ослабляет защиту ядра; Secure Boot может блокировать; подписи приложений не отключает'
-        Test = { (Get-BcdNoIntegrityState) -eq $true }
-        On = {
-            $current = Get-BcdNoIntegrityState
-            if ($null -eq $current) { throw 'Не удалось прочитать BCD.' }
-            Save-AdvancedOriginal 'BcdNoIntegrityOriginal' ([bool]$current)
-            Set-BcdNoIntegrityState -Enabled $true
-        }
-        Off = {
-            $original = $false
-            if ($script:AdvancedState.ContainsKey('BcdNoIntegrityOriginal')) { $original = [bool]$script:AdvancedState['BcdNoIntegrityOriginal'] }
-            Set-BcdNoIntegrityState -Enabled $original
-        }
-        Restart = $true
-    },
-    @{
-        Name = 'Тестовый режим подписи драйверов (не отключает все подписи)'
-        Hint = 'разрешает тестовые подписи; не отменяет проверку подписей приложений; Secure Boot может блокировать'
-        Test = { (Get-TestSigningState) -eq $true }
-        On = {
-            $current = Get-TestSigningState
-            if ($null -eq $current) { throw 'Не удалось прочитать BCD.' }
-            Save-AdvancedOriginal 'BcdTestSigningOriginal' ([bool]$current)
-            Set-TestSigningState -Enabled $true
-        }
-        Off = {
-            $original = $false
-            if ($script:AdvancedState.ContainsKey('BcdTestSigningOriginal')) { $original = [bool]$script:AdvancedState['BcdTestSigningOriginal'] }
-            Set-TestSigningState -Enabled $original
-        }
-        Restart = $true
-    }
-)
-
 function Invoke-ExperimentalMenu {
-    while ($true) {
-        Clear-Host
-Write-Host '  ЭКСПЕРИМЕНТАЛЬНЫЕ НАСТРОЙКИ БЕЗОПАСНОСТИ' -ForegroundColor Red
-        Write-Host '  Создай резервную копию перед изменениями. Эти пункты НЕ входят в [A] и требуют подтверждения.' -ForegroundColor Yellow
-        Write-Host '  [R] восстанавливает реестр и сохранённые состояния Defender/BCD, где это возможно.' -ForegroundColor DarkGray
-        Write-Host ''
-        for ($i = 0; $i -lt $ExperimentalTweaks.Count; $i++) {
-            $t = $ExperimentalTweaks[$i]
-            $on = $false
-            try { $on = [bool](& $t.Test) } catch { }
-            $state = if ($on) { 'ВКЛ' } else { 'ВЫКЛ' }
-            $color = if ($on) { 'Red' } else { 'Green' }
-            Write-Host ('  [{0}] [{1}] {2}' -f ($i + 1), $state, $t.Name) -ForegroundColor $color
-            Write-Host ('      ' + $t.Hint) -ForegroundColor DarkGray
-        }
-        Write-Host ''
-        Write-Host '  Выбор номера переключает один пункт; массового применения здесь нет.' -ForegroundColor Yellow
-        Write-Host '  [Q] Назад' -ForegroundColor DarkGray
-        $choice = (Read-Host '  Выбор').Trim().ToUpperInvariant()
-        if ($choice -in @('Q','Й')) { return }
-        if ($choice -match '^\d+$' -and [int]$choice -ge 1 -and [int]$choice -le $ExperimentalTweaks.Count) {
-            $t = $ExperimentalTweaks[[int]$choice - 1]
-            $isOn = $false
-            try { $isOn = [bool](& $t.Test) } catch { }
-            Write-Host ''
-            if ($isOn) { Write-Host "Будет восстановлено: $($t.Name)" -ForegroundColor Yellow }
-            else { Write-Host "Будет применено: $($t.Name)" -ForegroundColor Red }
-            if ((Read-Host 'Продолжить? (Д/н)').Trim().ToLowerInvariant() -notin @('д','да','y','yes')) { continue }
-            try {
-                if ($isOn) { & $t.Off } else { & $t.On }
-                Write-Host 'Команда выполнена. Windows может ограничить её Tamper Protection, Secure Boot или служебными политиками.' -ForegroundColor Green
-                if ($t.Restart) { Write-Host 'Для полного применения потребуется перезагрузка Windows.' -ForegroundColor Yellow }
-            } catch {
-                Write-Host "Не удалось применить: $($_.Exception.Message)" -ForegroundColor Red
-                Write-Host 'Возможные причины: Tamper Protection, Secure Boot или защищённая служба.' -ForegroundColor DarkGray
-            }
-            Read-Host 'Enter — назад в экспериментальное меню' | Out-Null
-        }
-    }
+    Write-Host 'Экспериментальные изменения защиты недоступны в резервном режиме: безопасный точный откат не подтверждён.' -ForegroundColor Yellow
+    Read-Host 'Enter — назад в меню' | Out-Null
 }
 
 $Categories = @(
@@ -1394,7 +1113,7 @@ function Show-Menu {
     Write-Host '  ────────────────────────────────────────────────────────────────' -ForegroundColor DarkGray
     for ($i = 0; $i -lt $Categories.Count; $i++) {
         $cat = $Categories[$i]
-        $count = if ($cat.Experimental) { $ExperimentalTweaks.Count } else { $cat.Indexes.Count }
+        $count = if ($cat.Experimental) { 0 } else { $cat.Indexes.Count }
         Write-Host ('  [{0}] {1}  ·  {2} настроек' -f ($i + 1), $cat.Name, $count) -ForegroundColor Cyan
         Write-Host ('      ' + $cat.Hint) -ForegroundColor DarkGray
     }
@@ -1409,7 +1128,7 @@ function Show-Menu {
     Write-Host '  [R] Восстановить исходные значения' -ForegroundColor Yellow
     Write-Host '  [Q] Выход' -ForegroundColor DarkGray
     Write-Host ''
-    Write-Host '  Все обычные настройки сохраняются в резервной копии.' -ForegroundColor DarkGray
+    Write-Host '  Перед применением сохраняется снимок поддерживаемых настроек.' -ForegroundColor DarkGray
     Write-Host ('  Файл резервной копии: ' + $script:BackupPath) -ForegroundColor DarkGray
     Write-Host ''
 }
@@ -1428,7 +1147,7 @@ function Invoke-CategoryMenu {
             $tweakIndex = [int]$category.Indexes[$i]
             $t = $Tweaks[$tweakIndex]
             $testState = $null
-            try { $testState = & $t.Test } catch { }
+            try { if (-not $t.Unavailable) { $testState = & $t.Test } } catch { }
             Write-Host ('  [{0}] ' -f ($i + 1)) -ForegroundColor White -NoNewline
             if ($null -eq $testState) {
                 Write-Host ' Н/Д ' -BackgroundColor DarkGray -ForegroundColor White -NoNewline
@@ -1459,52 +1178,53 @@ function Invoke-CategoryMenu {
 function Invoke-Tweak {
     param([int]$Index)
     $t = $Tweaks[$Index]
-    $testState = $null
-    try { $testState = & $t.Test } catch { }
-    if ($null -eq $testState) {
-        Write-Host "`nЭтот пункт недоступен в текущей версии Windows или состояние не удалось проверить." -ForegroundColor Yellow
-        Read-Host 'Enter — назад в меню' | Out-Null
-        return
-    }
-    $isOn = [bool]$testState
-    if ($t.Confirm -and ((Read-Host "Будет $(if ($isOn) {'восстановлено'} else {'применено'}): $($t.Name). Продолжить? (Д/н)").Trim().ToLowerInvariant() -notin @('д','да','y','yes'))) { return }
     try {
-        if ($isOn) { & $t.Off; Write-Host "`nОтключено: $($t.Name)" -ForegroundColor Green }
-        else { & $t.On; Write-Host "`nВключено: $($t.Name)" -ForegroundColor Green }
-        if ($t.Restart) { Write-Host 'Для полного применения потребуется перезагрузка Windows.' -ForegroundColor Yellow }
-        else { Write-Host 'Если изменение не отобразилось сразу, перезапустите Проводник или выйдите из системы.' -ForegroundColor DarkGray }
-    } catch {
-        Write-Host "`nОшибка: $($_.Exception.Message)" -ForegroundColor Red
-        Write-Host 'Часть значений могла примениться; пункт [R] восстановит сохранённые значения.' -ForegroundColor Yellow
-    }
+        if ($script:Entries.ContainsKey([string]$Index)) {
+            if ($t.Confirm -and ((Read-Host "Откатить $($t.Name)? (Д/н)").Trim().ToLowerInvariant() -notin @('д','да','y','yes'))) { return }
+            Restore-Tweak $Index
+            Write-Host "Восстановлено и проверено: $($t.Name)" -ForegroundColor Green
+        } else {
+            if ($t.Unavailable) { throw $t.Unavailable }
+            $state = & $t.Test
+            if ($null -eq $state) { throw 'Пункт недоступен или его состояние не удалось проверить.' }
+            if ($state) { throw 'Параметр уже включён. Нечего откатывать: снимок отсутствует.' }
+            if ($t.Confirm -and ((Read-Host "Применить $($t.Name)? (Д/н)").Trim().ToLowerInvariant() -notin @('д','да','y','yes'))) { return }
+            Apply-Tweak $Index
+            Write-Host "Применено и проверено: $($t.Name)" -ForegroundColor Green
+        }
+        if ($t.Restart) { Write-Host 'Для полного применения может потребоваться перезагрузка Windows.' -ForegroundColor Yellow }
+    } catch { Write-Host $_ -ForegroundColor Yellow }
     Read-Host 'Enter — назад в меню' | Out-Null
 }
 
-function Invoke-ApplyAll {
-    Write-Host ''
-    Write-Host 'Будут включены обычные твики; опасные настройки категории [5] не затрагиваются.' -ForegroundColor Yellow
-    Write-Host 'Это также изменит некоторые предпочтения:' -ForegroundColor Yellow
-    Write-Host 'тёмная тема, показ скрытых файлов, отключение уведомлений/ускорения мыши,' -ForegroundColor Yellow
-    Write-Host 'скрытие недавних файлов, включение Контроля памяти и игрового режима.' -ForegroundColor Yellow
-    Write-Host 'Defender, UAC, SmartScreen, брандмауэр, IPv6 и Windows Update не отключаются.' -ForegroundColor Green
-    Write-Host 'Параметры можно переключать по одному; исходные значения сохранены для [R].' -ForegroundColor DarkGray
-    if ((Read-Host 'Для подтверждения введи ВСЕ').Trim().ToUpperInvariant() -ne 'ВСЕ') { return }
+function Invoke-TweakBatch {
+    param([int[]]$Indexes)
     $applied = 0
     $already = 0
-    $failed = 0
     $skipped = 0
-    foreach ($t in $Tweaks) {
+    $failed = 0
+    foreach ($index in $Indexes) {
+        $t = $Tweaks[$index]
         try {
-            if ($t.BulkApply -eq $false) { $skipped++; continue }
-            if ([bool](& $t.Test)) { $already++; continue }
-            & $t.On
+            if ($t.BulkApply -eq $false -or $t.Unavailable -or $script:Entries.ContainsKey([string]$index)) { $skipped++; continue }
+            $state = & $t.Test
+            if ($null -eq $state) { $skipped++; continue }
+            if ($state) { $already++; continue }
+            Apply-Tweak $index
             $applied++
         } catch {
             $failed++
             Write-Host "Ошибка — $($t.Name): $($_.Exception.Message)" -ForegroundColor Red
         }
     }
-    Write-Host "`nГотово. Включено: $applied; уже включено: $already; пропущено: $skipped; ошибок: $failed." -ForegroundColor Green
+    $color = if ($failed -gt 0) { 'Yellow' } else { 'Green' }
+    Write-Host "Применено и проверено: $applied; уже включено: $already; пропущено: $skipped; ошибок: $failed." -ForegroundColor $color
+}
+
+function Invoke-ApplyAll {
+    Write-Host 'Будут изменены обычные поддерживаемые параметры Windows, в том числе настройки интерфейса и приватности.' -ForegroundColor Yellow
+    if ((Read-Host 'Для подтверждения введи ВСЕ').Trim().ToUpperInvariant() -ne 'ВСЕ') { return }
+    Invoke-TweakBatch (0..($Tweaks.Count - 1))
     Read-Host 'Enter — назад в меню' | Out-Null
 }
 
@@ -1683,11 +1403,7 @@ while ($true) {
         Write-Host 'раздачу обновлений, игровую запись и отображение расширений.' -ForegroundColor Yellow
         Write-Host 'Опасные настройки категории [5] не применяются.' -ForegroundColor Green
         if ((Read-Host 'Продолжить? (Д/н)').Trim().ToLower() -in @('д','да','y','yes')) {
-            foreach ($i in @(0,1,3,4,5)) {
-                try { if (-not [bool](& $Tweaks[$i].Test)) { & $Tweaks[$i].On } }
-                catch { Write-Host "Ошибка в пункте $($Tweaks[$i].Name): $($_.Exception.Message)" -ForegroundColor Red }
-            }
-            Write-Host 'Профиль применён. Исходные значения сохранены.' -ForegroundColor Green
+            Invoke-TweakBatch @(0,1,3,4,5)
         }
         Read-Host 'Enter — назад в меню' | Out-Null
         continue
@@ -1697,5 +1413,6 @@ while ($true) {
     }
 }
 
+$script:JournalLock.Dispose()
 Clear-Host
 Write-Host 'Готово.' -ForegroundColor Green

@@ -9,9 +9,10 @@ public sealed class TweakerItemViewModel : ObservableObject
     private readonly Func<TweakerItemViewModel, Task> _apply;
     private readonly Func<TweakerItemViewModel, Task> _restore;
     private bool? _isApplied;
-    private bool _isAvailable = true;
+    private bool _isAvailable;
     private string _statusDetail = "Не проверено";
     private bool _isBusy;
+    private bool _hasSnapshot;
 
     public TweakerItemViewModel(TweakerDefinition definition, Func<TweakerItemViewModel, Task> apply, Func<TweakerItemViewModel, Task> restore)
     {
@@ -110,7 +111,7 @@ public sealed class TweakerItemViewModel : ObservableObject
     }
 
     public bool CanApply => !IsBusy && IsAvailable && IsApplied != true;
-    public bool CanRestore => !IsBusy && IsAvailable && IsApplied != false;
+    public bool CanRestore => !IsBusy && _hasSnapshot;
 
     public string StatusText => StatusDetail;
 
@@ -137,9 +138,17 @@ public sealed class TweakerItemViewModel : ObservableObject
     {
         IsApplied = state.IsApplied;
         IsAvailable = state.IsAvailable;
+        if (_hasSnapshot != state.HasSnapshot)
+        {
+            _hasSnapshot = state.HasSnapshot;
+            OnPropertyChanged(nameof(CanRestore));
+            RaiseCommandStateChanged();
+        }
         StatusDetail = !string.IsNullOrWhiteSpace(state.ErrorMessage) && !state.IsAvailable
             ? $"{state.StatusText}: {state.ErrorMessage}"
-            : state.StatusText;
+            : state.IsApplied == true && !state.HasSnapshot
+                ? $"{state.StatusText} · нет снимка для отката"
+                : state.StatusText;
     }
 
     private static void RaiseCommandStateChanged() => RelayCommand.RaiseCanExecuteChanged();

@@ -347,8 +347,22 @@ public sealed class DownloadService : IDownloadService, IDisposable
                 // Detect whether all entries share a single top-level wrapper folder (common in portable zips)
                 string? commonRoot = DetectSingleWrapperFolder(archive);
 
+                const int maxEntries = 50_000;
+                const long maxExpandedBytes = 32L * 1024 * 1024 * 1024;
+                if (archive.Entries.Count > maxEntries)
+                    throw new InvalidDataException("Слишком много файлов в ZIP-архиве.");
+                long remainingExpandedBytes = maxExpandedBytes;
+                foreach (ZipArchiveEntry entry in archive.Entries)
+                {
+                    if (entry.Length < 0 || entry.Length > remainingExpandedBytes)
+                        throw new InvalidDataException("Превышен допустимый размер распакованного ZIP (32 ГиБ).");
+                    remainingExpandedBytes -= entry.Length;
+                }
+
                 // First pass: validate EVERY entry path before writing any file to disk
                 var validated = new List<(ZipArchiveEntry Entry, string RelName, string TargetPath, bool IsDirectory)>();
+                var seenFiles = new HashSet<string>(OperatingSystem.IsWindows()
+                    ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
                 foreach (ZipArchiveEntry entry in archive.Entries)
                 {
                     if (string.IsNullOrEmpty(entry.FullName))
@@ -386,7 +400,11 @@ public sealed class DownloadService : IDownloadService, IDisposable
                         throw new IOException($"Обнаружен выход за пределы целевой папки (ZipSlip): {entry.FullName}");
                     }
 
-                    validated.Add((entry, relName, targetPath, relName.EndsWith('/')));
+                    bool isDirectory = relName.EndsWith('/');
+                    if (!isDirectory && !seenFiles.Add(targetPath))
+                        throw new InvalidDataException($"В ZIP повторяется путь к файлу: {entry.FullName}");
+
+                    validated.Add((entry, relName, targetPath, isDirectory));
                 }
 
                 // Second pass: extract validated entries obeying conflict policy
@@ -421,7 +439,7 @@ public sealed class DownloadService : IDownloadService, IDisposable
                         }
                     }
 
-                    entry.ExtractToFile(targetPath, overwrite: conflictPolicy == ZipConflictPolicy.Overwrite);
+                    ExtractCheckedEntry(entry, targetPath, overwrite: conflictPolicy == ZipConflictPolicy.Overwrite);
                     count++;
 
                     if (targetPath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
@@ -446,6 +464,58 @@ public sealed class DownloadService : IDownloadService, IDisposable
             return new ZipExtractResult(false, destinationFolder, 0, [], ex.Message);
         }
     }
+
+    private static void ExtractCheckedEntry(ZipArchiveEntry entry, string target, bool overwrite)
+    {
+        string temporary = Path.Combine(Path.GetDirectoryName(target)!, $".luma-extract-{Guid.NewGuid():N}.part");
+        try
+        {
+            long length = 0;
+            uint checksum = uint.MaxValue;
+            byte[] buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(64 * 1024);
+            try
+            {
+                using Stream source = entry.Open();
+                using var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                int read;
+                while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    length += read;
+                    if (length > entry.Length)
+                        throw new InvalidDataException($"Объём распакованных данных не совпадает с заявленным: {entry.FullName}");
+
+                    for (int i = 0; i < read; i++)
+                        checksum = ZipCrcTable[(checksum ^ buffer[i]) & 0xFF] ^ (checksum >> 8);
+                    output.Write(buffer, 0, read);
+                }
+            }
+            finally
+            {
+                System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
+            }
+
+            // CRC detects archive corruption; trust still comes from the archive SHA-256
+            // reference or the checks applied separately to executable payloads.
+            if (length != entry.Length || ~checksum != entry.Crc32)
+                throw new InvalidDataException($"Контрольная сумма или размер файла в ZIP не совпадает: {entry.FullName}");
+
+            File.SetLastWriteTime(temporary, entry.LastWriteTime.LocalDateTime);
+            File.Move(temporary, target, overwrite);
+        }
+        finally
+        {
+            try { File.Delete(temporary); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    private static readonly uint[] ZipCrcTable = Enumerable.Range(0, 256).Select(value =>
+    {
+        uint crc = (uint)value;
+        for (int bit = 0; bit < 8; bit++)
+            crc = (crc >> 1) ^ ((crc & 1) == 0 ? 0u : 0xEDB88320u);
+        return crc;
+    }).ToArray();
 
     /// <summary>
     /// Strict URL validation permitting ONLY absolute HTTPS URLs without embedded credentials.

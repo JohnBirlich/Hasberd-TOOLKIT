@@ -426,9 +426,61 @@ public sealed class SecurityHardeningTests : IDisposable
     }
 
     [Theory]
-    [InlineData(SignatureStatus.Revoked)]
-    [InlineData(SignatureStatus.ValidTrusted)]
-    public async Task MissingAppsDownload_StagesZipBeforeReplacingExistingFiles(SignatureStatus payloadStatus)
+    [InlineData(".exe", SignatureStatus.Revoked)]
+    [InlineData(".msi", SignatureStatus.UntrustedOrInvalid)]
+    [InlineData(".exe", SignatureStatus.ValidTrusted)]
+    public async Task MissingAppsDownload_StagesDirectReplacementBeforeVerification(string extension, SignatureStatus status)
+    {
+        string filename = "setup" + extension;
+        var app = new AppEntry
+        {
+            Id = "direct-staged",
+            Name = "DirectStaged",
+            Category = "Diagnostics",
+            Profiles = [ProfileKeys.Advanced],
+            ProgramType = "Installer",
+            Path = "../Programs/Diagnostics/DirectStaged",
+            MainExecutable = "../Programs/Diagnostics/DirectStaged/Installer/" + filename
+        };
+        var src = new SourceEntry { DirectDownloadUrl = "https://official.example/" + filename };
+        string folder = Path.Combine(_paths.ProgramsDirectory, "Diagnostics", "DirectStaged", "Installer");
+        Directory.CreateDirectory(folder);
+        string previous = Path.Combine(folder, filename);
+        File.WriteAllText(previous, "ORIGINAL");
+
+        string? staged = null;
+        var downloader = new StubDownloader((_, dest) =>
+        {
+            staged = dest;
+            Assert.NotEqual(previous, dest);
+            File.WriteAllText(dest, "REPLACEMENT");
+            return new DownloadResult(true, false, dest, 11, null);
+        });
+        var verifier = new PerExtensionVerifier(ext =>
+        {
+            Assert.Equal(extension, ext);
+            Assert.Equal("ORIGINAL", File.ReadAllText(previous));
+            return status;
+        });
+        var service = new MissingAppsDownloadService(
+            _paths, _availability, new EmptyOnlineSearch(), downloader, verifier, _logger);
+        BatchDownloadItemResult result = await service.DownloadSingleMissingAsync(app, src,
+            new BatchDownloadOptions(OverwriteExisting: true));
+
+        Assert.NotNull(staged);
+        Assert.False(File.Exists(staged));
+        Assert.Equal(status == SignatureStatus.ValidTrusted ? BatchDownloadItemStatus.Downloaded :
+            BatchDownloadItemStatus.BlockedSecurity, result.Status);
+        if (result.IsSuccess) Assert.Equal(previous, result.SavedFilePath);
+        Assert.Equal(status == SignatureStatus.ValidTrusted ? "REPLACEMENT" : "ORIGINAL", File.ReadAllText(previous));
+    }
+
+    [Theory]
+    [InlineData(SignatureStatus.Revoked, true)]
+    [InlineData(SignatureStatus.Revoked, false)]
+    [InlineData(SignatureStatus.ValidTrusted, true)]
+    [InlineData(SignatureStatus.ValidTrusted, false)]
+    public async Task MissingAppsDownload_StagesZipBeforeReplacingExistingFiles(SignatureStatus payloadStatus, bool extract)
     {
         var app = new AppEntry
         {
@@ -447,6 +499,8 @@ public sealed class SecurityHardeningTests : IDisposable
         {
             using (var s = z.CreateEntry("tool.exe").Open())
                 s.Write("NEW-PROGRAM"u8);
+            using (var s = z.CreateEntry("secondary.msi").Open())
+                s.Write("SECONDARY-INSTALLER"u8);
             using (var s = z.CreateEntry("settings.txt").Open())
                 s.Write("NEW-SETTINGS"u8);
         }
@@ -484,17 +538,23 @@ public sealed class SecurityHardeningTests : IDisposable
             Assert.Equal("ORIGINAL-PROGRAM", File.ReadAllText(originalExe));
             Assert.Equal("ORIGINAL-SETTINGS", File.ReadAllText(originalSettings));
             Assert.Equal("ORIGINAL-ARCHIVE", File.ReadAllText(originalArchive));
-            return ext.Equals(".zip", StringComparison.OrdinalIgnoreCase) ? SignatureStatus.Unsigned : payloadStatus;
+            return ext switch
+            {
+                ".zip" => SignatureStatus.Unsigned,
+                ".msi" => payloadStatus,
+                _ => SignatureStatus.ValidTrusted
+            };
         });
 
         var svc = new MissingAppsDownloadService(
             _paths, _availability, new EmptyOnlineSearch(), fakeDl, verifier, _logger);
 
-        var res = await svc.DownloadSingleMissingAsync(app, src, new BatchDownloadOptions(OverwriteExisting: true));
+        var res = await svc.DownloadSingleMissingAsync(app, src,
+            new BatchDownloadOptions(OverwriteExisting: true, AutoExtractPortableZips: extract));
 
         Assert.NotEmpty(stagedZip);
         Assert.False(File.Exists(stagedZip));
-        Assert.Empty(Directory.GetDirectories(Path.GetDirectoryName(folder)!, ".luma-zip-*"));
+        Assert.Empty(Directory.GetDirectories(Path.GetDirectoryName(folder)!, ".luma-download-*"));
         if (payloadStatus == SignatureStatus.Revoked)
         {
             Assert.Equal(BatchDownloadItemStatus.BlockedSecurity, res.Status);
@@ -505,9 +565,14 @@ public sealed class SecurityHardeningTests : IDisposable
         else
         {
             Assert.Equal(BatchDownloadItemStatus.Downloaded, res.Status);
-            Assert.Equal(originalExe, res.Verification?.FilePath);
-            Assert.Equal("NEW-PROGRAM", File.ReadAllText(originalExe));
-            Assert.Equal("NEW-SETTINGS", File.ReadAllText(originalSettings));
+            Assert.Equal(extract ? originalExe : originalArchive, res.Verification?.FilePath);
+            Assert.Equal(extract ? "NEW-PROGRAM" : "ORIGINAL-PROGRAM", File.ReadAllText(originalExe));
+            Assert.Equal(extract ? "NEW-SETTINGS" : "ORIGINAL-SETTINGS", File.ReadAllText(originalSettings));
+            Assert.Equal(extract, File.Exists(Path.Combine(folder, "secondary.msi")));
+            if (extract)
+                Assert.Equal(Convert.ToHexString(SHA256.HashData("NEW-PROGRAM"u8)), res.ExpectedSha256);
+            else
+                Assert.Null(res.ExpectedSha256);
             Assert.Equal(zipBytes, File.ReadAllBytes(originalArchive));
         }
     }

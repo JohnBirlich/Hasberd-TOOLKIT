@@ -437,32 +437,47 @@ public static class UsbHierarchyCatalog
             folder = norm.Trim('/');
         }
 
-        // Do not create physical profile folders (Shared/Basic/Advanced). Map legacy
-        // Programs/<Profile>/<...> to flat Programs/<...> for folder creation.
-        string[] parts = folder.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length >= 3 &&
-            string.Equals(parts[0], cfg.Programs, StringComparison.OrdinalIgnoreCase) &&
-            CategoryCatalog.IsProfileSegment(parts[1]))
+        // Treat Programs as a complete configured path, not as the first segment:
+        // folder overrides may put it under another directory.
+        string programsPrefix = cfg.Programs + "/";
+        if (folder.StartsWith(programsPrefix, StringComparison.OrdinalIgnoreCase))
         {
-            folder = string.Join('/', parts.Where((_, i) => i != 1));
-            parts = folder.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        }
+            string[] programParts = folder[programsPrefix.Length..]
+                .Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (programParts.Length > 0 && CategoryCatalog.IsProfileSegment(programParts[0]))
+            {
+                programParts = programParts[1..];
+            }
 
-        if (parts.Length > 0 && string.Equals(parts[0], cfg.Programs, StringComparison.OrdinalIgnoreCase))
-        {
-            string[] programParts = parts.Skip(1).ToArray();
-            bool validCategory = programParts.Length >= 2 &&
-                DefaultCategorySubfolders.Contains(programParts[0], StringComparer.OrdinalIgnoreCase);
+            string? category = programParts.Length >= 2
+                ? DefaultCategorySubfolders.FirstOrDefault(candidate =>
+                    candidate.Equals(programParts[0], StringComparison.OrdinalIgnoreCase))
+                : null;
             bool validStoragePath = programParts.Length < 3 ||
                 new[] { "Installer", "Portable", "Package" }.Contains(programParts[2], StringComparer.OrdinalIgnoreCase);
-            if (!validCategory || !validStoragePath)
+            if (category is null || !validStoragePath)
             {
                 return null;
             }
+
+            programParts[0] = category;
+            folder = programsPrefix + string.Join('/', programParts);
+        }
+        else if (folder.Equals(cfg.Programs, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
         }
 
         // Never rename/move existing folders. Only return a canonical Programs target path.
         return folder;
+    }
+
+    /// <summary>Maps a catalog category to a generated Programs directory.</summary>
+    public static string ResolveCategoryFolder(string? category)
+    {
+        string normalized = CategoryCatalog.NormalizeAssignableKey(category);
+        return DefaultCategorySubfolders.FirstOrDefault(folder =>
+            folder.Equals(normalized, StringComparison.OrdinalIgnoreCase)) ?? "SystemTools";
     }
 
     /// <summary>

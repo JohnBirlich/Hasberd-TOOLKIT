@@ -3,54 +3,73 @@ using LumaToolKit.Core.Utilities;
 
 namespace LumaToolKit.Core.Services;
 
-/// <summary>
-/// Read-only catalog for USB ../Scripts/ directory.
-/// </summary>
-public sealed class ScriptCatalogService : IScriptCatalogService
+/// <summary>Read-only catalog for the Scripts directory of the active toolkit.</summary>
+public sealed class ScriptCatalogService(IPathService paths) : IScriptCatalogService
 {
-    private readonly IPathService _paths;
-
-    public ScriptCatalogService(IPathService paths)
+    public ScriptCatalogResult ListScripts()
     {
-        _paths = paths;
-    }
-
-    public IReadOnlyList<ScriptFileInfo> ListScripts()
-    {
-        if (!Directory.Exists(_paths.ScriptsDirectory))
-        {
-            return [];
-        }
-
+        string root = paths.ScriptsDirectory;
         var results = new List<ScriptFileInfo>();
-        try
+        var warnings = new List<string>();
+        var directories = new Stack<string>();
+        directories.Push(root);
+
+        while (directories.TryPop(out string? directory))
         {
-            foreach (string file in Directory.EnumerateFiles(_paths.ScriptsDirectory, "*", SearchOption.AllDirectories))
+            try
             {
-                string fileName = Path.GetFileName(file);
-                if (fileName.Equals(".gitkeep", StringComparison.OrdinalIgnoreCase))
+                if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
                 {
+                    warnings.Add($"Пропущена ссылка на каталог: {directory}");
                     continue;
                 }
 
-                long size = 0;
-                try { size = new FileInfo(file).Length; } catch { /* ignore */ }
-                string ext = Path.GetExtension(file).ToLowerInvariant();
+                foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+                {
+                    try
+                    {
+                        var attributes = File.GetAttributes(entry);
+                        if ((attributes & FileAttributes.ReparsePoint) != 0)
+                        {
+                            warnings.Add($"Пропущена ссылка: {entry}");
+                            continue;
+                        }
 
-                results.Add(new ScriptFileInfo(
-                    FileName: fileName,
-                    RelativePath: _paths.ToPortablePath(file).Path,
-                    FullPath: file,
-                    Extension: string.IsNullOrEmpty(ext) ? "—" : ext,
-                    SizeBytes: size,
-                    FormattedSize: ByteSizeFormatter.Format(size)));
+                        if ((attributes & FileAttributes.Directory) != 0)
+                        {
+                            directories.Push(entry);
+                            continue;
+                        }
+
+                        string name = Path.GetFileName(entry);
+                        if (name.Equals(".gitkeep", StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        long size = new FileInfo(entry).Length;
+                        string extension = Path.GetExtension(entry).ToLowerInvariant();
+                        results.Add(new ScriptFileInfo(
+                            FileName: name,
+                            RelativePath: paths.ToPortablePath(entry).Path,
+                            FullPath: entry,
+                            Extension: string.IsNullOrEmpty(extension) ? "—" : extension,
+                            SizeBytes: size,
+                            FormattedSize: ByteSizeFormatter.Format(size)));
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        warnings.Add($"Не удалось прочитать файл или каталог {entry}: {ex.Message}");
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                warnings.Add($"Не удалось прочитать каталог {directory}: {ex.Message}");
             }
         }
-        catch
-        {
-            // Ignore inaccessible directories.
-        }
 
-        return results.OrderBy(s => s.FileName, StringComparer.OrdinalIgnoreCase).ToArray();
+        return new ScriptCatalogResult(
+            results.OrderBy(s => s.FileName, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(s => s.RelativePath, StringComparer.OrdinalIgnoreCase).ToArray(),
+            warnings.ToArray());
     }
 }

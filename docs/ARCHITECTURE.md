@@ -102,9 +102,9 @@ Luma-ToolKit/
 - История сохраняется в `Data/Logs/install-history.json`.
 
 ### 2.6 Visual C++ Runtimes (`VcRuntimesService`)
-- Инспектирует `Runtimes/Visual-C-Runtimes-All-in-One-Jul-2025/install_all.bat` и сопутствующие файлы (`vcredist*.exe`).
-- Отображает содержимое `install_all.bat` в режиме **только чтения** перед подтверждением пользователя.
-- Запускает строго с `WorkingDirectory = Runtimes/Visual-C-Runtimes-All-in-One-Jul-2025`, поддерживает опциональный UAC, не шлёт слепые нажатия Enter, потоково выводит stdout/stderr и сохраняет отдельный файл лога + запись в `install-history.json`.
+- Показывает `install_all.bat` только для чтения. Для запуска используется только полный исходный комплект **Jul 2025** из [архива TechPowerUp](https://www.techpowerup.com/download/visual-c-redistributable-runtime-package-all-in-one/). Он распаковывается в `Runtimes/Visual-C-Runtimes-All-in-One-Jul-2025`. Изменённые, отсутствующие или посторонние файлы блокируют запуск.
+- Контрольные суммы BAT и каждого из 12 установщиков зашиты в лаунчер и получены из архива, сверенного с SHA-256 издателя (`5156B13E06D2CF7E5C43B2C50C36F7334E0FD3A217519725D12DB130A9D8A6AE`). Ни просмотр BAT, ни файл контрольных сумм на USB не заменяют эту проверку.
+- Из страницы Runtimes и из очереди запускает только заново проверенную временную локальную копию, используя её каталог как рабочий. Поддерживает опциональный UAC, потоковый вывод stdout/stderr и отдельный лог + запись в `install-history.json`.
 
 ### 2.7 Проверка файлов и источники (`FileVerificationService`, `DownloadService`)
 - `sources.json` содержит только проверенные официальные HTTPS-сайты (`directDownloadUrl` пуст, если нет стабильной прямой ссылки). Альтернативные источники (SoftPortal) выключены по умолчанию (`allowAlternativeSources: false`).
