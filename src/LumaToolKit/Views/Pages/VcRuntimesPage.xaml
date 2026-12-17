@@ -74,7 +74,7 @@
                     <StackPanel>
                         <TextBlock Text="Предпросмотр install_all.bat (только чтение)" FontSize="13.5" FontWeight="SemiBold"
                                    Foreground="{DynamicResource BrushTextPrimary}" Margin="0,0,0,4" />
-                        <TextBlock Text="Проверьте содержимое скрипта перед подтверждением запуска. Лаунчер запускает его из собственной папки без слепой отправки Enter."
+                        <TextBlock Text="Предпросмотр не проверяет целостность. Лаунчер запускает только проверенную локальную копию исходного комплекта."
                                    FontSize="11" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap" Margin="0,0,0,8" />
                         <TextBox Text="{Binding VcRuntimeStatus.BatScriptContent, Mode=OneWay}"
                                  IsReadOnly="True"

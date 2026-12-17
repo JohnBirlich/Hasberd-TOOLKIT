@@ -283,7 +283,7 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel>
                                 <TextBlock Text="Резервный режим: Win10Tweaker.cmd" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" />
-                                <TextBlock Text="Оригинальный скрипт оставлен как резервный вариант. Основные функции перенесены в нативный интерфейс выше."
+                                <TextBlock Text="Резервный режим запускает только встроенный шаблон. Развёртывание в Scripts/ не перезаписывает существующие файлы."
                                            Margin="0,4,0,0" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap" />
                             </StackPanel>
                             <Border Grid.Column="1" Padding="10,5" CornerRadius="8" VerticalAlignment="Top"
@@ -301,7 +301,7 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="Путь к скрипту" FontSize="11" Foreground="{DynamicResource BrushTextMuted}" />
+                                <TextBlock Text="Путь к копии в Scripts/" FontSize="11" Foreground="{DynamicResource BrushTextMuted}" />
                                 <TextBox Text="{Binding TweakerScriptPath, Mode=OneWay}"
                                          IsReadOnly="True"
                                          Margin="0,4,0,0"
@@ -325,7 +325,7 @@
                                         Command="{Binding OpenTweakerScriptCommand}" Margin="0,0,8,0" />
                                 <Button Content="Папка" Style="{StaticResource SecondaryButtonStyle}" Padding="10,7"
                                         Command="{Binding OpenTweakerScriptFolderCommand}" Margin="0,0,8,0" />
-                                <Button Content="Запустить скрипт" Style="{StaticResource CyanButtonStyle}" Padding="12,7"
+                                <Button Content="Запустить встроенный" Style="{StaticResource CyanButtonStyle}" Padding="12,7"
                                         Command="{Binding RunTweakerCommand}" />
                             </StackPanel>
                         </Grid>

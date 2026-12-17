@@ -129,7 +129,8 @@ public enum TweakerApplyResultStatus
     AlreadyRestored = 3,
     Unavailable = 4,
     Error = 5,
-    RequiresConfirmation = 6
+    RequiresConfirmation = 6,
+    NothingToRestore = 7
 }
 
 public sealed record TweakerApplyResult(
@@ -142,6 +143,7 @@ public sealed class TweakerState
     public string TweakId { get; init; } = string.Empty;
     public bool? IsApplied { get; init; }
     public bool IsAvailable { get; init; } = true;
+    public bool HasSnapshot { get; init; }
     public string StatusText { get; init; } = string.Empty;
     public string? ErrorMessage { get; init; }
 }

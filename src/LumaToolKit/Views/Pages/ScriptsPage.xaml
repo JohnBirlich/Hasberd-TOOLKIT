@@ -25,6 +25,17 @@
             <Border Style="{StaticResource StatCardBorderStyle}">
                 <StackPanel>
                     <TextBlock Text="Файлы" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,10" />
+                    <StackPanel Visibility="{Binding HasScriptCatalogWarnings, Converter={StaticResource BoolToVisibilityConverter}}" Margin="0,0,0,10">
+                        <TextBlock Text="Не удалось проверить всю папку Scripts. Список может быть неполным."
+                                   Foreground="{DynamicResource BrushWarning}" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding ScriptCatalogWarnings}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" Foreground="{DynamicResource BrushTextSecondary}" TextWrapping="Wrap" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                     <ItemsControl ItemsSource="{Binding ScriptFiles}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -57,7 +68,7 @@
                             <Style TargetType="TextBlock">
                                 <Setter Property="Visibility" Value="Collapsed" />
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding ScriptFiles.Count}" Value="0">
+                                    <DataTrigger Binding="{Binding IsScriptsEmpty}" Value="True">
                                         <Setter Property="Visibility" Value="Visible" />
                                     </DataTrigger>
                                 </Style.Triggers>

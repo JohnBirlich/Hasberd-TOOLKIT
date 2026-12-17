@@ -32,6 +32,7 @@ public sealed class AppsConfigService : IAppsConfigService
 
     private readonly IPathService _paths;
     private readonly ILoggerService _logger;
+    private bool _requiresMigrationBackup;
 
     public AppsConfigService(IPathService paths, ILoggerService logger)
     {
@@ -160,26 +161,41 @@ public sealed class AppsConfigService : IAppsConfigService
             string? migrationBackupPath = null;
             bool wasMigrated = false;
 
+            string? migrationWarning = null;
             if (isLegacyV1 || hadEntryMissingIdOrProfiles)
             {
                 migrationBackupPath = TryCreateBackup(configPath, $"apps.v{rawSchemaVersion}-backup");
-                if (Save(migratedConfig, out string? migrationSaveError))
+                _requiresMigrationBackup = migrationBackupPath is null;
+                if (_requiresMigrationBackup)
+                {
+                    migrationWarning = "Не удалось создать резервную копию apps.json. Исходный файл не изменён; " +
+                        "каталог доступен только для чтения до успешного сохранения резервной копии и обновления.";
+                    _logger.Warn("Config", migrationWarning);
+                }
+                else if (Save(migratedConfig, out string? migrationSaveError))
                 {
                     wasMigrated = true;
                     _logger.Info(
                         "Config",
                         $"Выполнена безопасная миграция apps.json (v{rawSchemaVersion} → v{AppsConfig.CurrentSchemaVersion}). " +
-                        $"Записей: {cleanEntries.Count}. Резервная копия: {migrationBackupPath ?? "не создана"}.");
+                        $"Записей: {cleanEntries.Count}. Резервная копия: {migrationBackupPath}.");
                 }
                 else
                 {
-                    _logger.Warn(
-                        "Config",
-                        $"Каталог apps.json преобразован в памяти (v{rawSchemaVersion} → v{AppsConfig.CurrentSchemaVersion}), но не удалось перезаписать файл: {migrationSaveError}");
+                    migrationWarning = $"Не удалось сохранить обновлённый apps.json: {migrationSaveError}";
+                    _logger.Warn("Config", migrationWarning);
                 }
+            }
+            else
+            {
+                _requiresMigrationBackup = false;
             }
 
             var warnings = new List<string>();
+            if (migrationWarning is not null)
+            {
+                warnings.Add(migrationWarning);
+            }
             if (wasMigrated)
             {
                 string bakName = migrationBackupPath is not null ? Path.GetFileName(migrationBackupPath) : "—";
@@ -242,6 +258,12 @@ public sealed class AppsConfigService : IAppsConfigService
     public bool Save(AppsConfig config, out string? errorMessage)
     {
         ArgumentNullException.ThrowIfNull(config);
+
+        if (_requiresMigrationBackup)
+        {
+            errorMessage = "Сначала создайте резервную копию исходного apps.json через обновление каталога.";
+            return false;
+        }
 
         try
         {
@@ -374,13 +396,13 @@ public sealed class AppsConfigService : IAppsConfigService
     private string? TryCreateBackup(string configPath, string prefix, string extension = ".json")
     {
         string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
-        string fileName = $"{prefix}-{stamp}{extension}";
+        string fileName = $"{prefix}-{stamp}-{Guid.NewGuid():N}{extension}";
 
         try
         {
             Directory.CreateDirectory(_paths.BackupsDirectory);
             string backupPath = Path.Combine(_paths.BackupsDirectory, fileName);
-            File.Copy(configPath, backupPath, overwrite: true);
+            File.Copy(configPath, backupPath, overwrite: false);
             return backupPath;
         }
         catch
@@ -388,7 +410,7 @@ public sealed class AppsConfigService : IAppsConfigService
             try
             {
                 string fallbackPath = Path.Combine(_paths.BaseDirectory, fileName);
-                File.Copy(configPath, fallbackPath, overwrite: true);
+                File.Copy(configPath, fallbackPath, overwrite: false);
                 return fallbackPath;
             }
             catch

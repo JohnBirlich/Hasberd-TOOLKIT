@@ -3,7 +3,6 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using LumaToolKit.Core.Models;
 using LumaToolKit.Core.Services;
 using Microsoft.Win32;
@@ -12,66 +11,68 @@ namespace LumaToolKit.Services.Tweaker;
 
 public sealed class TweakerService
 {
-    private readonly IPathService _paths;
     private readonly ILoggerService _logger;
-    private readonly string _backupDir;
+    private readonly string _legacyBackupPath;
     private readonly string _backupPath;
+    private readonly VerifiedTweakerJournal<NativeSnapshot>? _journal;
     private readonly object _sync = new();
+    private List<NativeSnapshot> _snapshots = [];
 
-    private TweakerBackupStore _store = new();
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true
-    };
+    public sealed record SavedRegistry(string Path, string Name, RegistryValueKind? Kind, JsonElement? Value);
+    public sealed record SavedService(string Name, int Startup, bool Delayed, bool Running);
+    public sealed record SavedHibernate(bool Enabled, int? Type, int? Size);
+    public sealed record NativeSnapshot(string TweakId, List<SavedRegistry> Registry, List<SavedService> Services,
+        string? PowerScheme, SavedHibernate? Hibernate);
 
     public TweakerService(IPathService paths, ILoggerService logger)
     {
-        _paths = paths;
         _logger = logger;
-        _backupDir = Path.Combine(_paths.DataDirectory, "Tweaker");
-        _backupPath = Path.Combine(_backupDir, "backup.json");
+        string directory = Path.Combine(paths.DataDirectory, "Tweaker");
+        _legacyBackupPath = Path.Combine(directory, "backup.json");
+        _backupPath = _legacyBackupPath;
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+                string sid = identity.User?.Value ?? throw new InvalidOperationException("Не удалось определить SID пользователя.");
+                using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Cryptography");
+                string machine = key?.GetValue("MachineGuid") as string ?? "";
+                if (!Guid.TryParse(machine, out var guid)) throw new InvalidOperationException("Не удалось определить идентификатор ПК.");
+                string material = guid.ToString("D") + "|" + sid;
+                string owner = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(material)));
+                _backupPath = Path.Combine(directory, "v2", owner, "backup.json");
+                _journal = new(_backupPath, owner);
+            }
+            catch (Exception ex) { _logger.Warn("Tweaker", $"Снимки недоступны: {ex.Message}"); }
+        }
         LoadStore();
     }
 
     public string BackupPath => _backupPath;
+    public bool HasLegacyBackup => File.Exists(_legacyBackupPath);
 
     public void LoadStore()
     {
         lock (_sync)
         {
-            try
-            {
-                if (!File.Exists(_backupPath))
-                {
-                    _store = new TweakerBackupStore();
-                    return;
-                }
-
-                string json = File.ReadAllText(_backupPath, Encoding.UTF8);
-                _store = JsonSerializer.Deserialize<TweakerBackupStore>(json, JsonOptions) ?? new TweakerBackupStore();
-                _store.Items ??= new List<TweakerBackupEntry>();
-                _store.AdvancedState ??= new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-            }
+            try { _snapshots = _journal?.Read() ?? []; }
             catch (Exception ex)
             {
-                _logger.Error("Tweaker", $"Не удалось прочитать backup твикера: {ex.Message}", ex);
-                _store = new TweakerBackupStore();
+                _snapshots = [];
+                _logger.Warn("Tweaker", $"Не удалось прочитать снимок: {ex.Message}");
             }
         }
     }
 
-    private void SaveStore()
-    {
-        Directory.CreateDirectory(_backupDir);
-        string json = JsonSerializer.Serialize(_store, JsonOptions);
-        string tmp = _backupPath + ".tmp";
-        File.WriteAllText(tmp, json, new UTF8Encoding(false));
-        File.Move(tmp, _backupPath, overwrite: true);
-    }
+    private static bool SupportedKind(TweakerDefinition tweak)
+        => tweak.DangerLevel != TweakerDangerLevel.Dangerous && tweak.Kind is
+            TweakerKind.Registry or TweakerKind.ServiceDisable or TweakerKind.PowerPlanHighPerformance or TweakerKind.HibernationDisable;
 
     public TweakerState GetState(TweakerDefinition tweak)
     {
+        bool hasSnapshot;
+        lock (_sync) hasSnapshot = _snapshots.Any(snapshot => snapshot.TweakId == tweak.Id);
         try
         {
             if (!OperatingSystem.IsWindows())
@@ -79,22 +80,18 @@ public sealed class TweakerService
                 return new TweakerState { TweakId = tweak.Id, IsApplied = null, IsAvailable = false, StatusText = "Только Windows" };
             }
 
-            if (tweak.MinimumBuild.HasValue && Environment.OSVersion.Version.Build < tweak.MinimumBuild.Value)
-            {
-                return new TweakerState { TweakId = tweak.Id, IsApplied = null, IsAvailable = false, StatusText = $"Требуется Windows build {tweak.MinimumBuild.Value}+" };
-            }
+            if (!SupportedKind(tweak))
+                return new TweakerState { TweakId = tweak.Id, IsAvailable = false, StatusText = "Безопасный откат не поддерживается" };
+            int build = Environment.OSVersion.Version.Build;
+            if (!TweakerCatalog.IsBuildSupported(tweak, build))
+                return new TweakerState { TweakId = tweak.Id, IsAvailable = false, HasSnapshot = hasSnapshot, StatusText = "Не поддерживается этой сборкой Windows" };
 
             bool? applied = tweak.Kind switch
             {
                 TweakerKind.Registry => GetRegistryTweakApplied(tweak),
-                TweakerKind.SystemRestoreDisable => GetRegistryTweakApplied(tweak),
                 TweakerKind.ServiceDisable => GetServiceTweakApplied(tweak),
                 TweakerKind.PowerPlanHighPerformance => GetPowerPlanApplied(),
-                TweakerKind.HibernationDisable => GetHibernationDisabled(),
-                TweakerKind.BcdTestSigning => GetBcdFlag("testsigning"),
-                TweakerKind.BcdNoIntegrityChecks => GetBcdFlag("nointegritychecks"),
-                TweakerKind.DefenderRealtimeDisable => GetDefenderRealtimeDisabled(),
-                TweakerKind.WindowsUpdateBlock => GetWindowsUpdateBlocked(tweak),
+                TweakerKind.HibernationDisable => ReadHibernate() is { } current ? !current.Enabled : null,
                 _ => null
             };
 
@@ -105,11 +102,11 @@ public sealed class TweakerService
                 null => "Н/Д"
             };
 
-            return new TweakerState { TweakId = tweak.Id, IsApplied = applied, IsAvailable = applied is not null, StatusText = status };
+            return new TweakerState { TweakId = tweak.Id, IsApplied = applied, IsAvailable = applied is not null, HasSnapshot = hasSnapshot, StatusText = status };
         }
         catch (Exception ex)
         {
-            return new TweakerState { TweakId = tweak.Id, IsApplied = null, IsAvailable = false, StatusText = "Ошибка проверки", ErrorMessage = ex.Message };
+            return new TweakerState { TweakId = tweak.Id, IsApplied = null, IsAvailable = false, HasSnapshot = hasSnapshot, StatusText = "Ошибка проверки", ErrorMessage = ex.Message };
         }
     }
 
@@ -122,80 +119,194 @@ public sealed class TweakerService
     private TweakerApplyResult Execute(TweakerDefinition tweak, bool apply)
     {
         if (!OperatingSystem.IsWindows())
-        {
-            return new TweakerApplyResult(TweakerApplyResultStatus.Unavailable, "Доступно только в Windows.");
-        }
-
-        if (tweak.MinimumBuild.HasValue && Environment.OSVersion.Version.Build < tweak.MinimumBuild.Value)
-        {
-            return new TweakerApplyResult(TweakerApplyResultStatus.Unavailable, $"Требуется Windows build {tweak.MinimumBuild.Value}+.");
-        }
+            return new(TweakerApplyResultStatus.Unavailable, "Доступно только в Windows.");
+        if (!TweakerCatalog.Tweaks.Any(def => ReferenceEquals(def, tweak)) || !SupportedKind(tweak))
+            return new(TweakerApplyResultStatus.Unavailable, "Безопасный откат этого твика не поддерживается.");
+        if (apply && !TweakerCatalog.IsBuildSupported(tweak, Environment.OSVersion.Version.Build))
+            return new(TweakerApplyResultStatus.Unavailable, "Твик не поддерживается этой сборкой Windows.");
+        if (_journal is null)
+            return new(TweakerApplyResultStatus.Error, "Не удалось привязать снимок к компьютеру и пользователю.");
 
         lock (_sync)
         {
             try
             {
-                switch (tweak.Kind)
+                using var journalLock = _journal.Acquire();
+                _snapshots = _journal.Read();
+                ValidateJournal();
+                var saved = _snapshots.SingleOrDefault(snapshot => snapshot.TweakId == tweak.Id);
+                if (!apply)
                 {
-                    case TweakerKind.Registry:
-                    case TweakerKind.SystemRestoreDisable:
-                        if (apply) ApplyRegistryTweak(tweak); else RestoreRegistryTweak(tweak);
-                        break;
-                    case TweakerKind.ServiceDisable:
-                        if (apply) ApplyServiceTweak(tweak); else RestoreServiceTweak(tweak);
-                        break;
-                    case TweakerKind.PowerPlanHighPerformance:
-                        if (apply) ApplyHighPerformancePlan(); else RestorePowerPlan();
-                        break;
-                    case TweakerKind.HibernationDisable:
-                        if (apply) DisableHibernation(); else RestoreHibernation();
-                        break;
-                    case TweakerKind.BcdTestSigning:
-                        if (apply) ApplyBcdFlag("testsigning", "BcdTestSigningOriginal", true); else RestoreBcdFlag("testsigning", "BcdTestSigningOriginal");
-                        break;
-                    case TweakerKind.BcdNoIntegrityChecks:
-                        if (apply) ApplyBcdFlag("nointegritychecks", "BcdNoIntegrityOriginal", true); else RestoreBcdFlag("nointegritychecks", "BcdNoIntegrityOriginal");
-                        break;
-                    case TweakerKind.DefenderRealtimeDisable:
-                        if (apply) ApplyDefenderDisable(); else RestoreDefenderDisable();
-                        break;
-                    case TweakerKind.WindowsUpdateBlock:
-                        if (apply) ApplyWindowsUpdateBlock(tweak); else RestoreWindowsUpdateBlock(tweak);
-                        break;
-                    default:
-                        return new TweakerApplyResult(TweakerApplyResultStatus.Error, "Неизвестный тип твика.");
+                    if (saved is null)
+                        return new(TweakerApplyResultStatus.NothingToRestore, HasLegacyBackup
+                            ? "Нет снимка для этого ПК и пользователя. Старый непривязанный бэкап оставлен без изменений."
+                            : "Для этого твика нет сохранённого снимка.");
+                    _journal.Restore(_snapshots, saved, () => RestoreSnapshot(tweak, saved));
+                    _snapshots.Remove(saved);
+                    return new(TweakerApplyResultStatus.Restored, "Исходное состояние восстановлено и проверено.", tweak.RequiresRestart);
                 }
 
-                SaveStore();
-                _logger.Info("Tweaker", $"{(apply ? "Applied" : "Restored")} {tweak.Id} ({tweak.Name})");
-                return new TweakerApplyResult(
-                    apply ? TweakerApplyResultStatus.Applied : TweakerApplyResultStatus.Restored,
-                    apply ? "Твик применён." : "Твик восстановлен.",
-                    tweak.RequiresRestart);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                _logger.Warn("Tweaker", $"Нет доступа для {(apply ? "применения" : "отката")} {tweak.Id}: {ex.Message}");
-                return new TweakerApplyResult(
-                    TweakerApplyResultStatus.Error,
-                    "Нет доступа. Запустите Luma-ToolKit от имени администратора и повторите.",
-                    tweak.RequiresRestart);
-            }
-            catch (System.Security.SecurityException ex)
-            {
-                _logger.Warn("Tweaker", $"Нет прав безопасности для {(apply ? "применения" : "отката")} {tweak.Id}: {ex.Message}");
-                return new TweakerApplyResult(
-                    TweakerApplyResultStatus.Error,
-                    "Нет прав доступа. Запустите Luma-ToolKit от имени администратора и повторите.",
-                    tweak.RequiresRestart);
+                bool? applied = GetState(tweak).IsApplied;
+                if (applied is null) return new(TweakerApplyResultStatus.Unavailable, "Не удалось прочитать состояние твика.");
+                if (applied == true) return new(TweakerApplyResultStatus.AlreadyApplied, "Твик уже применён.");
+                CheckOverlap(tweak);
+                if (saved is null)
+                {
+                    var snapshot = CaptureSnapshot(tweak);
+                    _journal.Apply(_snapshots, snapshot, () => ApplyAndVerify(tweak, snapshot));
+                    _snapshots.Add(snapshot);
+                }
+                else
+                {
+                    // Verify the pending snapshot is still writable before retrying an interrupted operation.
+                    _journal.Write(_snapshots);
+                    ApplyAndVerify(tweak, saved);
+                }
+                return new(TweakerApplyResultStatus.Applied, "Твик применён и проверен.", tweak.RequiresRestart);
             }
             catch (Exception ex)
             {
+                LoadStore();
                 _logger.Warn("Tweaker", $"Ошибка {(apply ? "применения" : "отката")} {tweak.Id}: {ex.Message}");
-                return new TweakerApplyResult(TweakerApplyResultStatus.Error, ex.Message, tweak.RequiresRestart);
+                return new(TweakerApplyResultStatus.Error, ex.Message);
             }
         }
     }
+
+    private void ValidateJournal()
+    {
+        if (_snapshots.Select(s => s.TweakId).Distinct(StringComparer.Ordinal).Count() != _snapshots.Count)
+            throw new InvalidDataException("Снимок содержит дублирующиеся твики.");
+        var claimed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var snapshot in _snapshots)
+        {
+            var tweak = TweakerCatalog.Tweaks.SingleOrDefault(def => def.Id == snapshot.TweakId);
+            if (tweak is null || !SupportedKind(tweak) || snapshot.Registry is null || snapshot.Services is null ||
+                snapshot.Registry.Any(entry => entry is null) || snapshot.Services.Any(entry => entry is null))
+                throw new InvalidDataException("В снимке есть неподдерживаемые записи.");
+            foreach (string target in TargetsOf(tweak).Distinct(StringComparer.OrdinalIgnoreCase))
+                if (!claimed.Add(target)) throw new InvalidDataException("Снимок содержит конфликтующие твики.");
+            var expected = tweak.RegistryEntries.Select(entry => BackupKey(entry.Path, entry.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var actual = snapshot.Registry.Select(entry => BackupKey(entry.Path, entry.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (actual.Count != snapshot.Registry.Count || !actual.SetEquals(expected))
+                throw new InvalidDataException("Снимок содержит незнакомые значения реестра.");
+            foreach (var value in snapshot.Registry) _ = DecodeRegistryValue(value);
+            var allowedServices = tweak.ServiceEntries.Select(entry => entry.ServiceName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var actualServices = snapshot.Services.Select(entry => entry.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (actualServices.Count != snapshot.Services.Count || !actualServices.IsSubsetOf(allowedServices) ||
+                (tweak.Kind == TweakerKind.ServiceDisable && actualServices.Count == 0) ||
+                snapshot.Services.Any(entry => entry.Startup is < 2 or > 4 || (entry.Startup == 4 && entry.Running)))
+                throw new InvalidDataException("Снимок содержит неподдерживаемые службы.");
+            if ((tweak.Kind == TweakerKind.PowerPlanHighPerformance) != (snapshot.PowerScheme is not null) ||
+                (snapshot.PowerScheme is not null && !Guid.TryParseExact(snapshot.PowerScheme, "D", out _)) ||
+                (tweak.Kind == TweakerKind.HibernationDisable) != (snapshot.Hibernate is not null) ||
+                (snapshot.Hibernate is { Enabled: true } h && (!CanRestoreHibernate(h))))
+                throw new InvalidDataException("Снимок содержит неподдерживаемые параметры питания.");
+        }
+    }
+
+    private static IEnumerable<string> TargetsOf(TweakerDefinition tweak)
+        => tweak.RegistryEntries.Select(entry => BackupKey(entry.Path, entry.Name))
+            .Concat(tweak.ServiceEntries.Select(entry => BackupKey(ServicePath(entry.ServiceName), "Start")));
+
+    private void CheckOverlap(TweakerDefinition tweak)
+    {
+        var targets = TargetsOf(tweak).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var snapshot in _snapshots.Where(s => s.TweakId != tweak.Id))
+        {
+            var other = TweakerCatalog.Tweaks.Single(def => def.Id == snapshot.TweakId);
+            if (TargetsOf(other).Any(targets.Contains))
+                throw new InvalidOperationException($"Сначала откатите конфликтующий твик «{other.Name}».");
+        }
+    }
+
+    private static NativeSnapshot CaptureSnapshot(TweakerDefinition tweak)
+    {
+        var registry = tweak.RegistryEntries.Select(entry => ReadSavedRegistry(entry.Path, entry.Name)).ToList();
+        var services = tweak.ServiceEntries.Where(entry => ServiceExists(entry.ServiceName))
+            .Select(entry => ReadService(entry.ServiceName)).ToList();
+        string? power = tweak.Kind == TweakerKind.PowerPlanHighPerformance
+            ? GetActivePowerScheme() ?? throw new InvalidOperationException("Не удалось определить активную схему питания.")
+            : null;
+        var hibernate = tweak.Kind == TweakerKind.HibernationDisable
+            ? ReadHibernate() ?? throw new InvalidOperationException("Не удалось прочитать гибернацию.")
+            : null;
+        if (tweak.Kind == TweakerKind.ServiceDisable && services.Count == 0)
+            throw new InvalidOperationException("Ни одна служба не доступна.");
+        if (hibernate is { Enabled: true } h && (!CanRestoreHibernate(h)))
+            throw new InvalidOperationException("Исходный тип или размер файла гибернации нельзя гарантированно восстановить.");
+        return new(tweak.Id, registry, services, power, hibernate);
+    }
+
+    private void ApplyAndVerify(TweakerDefinition tweak, NativeSnapshot snapshot)
+    {
+        switch (tweak.Kind)
+        {
+            case TweakerKind.Registry:
+                foreach (var entry in tweak.RegistryEntries)
+                    WriteRegistryValue(entry.Path, entry.Name, entry.Kind, entry.OnValue, entry.OnDWordUInt);
+                break;
+            case TweakerKind.ServiceDisable:
+                foreach (var service in snapshot.Services)
+                {
+                    SetServiceRunning(service.Name, false);
+                    SetServiceStartup(service.Name, "disabled");
+                    VerifyService(service with { Startup = 4, Delayed = false, Running = false });
+                }
+                break;
+            case TweakerKind.PowerPlanHighPerformance:
+                SetActivePowerScheme(HighPerformanceScheme);
+                break;
+            case TweakerKind.HibernationDisable:
+                RunChecked("powercfg.exe", "/hibernate off");
+                break;
+        }
+        if (GetState(tweak).IsApplied != true)
+            throw new InvalidOperationException("Проверка не подтвердила изменение. Снимок сохранён.");
+    }
+
+    private static void RestoreSnapshot(TweakerDefinition tweak, NativeSnapshot snapshot)
+    {
+        foreach (var saved in snapshot.Registry)
+        {
+            var target = tweak.RegistryEntries.Single(entry =>
+                string.Equals(BackupKey(entry.Path, entry.Name), BackupKey(saved.Path, saved.Name), StringComparison.OrdinalIgnoreCase));
+            RestoreRegistry(target, saved);
+        }
+        foreach (var service in snapshot.Services)
+        {
+            string startup = service.Startup switch
+            {
+                2 when service.Delayed => "delayed-auto",
+                2 => "auto",
+                3 => "demand",
+                4 => "disabled",
+                _ => throw new InvalidDataException("Недопустимый тип запуска службы.")
+            };
+            var target = tweak.ServiceEntries.Single(entry => entry.ServiceName.Equals(service.Name, StringComparison.OrdinalIgnoreCase)).ServiceName;
+            if (!service.Running) SetServiceRunning(target, false);
+            SetServiceStartup(target, startup);
+            if (service.Running) SetServiceRunning(target, true);
+            VerifyService(service with { Name = target });
+        }
+        if (snapshot.PowerScheme is { } scheme)
+        {
+            SetActivePowerScheme(scheme);
+            if (!string.Equals(GetActivePowerScheme(), scheme, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Проверка не подтвердила исходную схему питания.");
+        }
+        if (snapshot.Hibernate is { } hibernate) RestoreHibernation(hibernate);
+        foreach (var saved in snapshot.Registry)
+        {
+            var current = ReadSavedRegistry(saved.Path, saved.Name);
+            if (current.Kind != saved.Kind || !SameRegistryValue(current.Value, saved.Value))
+                throw new InvalidOperationException($"Проверка не подтвердила восстановление {saved.Path}\\{saved.Name}.");
+        }
+    }
+
+    private static bool SameRegistryValue(JsonElement? actual, JsonElement? expected)
+        => expected is { } e ? actual is { } a && JsonElement.DeepEquals(a, e) : actual is null;
+
     // ---------------------------
     // Registry
     // ---------------------------
@@ -224,46 +335,50 @@ public sealed class TweakerService
         return null;
     }
 
-    private static object? ReadRegistryValue(string path, string name)
+    private static SavedRegistry ReadSavedRegistry(string path, string name)
     {
         string normalized = NormalizeRegPath(path);
-        var rootInfo = OpenRoot(normalized);
-        if (rootInfo is null) return null;
-        using RegistryKey? key = rootInfo.Value.root.OpenSubKey(rootInfo.Value.subKey, writable: false);
-        if (key is null) return null;
-        if (string.IsNullOrEmpty(name))
-        {
-            // default value
-            object? val = key.GetValue("", null);
-            return val;
-        }
-        if (!key.GetValueNames().Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase))) return null;
-        return key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        var rootInfo = OpenRoot(normalized) ?? throw new InvalidDataException("Неподдерживаемый раздел реестра.");
+        using var key = rootInfo.root.OpenSubKey(rootInfo.subKey, writable: false);
+        if (key is null || !key.GetValueNames().Contains(name, StringComparer.OrdinalIgnoreCase))
+            return new(normalized, name, null, null);
+        var kind = key.GetValueKind(name);
+        object raw = key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames)
+            ?? throw new IOException("Не удалось прочитать существующее значение реестра.");
+        var entry = new SavedRegistry(normalized, name, kind, JsonSerializer.SerializeToElement(raw));
+        _ = DecodeRegistryValue(entry);
+        return entry;
     }
 
-    private static Microsoft.Win32.RegistryValueKind? ReadRegistryKind(string path, string name)
+    private static object? ReadRegistryValue(string path, string name) => DecodeRegistryValue(ReadSavedRegistry(path, name));
+
+    private static object? DecodeRegistryValue(SavedRegistry entry)
     {
-        string normalized = NormalizeRegPath(path);
-        var rootInfo = OpenRoot(normalized);
-        if (rootInfo is null) return null;
-        using RegistryKey? key = rootInfo.Value.root.OpenSubKey(rootInfo.Value.subKey, writable: false);
-        if (key is null) return null;
-        try
+        if (entry.Kind is null && entry.Value is null) return null;
+        if (entry.Value is not JsonElement value) throw new InvalidDataException("Значение реестра отсутствует в снимке.");
+        return entry.Kind switch
         {
-            if (string.IsNullOrEmpty(name))
-            {
-                // default value: check if it exists
-                object? val = key.GetValue("", null);
-                if (val is null) return null;
-                return key.GetValueKind("");
-            }
-            if (!key.GetValueNames().Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase))) return null;
-            return key.GetValueKind(name);
-        }
-        catch
+            RegistryValueKind.String or RegistryValueKind.ExpandString => value.GetString() ?? throw new InvalidDataException("Некорректная строка в снимке."),
+            RegistryValueKind.DWord => value.GetInt32(),
+            RegistryValueKind.QWord => value.GetInt64(),
+            RegistryValueKind.MultiString => value.EnumerateArray().Select(v => v.GetString() ?? throw new InvalidDataException("Некорректный массив в снимке.")).ToArray(),
+            RegistryValueKind.Binary => value.GetBytesFromBase64(),
+            _ => throw new InvalidDataException("Неподдерживаемый тип значения в снимке.")
+        };
+    }
+
+    private static void RestoreRegistry(RegistryTweakEntry target, SavedRegistry saved)
+    {
+        var value = DecodeRegistryValue(saved);
+        if (saved.Kind is not RegistryValueKind kind)
         {
-            return null;
+            DeleteRegistryValue(target.Path, target.Name);
+            return;
         }
+        var rootInfo = OpenRoot(NormalizeRegPath(target.Path)) ?? throw new InvalidDataException("Некорректный раздел реестра.");
+        using var key = rootInfo.root.CreateSubKey(rootInfo.subKey, writable: true)
+            ?? throw new IOException("Не удалось открыть ключ реестра для записи.");
+        key.SetValue(target.Name, value!, kind);
     }
 
     private static void EnsureKey(string path)
@@ -345,165 +460,17 @@ public sealed class TweakerService
         catch (ArgumentException) { }
     }
 
-    private string BackupKey(string path, string name) => NormalizeRegPath(path).TrimEnd('\\') + "|" + (name ?? string.Empty);
-
-    private void BackupRegistryValue(string path, string name)
-    {
-        string key = BackupKey(path, name);
-        if (_store.Items.Any(i => string.Equals(BackupKey(i.Path, i.Name), key, StringComparison.OrdinalIgnoreCase)))
-        {
-            return;
-        }
-
-        object? raw = ReadRegistryValue(path, name);
-        Microsoft.Win32.RegistryValueKind? kind = ReadRegistryKind(path, name);
-        bool exists = raw is not null || kind is not null;
-        if (!exists)
-        {
-            _store.Items.Add(new TweakerBackupEntry
-            {
-                Path = NormalizeRegPath(path),
-                Name = name ?? string.Empty,
-                Exists = false,
-                Kind = "String",
-                Value = null
-            });
-            return;
-        }
-
-        string kindStr = kind?.ToString() ?? "String";
-        object? stored = raw;
-        if (raw is byte[] bytes) stored = Convert.ToBase64String(bytes);
-        else if (raw is string[] arr) stored = arr;
-        else if (raw is int i) stored = i;
-        else if (raw is long l) stored = l;
-        else if (raw is string s) stored = s;
-        else if (raw is not null) stored = raw.ToString();
-
-        _store.Items.Add(new TweakerBackupEntry
-        {
-            Path = NormalizeRegPath(path),
-            Name = name ?? string.Empty,
-            Exists = true,
-            Kind = kindStr,
-            Value = stored
-        });
-    }
-
-    private TweakerBackupEntry? FindBackup(string path, string name)
-    {
-        string key = BackupKey(path, name);
-        return _store.Items.FirstOrDefault(i => string.Equals(BackupKey(i.Path, i.Name), key, StringComparison.OrdinalIgnoreCase));
-    }
-
-    private void RestoreRegistryFromBackupOr(string path, string name, Action fallback)
-    {
-        TweakerBackupEntry? entry = FindBackup(path, name);
-        if (entry is null)
-        {
-            fallback();
-            return;
-        }
-
-        if (!entry.Exists)
-        {
-            DeleteRegistryValue(entry.Path, entry.Name);
-            return;
-        }
-
-        if (!Enum.TryParse<TweakerRegistryValueKind>(entry.Kind, ignoreCase: true, out var kind))
-        {
-            kind = TweakerRegistryValueKind.String;
-        }
-
-        object? value = entry.Value;
-        uint? dwordUInt = null;
-        if (kind == TweakerRegistryValueKind.DWord && value is JsonElement je && je.ValueKind == JsonValueKind.Number)
-        {
-            if (je.TryGetInt32(out int i32)) value = i32;
-            else if (je.TryGetInt64(out long i64)) { dwordUInt = unchecked((uint)i64); value = null; }
-        }
-        else if (kind == TweakerRegistryValueKind.DWord && value is long l)
-        {
-            if (l >= int.MinValue && l <= int.MaxValue) value = (int)l;
-            else { dwordUInt = unchecked((uint)l); value = null; }
-        }
-        else if (kind == TweakerRegistryValueKind.QWord && value is JsonElement jeq && jeq.ValueKind == JsonValueKind.Number)
-        {
-            value = jeq.TryGetInt64(out long q) ? q : 0L;
-        }
-        else if (kind == TweakerRegistryValueKind.MultiString && value is JsonElement jea && jea.ValueKind == JsonValueKind.Array)
-        {
-            value = jea.EnumerateArray().Select(x => x.GetString() ?? string.Empty).ToArray();
-        }
-        else if (kind == TweakerRegistryValueKind.Binary && value is JsonElement jeb && jeb.ValueKind == JsonValueKind.String)
-        {
-            value = jeb.GetString() ?? string.Empty;
-        }
-        else if (kind == TweakerRegistryValueKind.Binary && value is string bs)
-        {
-            value = bs;
-        }
-        else if (value is JsonElement jes)
-        {
-            value = jes.ValueKind switch
-            {
-                JsonValueKind.String => jes.GetString() ?? string.Empty,
-                JsonValueKind.Number when jes.TryGetInt32(out int ni) => ni,
-                JsonValueKind.Number when jes.TryGetInt64(out long nl) => nl,
-                JsonValueKind.True => 1,
-                JsonValueKind.False => 0,
-                _ => jes.ToString()
-            };
-        }
-
-        WriteRegistryValue(entry.Path, entry.Name, kind, value, dwordUInt);
-    }
-    private void ApplyRegistryTweak(TweakerDefinition tweak)
-    {
-        foreach (RegistryTweakEntry entry in tweak.RegistryEntries)
-        {
-            BackupRegistryValue(entry.Path, entry.Name);
-            WriteRegistryValue(entry.Path, entry.Name, entry.Kind, entry.OnValue, entry.OnDWordUInt);
-        }
-    }
-
-    private void RestoreRegistryTweak(TweakerDefinition tweak)
-    {
-        foreach (RegistryTweakEntry entry in tweak.RegistryEntries)
-        {
-            RestoreRegistryFromBackupOr(entry.Path, entry.Name, () =>
-            {
-                switch (entry.OffAction)
-                {
-                    case TweakerOffAction.Remove:
-                    case TweakerOffAction.RestoreOriginalOrRemove:
-                        DeleteRegistryValue(entry.Path, entry.Name);
-                        break;
-                    case TweakerOffAction.SetValue:
-                    case TweakerOffAction.RestoreOriginalOrSetDefault:
-                        WriteRegistryValue(entry.Path, entry.Name, entry.OffKind, entry.OffValue, entry.OffDWordUInt);
-                        break;
-                }
-            });
-        }
-    }
+    private static string BackupKey(string path, string name) => NormalizeRegPath(path).TrimEnd('\\') + "|" + name;
 
     private static bool? GetRegistryTweakApplied(TweakerDefinition tweak)
     {
         if (tweak.RegistryEntries.Count == 0) return null;
-        bool allMatch = true;
-        foreach (RegistryTweakEntry entry in tweak.RegistryEntries)
+        return tweak.RegistryEntries.All(entry =>
         {
-            object? current = ReadRegistryValue(entry.Path, entry.Name);
-            bool matches = RegistryValueMatches(entry, current);
-            if (!matches)
-            {
-                allMatch = false;
-            }
-        }
-
-        return allMatch;
+            var current = ReadSavedRegistry(entry.Path, entry.Name);
+            return current.Kind?.ToString() == entry.Kind.ToString() &&
+                RegistryValueMatches(entry, DecodeRegistryValue(current));
+        });
     }
 
     private static bool RegistryValueMatches(RegistryTweakEntry entry, object? current)
@@ -561,12 +528,8 @@ public sealed class TweakerService
 
     private static bool ServiceExists(string name)
     {
-        try
-        {
-            using var key = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Services\{name}", writable: false);
-            return key is not null;
-        }
-        catch { return false; }
+        using var key = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Services\{name}", writable: false);
+        return key is not null;
     }
 
     private static int? GetServiceStart(string name)
@@ -582,155 +545,69 @@ public sealed class TweakerService
         catch { return null; }
     }
 
-    private static void RunSc(string args, int timeoutMs = 15000)
+    private static string ServicePath(string name) => $@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\{name}";
+
+    private static void RunChecked(string file, string arguments, int timeout = 15000)
     {
-        try
+        var (exit, output) = RunProcess(file, arguments, timeout);
+        if (exit != 0) throw new InvalidOperationException($"{file}: {exit}. {output}");
+    }
+
+    private static int QueryServiceStatus(string name)
+    {
+        var (exit, output) = RunPowerShell($"$ErrorActionPreference = 'Stop'; [int](Get-Service -Name '{name}').Status", 15000);
+        if (exit != 0 || !int.TryParse(output, CultureInfo.InvariantCulture, out int status))
+            throw new InvalidOperationException($"Не удалось прочитать состояние службы {name}. {output}");
+        return status;
+    }
+
+    private static SavedService ReadService(string name)
+    {
+        int? startup = GetServiceStart(name);
+        int status = QueryServiceStatus(name);
+        var delayed = DecodeRegistryValue(ReadSavedRegistry(ServicePath(name), "DelayedAutoStart"));
+        if (startup is not (2 or 3 or 4) || status is not (1 or 4) || (startup == 4 && status == 4))
+            throw new InvalidOperationException($"Нельзя надёжно сохранить исходное состояние службы {name}.");
+        return new(name, startup.Value, startup == 2 && delayed is int i && i == 1, status == 4);
+    }
+
+    private static void VerifyService(SavedService expected)
+    {
+        if (ReadService(expected.Name) != expected)
+            throw new InvalidOperationException($"Проверка не подтвердила состояние службы {expected.Name}. Снимок сохранён.");
+    }
+
+    private static void SetServiceStartup(string name, string startup) => RunChecked("sc.exe", $"config \"{name}\" start= {startup}");
+
+    private static void SetServiceRunning(string name, bool running)
+    {
+        int expected = running ? 4 : 1;
+        if (QueryServiceStatus(name) == expected) return;
+        RunChecked("sc.exe", $"{(running ? "start" : "stop")} \"{name}\"");
+        var elapsed = Stopwatch.StartNew();
+        do
         {
-            var psi = new ProcessStartInfo
-            {
-                FileName = "sc.exe",
-                Arguments = args,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            using var p = Process.Start(psi);
-            if (p is null) return;
-            p.WaitForExit(timeoutMs);
+            if (QueryServiceStatus(name) == expected) return;
+            System.Threading.Thread.Sleep(250);
         }
-        catch { /* best effort */ }
+        while (elapsed.Elapsed < TimeSpan.FromSeconds(15));
+        throw new TimeoutException($"Служба {name} не перешла в ожидаемое состояние.");
     }
 
-    private static void StopServiceBestEffort(string name)
+    private static bool? GetServiceTweakApplied(TweakerDefinition tweak)
     {
-        try
-        {
-            var psi = new ProcessStartInfo
-            {
-                FileName = "sc.exe",
-                Arguments = $"stop \"{name}\"",
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            using var p = Process.Start(psi);
-            p?.WaitForExit(10000);
-        }
-        catch { }
-    }
-
-    private static void SetServiceStartupTypeBestEffort(string name, string startupType)
-    {
-        // sc.exe config <name> start= <boot|system|auto|demand|disabled>
-        string scStart = startupType.ToLowerInvariant() switch
-        {
-            "automatic" => "auto",
-            "manual" => "demand",
-            "disabled" => "disabled",
-            _ => "demand"
-        };
-        RunSc($"config \"{name}\" start= {scStart}");
-    }
-
-    private bool? GetServiceTweakApplied(TweakerDefinition tweak)
-    {
-        var existing = tweak.ServiceEntries.Where(s => ServiceExists(s.ServiceName)).ToList();
-        if (existing.Count == 0) return false;
-        return existing.All(s => GetServiceStart(s.ServiceName) == 4);
-    }
-
-    private void ApplyServiceTweak(TweakerDefinition tweak)
-    {
-        foreach (ServiceTweakEntry svc in tweak.ServiceEntries)
-        {
-            if (!ServiceExists(svc.ServiceName)) continue;
-            string regPath = $@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\{svc.ServiceName}";
-            BackupRegistryValue(regPath, "Start");
-            EnsureKey(regPath);
-            WriteRegistryValue(regPath, "Start", TweakerRegistryValueKind.DWord, 4, null);
-            StopServiceBestEffort(svc.ServiceName);
-            SetServiceStartupTypeBestEffort(svc.ServiceName, "Disabled");
-        }
-    }
-
-    private void RestoreServiceTweak(TweakerDefinition tweak)
-    {
-        foreach (ServiceTweakEntry svc in tweak.ServiceEntries)
-        {
-            if (!ServiceExists(svc.ServiceName)) continue;
-            string regPath = $@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\{svc.ServiceName}";
-            string key = BackupKey(regPath, "Start");
-            TweakerBackupEntry? backup = FindBackup(regPath, "Start");
-            if (backup is not null)
-            {
-                RestoreRegistryFromBackupOr(regPath, "Start", () => { });
-                // Apply startup type based on restored value.
-                int? start = GetServiceStart(svc.ServiceName);
-                string startup = start switch
-                {
-                    2 => "Automatic",
-                    3 => "Manual",
-                    4 => "Disabled",
-                    _ => svc.DefaultStartupType
-                };
-                SetServiceStartupTypeBestEffort(svc.ServiceName, startup);
-            }
-            else
-            {
-                // No backup - restore to default.
-                int startValue = svc.DefaultStartupType.Equals("Automatic", StringComparison.OrdinalIgnoreCase) ? 2 : 3;
-                EnsureKey(regPath);
-                WriteRegistryValue(regPath, "Start", TweakerRegistryValueKind.DWord, startValue, null);
-                SetServiceStartupTypeBestEffort(svc.ServiceName, svc.DefaultStartupType);
-            }
-        }
-    }
-    // ---------------------------
-    // Advanced state helpers
-    // ---------------------------
-
-    private bool TryGetAdvancedStateBool(string name, out bool value)
-    {
-        value = false;
-        if (!_store.AdvancedState.TryGetValue(name, out object? raw) || raw is null) return false;
-        if (raw is bool b) { value = b; return true; }
-        if (raw is JsonElement je)
-        {
-            if (je.ValueKind == JsonValueKind.True) { value = true; return true; }
-            if (je.ValueKind == JsonValueKind.False) { value = false; return true; }
-            if (je.ValueKind == JsonValueKind.String && bool.TryParse(je.GetString(), out bool bs)) { value = bs; return true; }
-        }
-        if (raw is string s && bool.TryParse(s, out bool sb)) { value = sb; return true; }
-        return false;
-    }
-
-    private bool TryGetAdvancedStateString(string name, out string value)
-    {
-        value = string.Empty;
-        if (!_store.AdvancedState.TryGetValue(name, out object? raw) || raw is null) return false;
-        if (raw is string s) { value = s; return true; }
-        if (raw is JsonElement je && je.ValueKind == JsonValueKind.String) { value = je.GetString() ?? string.Empty; return true; }
-        value = raw.ToString() ?? string.Empty;
-        return !string.IsNullOrEmpty(value);
-    }
-
-    private void SetAdvancedState(string name, object? value)
-    {
-        _store.AdvancedState[name] = value;
-    }
-
-    private void RemoveAdvancedState(string name)
-    {
-        _store.AdvancedState.Remove(name);
+        var existing = tweak.ServiceEntries.Where(entry => ServiceExists(entry.ServiceName)).ToList();
+        if (existing.Count == 0) return null;
+        return existing.All(entry => GetServiceStart(entry.ServiceName) == 4 && QueryServiceStatus(entry.ServiceName) == 1);
     }
 
     private static (int exitCode, string output) RunProcess(string fileName, string arguments, int timeoutMs = 30000)
     {
         var psi = new ProcessStartInfo
         {
-            FileName = fileName,
+            FileName = fileName.Equals("powershell.exe", StringComparison.OrdinalIgnoreCase)
+                ? Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe")
+                : Path.Combine(Environment.SystemDirectory, fileName),
             Arguments = arguments,
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -738,20 +615,21 @@ public sealed class TweakerService
             RedirectStandardError = true
         };
         using var p = Process.Start(psi) ?? throw new InvalidOperationException($"Не удалось запустить {fileName}.");
-        string stdout = p.StandardOutput.ReadToEnd();
-        string stderr = p.StandardError.ReadToEnd();
+        using var cancel = new System.Threading.CancellationTokenSource(TimeSpan.FromMilliseconds(timeoutMs));
+        var stdout = p.StandardOutput.ReadToEndAsync(cancel.Token);
+        var stderr = p.StandardError.ReadToEndAsync(cancel.Token);
         if (!p.WaitForExit(timeoutMs))
         {
             try { p.Kill(entireProcessTree: true); } catch { }
             throw new TimeoutException($"{fileName} не завершился за {timeoutMs} мс.");
         }
-        return (p.ExitCode, (stdout + Environment.NewLine + stderr).Trim());
+        return (p.ExitCode, (stdout.GetAwaiter().GetResult() + Environment.NewLine + stderr.GetAwaiter().GetResult()).Trim());
     }
 
     private static (int exitCode, string output) RunPowerShell(string script, int timeoutMs = 60000)
     {
         string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
-        return RunProcess("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -EncodedCommand {encoded}", timeoutMs);
+        return RunProcess("powershell.exe", $"-NoProfile -NonInteractive -EncodedCommand {encoded}", timeoutMs);
     }
     // ---------------------------
     // Power plan
@@ -775,73 +653,55 @@ public sealed class TweakerService
         if (exit != 0) throw new InvalidOperationException($"Не удалось активировать схему питания {guid}. {output}");
     }
 
-    private bool? GetPowerPlanApplied()
+    private const string HighPerformanceScheme = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
+
+    private static bool? GetPowerPlanApplied()
     {
         string? current = GetActivePowerScheme();
-        if (current is null) return null;
-        return string.Equals(current, "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c", StringComparison.OrdinalIgnoreCase);
+        return current is null ? null : string.Equals(current, HighPerformanceScheme, StringComparison.OrdinalIgnoreCase);
     }
 
-    private void ApplyHighPerformancePlan()
+    private static SavedHibernate? ReadHibernate()
     {
-        string? current = GetActivePowerScheme();
-        if (current is null) throw new InvalidOperationException("Не удалось определить активную схему питания.");
-        if (!TryGetAdvancedStateString("PowerSchemeOriginal", out _))
-        {
-            SetAdvancedState("PowerSchemeOriginal", current);
-        }
-        SetActivePowerScheme("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c");
+        const string path = @"HKLM:\SYSTEM\CurrentControlSet\Control\Power";
+        var enabled = DecodeRegistryValue(ReadSavedRegistry(path, "HibernateEnabled")) as int?;
+        if (enabled is not (0 or 1)) return null;
+        return new(enabled == 1,
+            DecodeRegistryValue(ReadSavedRegistry(path, "HiberFileType")) as int?,
+            DecodeRegistryValue(ReadSavedRegistry(path, "HiberFileSizePercent")) as int?);
     }
 
-    private void RestorePowerPlan()
-    {
-        if (TryGetAdvancedStateString("PowerSchemeOriginal", out string original))
-        {
-            SetActivePowerScheme(original);
-            RemoveAdvancedState("PowerSchemeOriginal");
-        }
-        else
-        {
-            // Balanced default
-            SetActivePowerScheme("381b4222-f694-41f0-9685-ff5bb260df2e");
-        }
-    }
+    private const int ReducedHibernateFile = 1;
+    private const int FullHibernateFile = 2;
 
-    // ---------------------------
-    // Hibernation
-    // ---------------------------
-
-    private static bool? GetHibernationDisabled()
+    private static bool CanRestoreHibernate(SavedHibernate snapshot) => snapshot.Type switch
     {
-        try
+        ReducedHibernateFile => snapshot.Size is 0 or 20,
+        FullHibernateFile => snapshot.Size is 0 or >= 40 and <= 100,
+        _ => false
+    };
+
+    private static void RestoreHibernation(SavedHibernate expected)
+    {
+        if (ReadHibernate() is { } current && (current == expected || !current.Enabled && !expected.Enabled)) return;
+        RunChecked("powercfg.exe", expected.Enabled ? "/hibernate on" : "/hibernate off");
+        if (expected.Enabled)
         {
-            string systemDrive = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
-            string hiber = Path.Combine(systemDrive, "hiberfil.sys");
-            return !File.Exists(hiber);
+            if (expected.Type == ReducedHibernateFile)
+            {
+                RunChecked("powercfg.exe", "/hibernate /size 0");
+                RunChecked("powercfg.exe", "/hibernate /type reduced");
+            }
+            else
+            {
+                RunChecked("powercfg.exe", "/hibernate /type full");
+                if (ReadHibernate()?.Size != expected.Size)
+                    RunChecked("powercfg.exe", $"/hibernate /size {expected.Size}");
+            }
         }
-        catch { return null; }
-    }
-
-    private void DisableHibernation()
-    {
-        if (!TryGetAdvancedStateBool("HibernateFileExisted", out _))
-        {
-            string systemDrive = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
-            bool existed = File.Exists(Path.Combine(systemDrive, "hiberfil.sys"));
-            SetAdvancedState("HibernateFileExisted", existed);
-        }
-        var (exit, output) = RunProcess("powercfg.exe", "/hibernate off");
-        if (exit != 0) throw new InvalidOperationException("Не удалось отключить гибернацию. " + output);
-    }
-
-    private void RestoreHibernation()
-    {
-        bool wasEnabled = false;
-        if (TryGetAdvancedStateBool("HibernateFileExisted", out bool saved)) wasEnabled = saved;
-        string arg = wasEnabled ? "/hibernate on" : "/hibernate off";
-        var (exit, output) = RunProcess("powercfg.exe", arg);
-        if (exit != 0) throw new InvalidOperationException("Не удалось восстановить состояние гибернации. " + output);
-        RemoveAdvancedState("HibernateFileExisted");
+        var actual = ReadHibernate();
+        if (actual is null || actual.Enabled != expected.Enabled || (expected.Enabled && actual != expected))
+            throw new InvalidOperationException("Проверка не подтвердила состояние гибернации. Снимок сохранён.");
     }
 
     // ---------------------------
@@ -858,158 +718,6 @@ public sealed class TweakerService
             return System.Text.RegularExpressions.Regex.IsMatch(output, $@"(?im)^\s*{System.Text.RegularExpressions.Regex.Escape(flagName)}\s+Yes\s*$");
         }
         catch { return null; }
-    }
-
-    private void ApplyBcdFlag(string flagName, string stateKey, bool enable)
-    {
-        bool? current = GetBcdFlag(flagName);
-        if (current is null) throw new InvalidOperationException("Не удалось прочитать BCD.");
-        if (!TryGetAdvancedStateBool(stateKey, out _))
-        {
-            SetAdvancedState(stateKey, current.Value);
-        }
-        var (exit, output) = RunProcess("bcdedit.exe", $"/set {flagName} {(enable ? "on" : "off")}");
-        if (exit != 0)
-            throw new InvalidOperationException($"BCDEdit отказал. Secure Boot может блокировать изменение. {output}");
-    }
-
-    private void RestoreBcdFlag(string flagName, string stateKey)
-    {
-        bool original = false;
-        if (TryGetAdvancedStateBool(stateKey, out bool saved)) original = saved;
-        var (exit, output) = RunProcess("bcdedit.exe", $"/set {flagName} {(original ? "on" : "off")}");
-        if (exit != 0)
-            throw new InvalidOperationException($"BCDEdit отказал. {output}");
-        RemoveAdvancedState(stateKey);
-    }
-
-    // ---------------------------
-    // Defender realtime
-    // ---------------------------
-
-    private bool? GetDefenderRealtimeDisabled()
-    {
-        try
-        {
-            // Check policy registry first (most deterministic)
-            object? policy = ReadRegistryValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection", "DisableRealtimeMonitoring");
-            if (policy is int pi && pi == 1) return true;
-
-            // Try PowerShell Get-MpPreference
-            var (exit, output) = RunPowerShell("(Get-MpPreference).DisableRealtimeMonitoring");
-            if (exit == 0)
-            {
-                string v = output.Trim();
-                if (string.Equals(v, "True", StringComparison.OrdinalIgnoreCase)) return true;
-                if (string.Equals(v, "False", StringComparison.OrdinalIgnoreCase)) return false;
-            }
-
-            if (policy is int pi2 && pi2 == 0) return false;
-            return null;
-        }
-        catch { return null; }
-    }
-
-    private void ApplyDefenderDisable()
-    {
-        // Save original
-        if (!TryGetAdvancedStateBool("DefenderRealtimeOriginal", out _))
-        {
-            bool? current = null;
-            try
-            {
-                var (exit, output) = RunPowerShell("(Get-MpPreference).DisableRealtimeMonitoring");
-                if (exit == 0)
-                {
-                    if (string.Equals(output.Trim(), "True", StringComparison.OrdinalIgnoreCase)) current = true;
-                    else if (string.Equals(output.Trim(), "False", StringComparison.OrdinalIgnoreCase)) current = false;
-                }
-            }
-            catch { }
-            SetAdvancedState("DefenderRealtimeOriginal", current ?? false);
-        }
-
-        var (ex, outp) = RunPowerShell("Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction Stop");
-        if (ex != 0)
-        {
-            throw new InvalidOperationException("Не удалось отключить защиту в реальном времени (возможно, включена Tamper Protection). " + outp);
-        }
-
-        // Also set policy keys (as script does)
-        BackupRegistryValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows Defender", "DisableAntiSpyware");
-        BackupRegistryValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection", "DisableRealtimeMonitoring");
-        EnsureKey(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows Defender");
-        WriteRegistryValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows Defender", "DisableAntiSpyware", TweakerRegistryValueKind.DWord, 1, null);
-        EnsureKey(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection");
-        WriteRegistryValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection", "DisableRealtimeMonitoring", TweakerRegistryValueKind.DWord, 1, null);
-    }
-
-    private void RestoreDefenderDisable()
-    {
-        bool original = false;
-        if (TryGetAdvancedStateBool("DefenderRealtimeOriginal", out bool saved)) original = saved;
-        var (ex, outp) = RunPowerShell($"Set-MpPreference -DisableRealtimeMonitoring {((original) ? "$true" : "$false")} -ErrorAction Stop");
-        if (ex != 0)
-        {
-            throw new InvalidOperationException("Не удалось восстановить настройку Defender. " + outp);
-        }
-
-        RestoreRegistryFromBackupOr(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows Defender", "DisableAntiSpyware", () => DeleteRegistryValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows Defender", "DisableAntiSpyware"));
-        RestoreRegistryFromBackupOr(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection", "DisableRealtimeMonitoring", () => DeleteRegistryValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection", "DisableRealtimeMonitoring"));
-        RemoveAdvancedState("DefenderRealtimeOriginal");
-    }
-    // ---------------------------
-    // Windows Update block
-    // ---------------------------
-
-    private bool? GetWindowsUpdateBlocked(TweakerDefinition tweak)
-    {
-        bool? regApplied = GetRegistryTweakApplied(tweak);
-        int? wua = GetServiceStart("wuauserv");
-        bool serviceDisabled = wua == 4;
-        if (regApplied == true || serviceDisabled) return true;
-        if (regApplied == false) return false;
-        return null;
-    }
-
-    private void ApplyWindowsUpdateBlock(TweakerDefinition tweak)
-    {
-        ApplyRegistryTweak(tweak);
-        foreach (ServiceTweakEntry svc in tweak.ServiceEntries)
-        {
-            if (!ServiceExists(svc.ServiceName)) continue;
-            string regPath = $@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\{svc.ServiceName}";
-            BackupRegistryValue(regPath, "Start");
-            EnsureKey(regPath);
-            WriteRegistryValue(regPath, "Start", TweakerRegistryValueKind.DWord, 4, null);
-            StopServiceBestEffort(svc.ServiceName);
-            SetServiceStartupTypeBestEffort(svc.ServiceName, "Disabled");
-        }
-    }
-
-    private void RestoreWindowsUpdateBlock(TweakerDefinition tweak)
-    {
-        RestoreRegistryTweak(tweak);
-        foreach (ServiceTweakEntry svc in tweak.ServiceEntries)
-        {
-            if (!ServiceExists(svc.ServiceName)) continue;
-            string regPath = $@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\{svc.ServiceName}";
-            TweakerBackupEntry? backup = FindBackup(regPath, "Start");
-            if (backup is not null)
-            {
-                RestoreRegistryFromBackupOr(regPath, "Start", () => { });
-                int? start = GetServiceStart(svc.ServiceName);
-                string startup = start switch { 2 => "Automatic", 3 => "Manual", 4 => "Disabled", _ => svc.DefaultStartupType };
-                SetServiceStartupTypeBestEffort(svc.ServiceName, startup);
-            }
-            else
-            {
-                int startValue = svc.DefaultStartupType.Equals("Automatic", StringComparison.OrdinalIgnoreCase) ? 2 : 3;
-                EnsureKey(regPath);
-                WriteRegistryValue(regPath, "Start", TweakerRegistryValueKind.DWord, startValue, null);
-                SetServiceStartupTypeBestEffort(svc.ServiceName, svc.DefaultStartupType);
-            }
-        }
     }
 
     // ---------------------------
@@ -1032,7 +740,7 @@ public sealed class TweakerService
             if (tweak.DangerLevel == TweakerDangerLevel.Dangerous) { skipped++; continue; }
             if (!tweak.BulkApply) { skipped++; continue; }
             if (tweak.RequiresRestart) { /* still allowed in bulk? script's bulk did not skip restart ones except BulkApply=false; keep it */ }
-            if (tweak.MinimumBuild.HasValue && Environment.OSVersion.Version.Build < tweak.MinimumBuild.Value) { skipped++; continue; }
+            if (!TweakerCatalog.IsBuildSupported(tweak, Environment.OSVersion.Version.Build)) { skipped++; continue; }
 
             var state = GetState(tweak);
             if (state.IsApplied == true) { already++; continue; }
@@ -1066,104 +774,40 @@ public sealed class TweakerService
 
     public (int restored, int failed) RestoreAll()
     {
-        int restored = 0, failed = 0;
-        // Restore registry-backed items from backup
-        List<TweakerBackupEntry> items;
-        Dictionary<string, object?> adv;
+        if (_journal is null) throw new InvalidOperationException("Не удалось определить владельца снимка.");
         lock (_sync)
         {
-            items = _store.Items.ToList();
-            adv = new Dictionary<string, object?>(_store.AdvancedState, StringComparer.OrdinalIgnoreCase);
-        }
-
-        foreach (TweakerBackupEntry entry in items)
-        {
-            try
+            using var journalLock = _journal.Acquire();
+            _snapshots = _journal.Read();
+            ValidateJournal();
+            int restored = 0, failed = 0;
+            foreach (var snapshot in _snapshots.AsEnumerable().Reverse().ToArray())
             {
-                lock (_sync)
-                {
-                    RestoreRegistryFromBackupOr(entry.Path, entry.Name, () => DeleteRegistryValue(entry.Path, entry.Name));
-                }
-                restored++;
-            }
-            catch (Exception ex)
-            {
-                failed++;
-                _logger.Warn("Tweaker", $"Не удалось восстановить {entry.Path}\\{entry.Name}: {ex.Message}");
-            }
-        }
-
-        // Restore service startups for service tweaks where we backed up Start
-        foreach (TweakerDefinition tweak in TweakerCatalog.Tweaks.Where(t => t.Kind == TweakerKind.ServiceDisable || t.Kind == TweakerKind.WindowsUpdateBlock))
-        {
-            foreach (ServiceTweakEntry svc in tweak.ServiceEntries)
-            {
+                var tweak = TweakerCatalog.Tweaks.Single(def => def.Id == snapshot.TweakId);
                 try
                 {
-                    string regPath = $@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\{svc.ServiceName}";
-                    TweakerBackupEntry? backup = FindBackup(regPath, "Start");
-                    if (backup is not null)
-                    {
-                        lock (_sync)
-                        {
-                            RestoreRegistryFromBackupOr(regPath, "Start", () => { });
-                        }
-                        int? start = GetServiceStart(svc.ServiceName);
-                        string startup = start switch { 2 => "Automatic", 3 => "Manual", 4 => "Disabled", _ => svc.DefaultStartupType };
-                        SetServiceStartupTypeBestEffort(svc.ServiceName, startup);
-                    }
+                    _journal.Restore(_snapshots, snapshot, () => RestoreSnapshot(tweak, snapshot));
+                    _snapshots.Remove(snapshot);
+                    restored++;
                 }
                 catch (Exception ex)
                 {
                     failed++;
-                    _logger.Warn("Tweaker", $"Не удалось восстановить службу {svc.ServiceName}: {ex.Message}");
+                    _logger.Warn("Tweaker", $"Ошибка отката {tweak.Id}: {ex.Message}");
                 }
             }
+            return (restored, failed);
         }
-
-        // Advanced state restores
-        lock (_sync)
-        {
-            if (adv.ContainsKey("DefenderRealtimeOriginal"))
-            {
-                try { RestoreDefenderDisable(); } catch (Exception ex) { failed++; _logger.Warn("Tweaker", $"Defender restore: {ex.Message}"); }
-            }
-            if (adv.ContainsKey("BcdTestSigningOriginal"))
-            {
-                try { RestoreBcdFlag("testsigning", "BcdTestSigningOriginal"); } catch (Exception ex) { failed++; _logger.Warn("Tweaker", $"testsigning restore: {ex.Message}"); }
-            }
-            if (adv.ContainsKey("BcdNoIntegrityOriginal"))
-            {
-                try { RestoreBcdFlag("nointegritychecks", "BcdNoIntegrityOriginal"); } catch (Exception ex) { failed++; _logger.Warn("Tweaker", $"nointegritychecks restore: {ex.Message}"); }
-            }
-            if (adv.ContainsKey("PowerSchemeOriginal"))
-            {
-                try { RestorePowerPlan(); } catch (Exception ex) { failed++; _logger.Warn("Tweaker", $"Power plan restore: {ex.Message}"); }
-            }
-            if (adv.ContainsKey("HibernateFileExisted"))
-            {
-                try { RestoreHibernation(); } catch (Exception ex) { failed++; _logger.Warn("Tweaker", $"Hibernation restore: {ex.Message}"); }
-            }
-
-            if (failed == 0)
-            {
-                _store.Items.Clear();
-                _store.AdvancedState.Clear();
-            }
-            SaveStore();
-        }
-
-        return (restored, failed);
     }
 
     public int BackupCount
     {
-        get { lock (_sync) return _store.Items.Count; }
+        get { lock (_sync) return _snapshots.Sum(s => (s.Registry?.Count ?? 0) + (s.Services?.Count ?? 0)); }
     }
 
     public int AdvancedStateCount
     {
-        get { lock (_sync) return _store.AdvancedState.Count; }
+        get { lock (_sync) return _snapshots.Count(s => s.PowerScheme is not null || s.Hibernate is not null); }
     }
 
     // ---------------------------

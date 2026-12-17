@@ -47,6 +47,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly List<AppCardViewModel> _allCards = [];
     private ProfilesConfig _profilesConfig;
     private SourcesConfig _sourcesConfig = new();
+    private AppsConfig _appsConfig = new();
     private LauncherSettings _settings;
     private CancellationTokenSource? _iconLoadCts;
     private CancellationTokenSource? _downloadCts;
@@ -300,7 +301,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         // Visual C++ Runtimes
         RefreshVcRuntimesCommand = new RelayCommand(RefreshVcRuntimes);
-        RunVcRuntimesCommand = new AsyncRelayCommand(RunVcRuntimesWithConfirmationAsync, () => !VcIsRunning && (VcRuntimeStatus?.InstallBatExists ?? false));
+        RunVcRuntimesCommand = new AsyncRelayCommand(RunVcRuntimesWithConfirmationAsync, () => !VcIsRunning && VcIsReady);
         OpenVcRuntimesFolderCommand = new RelayCommand(() => OpenFolderOrCreate(_paths.VcRuntimesDirectory, "Visual C++ Runtimes"));
         OpenVcLastLogCommand = new RelayCommand(OpenVcLastLog, () => !string.IsNullOrEmpty(VcLastSavedLogPath) && File.Exists(VcLastSavedLogPath));
 
@@ -759,7 +760,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public bool IsHistoryEmpty => FilteredHistoryRecords.Count == 0;
     public bool IsSourcesEmpty => FilteredSources.Count == 0;
-    public bool IsScriptsEmpty => ScriptFiles.Count == 0;
+    private bool _hasScriptCatalogWarnings;
+    public bool HasScriptCatalogWarnings
+    {
+        get => _hasScriptCatalogWarnings;
+        private set => SetProperty(ref _hasScriptCatalogWarnings, value);
+    }
+    public ObservableCollection<string> ScriptCatalogWarnings { get; } = [];
+    public bool IsScriptsEmpty => ScriptFiles.Count == 0 && !HasScriptCatalogWarnings;
 
     // Visual C++ Runtimes properties
     public RuntimePackageStatus? VcRuntimeStatus
@@ -783,7 +791,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public string VcStatusBadgeText => VcRuntimeStatus switch
     {
         { IsReady: true } => "Готов к запуску",
-        { InstallBatExists: true } => "Нет установщиков",
+        { InstallBatExists: true } => "Проверка не пройдена",
         _ => "Не найден"
     };
     public string VcStatusAccentHex => VcRuntimeStatus switch
@@ -1265,6 +1273,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _profilesConfig = _profilesService.Load();
 
             ConfigLoadResult loadResult = _configService.Load();
+            _appsConfig = loadResult.Config;
             string? sourcesWarn;
             _sourcesConfig = _sourcesService.Load(out sourcesWarn);
 
@@ -1899,7 +1908,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         if (card is null) return;
 
-        if (card.IsRuntime)
+        if (VcRuntimesService.IsDedicatedRuntime(card.Entry))
         {
             ActiveSection = AppSection.VcRuntimes;
             RefreshVcRuntimes();
@@ -2038,7 +2047,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private async Task LaunchSelectedPackageExecutableAsync(AppCardViewModel? card)
     {
-        if (card is null || string.IsNullOrWhiteSpace(card.SelectedPackageExecutable)) return;
+        if (card is null) return;
+        if (VcRuntimesService.IsDedicatedRuntime(card.Entry))
+        {
+            ActiveSection = AppSection.VcRuntimes;
+            RefreshVcRuntimes();
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(card.SelectedPackageExecutable)) return;
 
         string launchKey = $"pkg:{card.Entry.Id}:{card.SelectedPackageExecutable}";
         if (!_activeLaunchKeys.Add(launchKey))
@@ -3053,7 +3069,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         string targetFolder = linked?.ResolvedProgramFolder is not null
             ? Path.Combine(linked.ResolvedProgramFolder, linked.ProgramType == ProgramType.Portable ? "Portable" : "Installer")
-            : Path.Combine(_paths.ProgramsDirectory, "Utilities", IdGenerator.Slugify(item.Name), "Installer");
+            : Path.Combine(_paths.ProgramsDirectory, UsbHierarchyCatalog.ResolveCategoryFolder(linked?.Entry.Category),
+                UsbHierarchyCatalog.SanitizeFolderSegment(item.Name), "Installer");
 
         string destPath = Path.Combine(targetFolder, probe.SuggestedFileName);
         string sizeDisplay = probe.ContentLengthBytes.HasValue
@@ -3074,7 +3091,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        _downloadCts = new CancellationTokenSource();
+        using var sourceDownload = new CancellationTokenSource();
+        _downloadCts = sourceDownload;
+        CancellationToken cancellationToken = sourceDownload.Token;
         RelayCommand.RaiseCanExecuteChanged();
 
         var prog = new Progress<DownloadProgressInfo>(p =>
@@ -3087,7 +3106,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         try
         {
-            DownloadResult dl = await _downloader.DownloadFileAsync(probe.Url, destPath, prog, _downloadCts.Token);
+            using var staging = new ZipInstallStaging(targetFolder, probe.SuggestedFileName);
+            DownloadResult dl = await _downloader.DownloadFileAsync(probe.Url, staging.DownloadPath, prog, cancellationToken);
             if (!dl.Success || string.IsNullOrEmpty(dl.SavedFilePath))
             {
                 item.StatusMessage = dl.ErrorMessage ?? "Ошибка загрузки.";
@@ -3099,10 +3119,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             FileVerificationResult verify = await _verification.VerifyFileAsync(
                 dl.SavedFilePath,
                 item.HasExpectedSha256 ? item.Sha256 : linked?.Entry.Sha256,
-                item.Publisher);
+                item.Publisher,
+                cancellationToken);
 
             bool isArchive = FileVerificationService.IsArchiveContainer(dl.SavedFilePath);
-            bool badHash = verify.ExpectedHashMalformed || verify.HashMatches == false;
+            bool badHash = isArchive ? ZipInstallStaging.ArchiveHashRejected(verify)
+                : verify.ExpectedHashMalformed || verify.HashMatches == false;
             FileSecurityAssessment? assessment = isArchive
                 ? null
                 : SecurityGatePolicy.Evaluate(verify, requirePublisherMatch: !string.IsNullOrWhiteSpace(item.Publisher));
@@ -3129,6 +3151,29 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return;
             }
 
+            if (Path.GetExtension(dl.SavedFilePath).Equals(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                ZipExtractResult extracted = await Task.Run(() => staging.Extract(_downloader), cancellationToken);
+                if (!extracted.Success)
+                    throw new IOException($"Повреждённый или небезопасный ZIP-архив: {extracted.ErrorMessage}");
+
+                string? expectedName = Path.GetFileName(linked?.Entry.EffectiveExecutablePath);
+                string? primaryPath = extracted.DiscoveredExecutables.FirstOrDefault(path =>
+                    string.Equals(Path.GetFileName(path), expectedName, StringComparison.OrdinalIgnoreCase))
+                    ?? extracted.DiscoveredExecutables.FirstOrDefault();
+                var (_, rejected) = await staging.VerifyPayloadAsync(_verification, primaryPath, item.Publisher, cancellationToken);
+                if (rejected is not null)
+                {
+                    item.StatusMessage = $"Заблокировано · {Path.GetFileName(rejected.Verification.FilePath)}: {rejected.UserReason}";
+                    _logger.Error("Download", $"«{item.Name}»: {item.StatusMessage}");
+                    _dialogs.ShowMessage("Архив заблокирован", item.StatusMessage, rejected.Detail, DialogTone.Error);
+                    return;
+                }
+            }
+
+            // Sources downloads the file only, even when ZIP inspection needed temporary extraction.
+            await Task.Run(() => staging.Commit(overwriteExisting: true, cancellationToken, includePayload: false), cancellationToken);
+
             item.StatusMessage = verify.SignatureStatus == SignatureStatus.Unsigned && !isArchive
                 ? $"Загружено (без подписи) · {verify.Summary}"
                 : $"Загружено · {verify.Summary}";
@@ -3141,15 +3186,24 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _dialogs.ShowMessage(
                 $"Файл для «{item.Name}» загружен",
                 verify.Summary,
-                $"Путь: {dl.SavedFilePath}\nSHA-256: {verify.ActualSha256}{extraNote}\nФайл НЕ запускался автоматически.",
+                $"Путь: {staging.CommittedArchivePath}\nSHA-256: {verify.ActualSha256}{extraNote}\nФайл НЕ запускался автоматически.",
                 verify.SignatureStatus == SignatureStatus.Unsigned && !isArchive
                     ? DialogTone.Warning
                     : DialogTone.Success);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            item.StatusMessage = "Загрузка отменена пользователем.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            item.StatusMessage = $"Не удалось сохранить «{item.Name}»: {ex.Message}";
+            _logger.Error("Download", item.StatusMessage);
+            _dialogs.ShowMessage("Ошибка сохранения", item.StatusMessage, destPath, DialogTone.Error);
+        }
         finally
         {
-            _downloadCts.Dispose();
-            _downloadCts = null;
+            if (ReferenceEquals(_downloadCts, sourceDownload)) _downloadCts = null;
             item.IsBusy = false;
             RelayCommand.RaiseCanExecuteChanged();
         }
@@ -3176,31 +3230,30 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // --- Visual C++ Runtimes ---
 
-    private void RefreshVcRuntimes()
+    private int _vcInspectionGeneration;
+
+    private async void RefreshVcRuntimes()
     {
-        VcRuntimeStatus = _vcRuntimes.InspectPackage();
+        int generation = ++_vcInspectionGeneration;
+        VcRuntimeStatus = null;
+        try
+        {
+            RuntimePackageStatus status = await Task.Run(_vcRuntimes.InspectPackage);
+            if (generation == _vcInspectionGeneration)
+                VcRuntimeStatus = status;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.Warn("VcRuntimes", $"Проверка комплекта не завершена: {ex.Message}");
+            if (generation == _vcInspectionGeneration && ActiveSection == AppSection.VcRuntimes)
+                ShowToast($"Проверка комплекта не завершена: {ex.Message}", "#EF4444");
+        }
     }
 
     private async Task RunVcRuntimesWithConfirmationAsync()
     {
-        var status = _vcRuntimes.InspectPackage();
-        VcRuntimeStatus = status;
-
-        if (!status.InstallBatExists)
-        {
-            _dialogs.ShowMessage(
-                "install_all.bat не найден",
-                status.Summary,
-                $"Ожидаемая папка: {status.FolderPath}",
-                DialogTone.Warning);
-            return;
-        }
-
-        string warningNote = status.HasCompanionFiles
-            ? $"Найдено сопутствующих установщиков: {status.ExecutableCount} ({status.FormattedTotalSize})."
-            : "ВНИМАНИЕ: рядом с install_all.bat не обнаружены файлы vcredist*.exe! Запуск может завершиться ошибкой.";
-
-        // Запуск без подтверждения (по запросу пользователя).
+        // The service stages and verifies every file again before it starts a process.
+        if (VcRuntimeStatus is not { IsReady: true } status) return;
 
         VcIsRunning = true;
         VcLastResultSummary = string.Empty;
@@ -3219,6 +3272,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             VcLastResultSummary = result.Summary;
             VcLastSavedLogPath = result.SavedOutputLogPath;
+            if (result.VerificationBlocked)
+                RefreshVcRuntimes();
             VcOutputLog += $"\n[{DateTime.Now:HH:mm:ss}] {result.Summary}\n";
             RefreshHistory();
 
@@ -3253,7 +3308,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         foreach (TweakerDefinition def in TweakerCatalog.Tweaks)
         {
             var vm = new TweakerItemViewModel(def, ApplyTweakerItemAsync, RestoreTweakerItemAsync);
-            switch (def.CategoryId)
+            switch (TweakerCatalog.DisplaySection(def))
             {
                 case "privacy": _tweakerPrivacyItems.Add(vm); break;
                 case "system": _tweakerSystemItems.Add(vm); break;
@@ -3280,7 +3335,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             int adv = _tweakerService.AdvancedStateCount;
             TweakerBackupCountText = (count == 0 && adv == 0)
                 ? "Резервная копия: нет сохранённых записей"
-                : $"Резервная копия: {count} значений, {adv} доп. состояний";
+                : $"Резервная копия: {count} значений и служб, {adv} состояний питания";
+            if (_tweakerService.HasLegacyBackup)
+                TweakerBackupCountText += ". Старый непривязанный бэкап сохранён отдельно.";
         }
         catch
         {
@@ -3290,20 +3347,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private string ResolveTweakerScriptPath()
     {
-        string primary = Path.Combine(_paths.ScriptsDirectory, TweakerScriptFileName);
-        if (File.Exists(primary))
-        {
-            return primary;
-        }
-
-        // Fallbacks for alternate names users may place in Scripts/.
-        string bat = Path.Combine(_paths.ScriptsDirectory, "Win10Tweaker.bat");
-        if (File.Exists(bat))
-        {
-            return bat;
-        }
-
-        return primary;
+        string alternate = Path.Combine(_paths.ScriptsDirectory, BundledTweakerScript.AlternateName);
+        return File.Exists(alternate) ? alternate : Path.Combine(_paths.ScriptsDirectory, TweakerScriptFileName);
     }
 
     private void RefreshTweaker()
@@ -3318,7 +3363,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             TweakerScriptSizeText = "—";
             TweakerScriptPreview = "Скрипт Win10Tweaker.cmd не найден." + Environment.NewLine + Environment.NewLine +
                 "Ожидаемый путь: " + TweakerScriptRelativePath + Environment.NewLine + Environment.NewLine +
-                "Нативные твики доступны без скрипта. Скрипт можно развернуть как резервный/справочный вариант.";
+                "Кнопка запуска использует только встроенный шаблон. Развёрнутая копия в Scripts/ предназначена для просмотра или отдельного запуска.";
         }
         else
         {
@@ -3412,10 +3457,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] {msg}";
             TweakerOperationSummary = msg;
             _logger.Info("Tweaker", msg);
-            if (result.Status == TweakerApplyResultStatus.Error)
-                ShowToast($"Ошибка: {item.Name}", "#EF4444");
-            else
-                ShowToast($"Применено: {item.Name}", "#10B981");
+            ShowToast(msg, result.Status switch
+            {
+                TweakerApplyResultStatus.Applied or TweakerApplyResultStatus.AlreadyApplied => "#10B981",
+                TweakerApplyResultStatus.Error => "#EF4444",
+                _ => "#F59E0B"
+            });
         }
         catch (Exception ex)
         {
@@ -3445,10 +3492,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] {msg}";
             TweakerOperationSummary = msg;
             _logger.Info("Tweaker", msg);
-            if (result.Status == TweakerApplyResultStatus.Error)
-                ShowToast($"Ошибка отката: {item.Name}", "#EF4444");
-            else
-                ShowToast($"Восстановлено: {item.Name}", "#10B981");
+            ShowToast(msg, result.Status switch
+            {
+                TweakerApplyResultStatus.Restored => "#10B981",
+                TweakerApplyResultStatus.Error => "#EF4444",
+                _ => "#F59E0B"
+            });
         }
         catch (Exception ex)
         {
@@ -3473,6 +3522,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             TweakerApplyResultStatus.Restored => "Восстановлено",
             TweakerApplyResultStatus.AlreadyApplied => "Уже применено",
             TweakerApplyResultStatus.AlreadyRestored => "Уже восстановлено",
+            TweakerApplyResultStatus.NothingToRestore => "Нечего откатывать",
             TweakerApplyResultStatus.Unavailable => "Недоступно",
             _ => "Ошибка"
         };
@@ -3577,7 +3627,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             var (restored, failed) = await Task.Run(() => _tweakerService.RestoreAll());
             await RefreshTweakerStatesAsync();
-            string msg = $"Откат завершён: восстановлено записей {restored}, ошибок {failed}.";
+            string msg = (restored, failed) switch
+            {
+                (0, 0) when _tweakerService.HasLegacyBackup => "Нечего откатывать: старый снимок не привязан к ПК и пользователю.",
+                (0, 0) => "Нечего откатывать: нет снимков для этого ПК и пользователя.",
+                _ => $"Откат: восстановлено твиков {restored}, ошибок {failed}."
+            };
             TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] {msg}";
             TweakerOperationSummary = msg;
             _logger.Info("Tweaker", msg);
@@ -3721,45 +3776,42 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         IsTweakerDangerZoneVisible = !IsTweakerDangerZoneVisible;
     }
-    private void RunTweaker()
+    private bool _bundledTweakerRunning;
+
+    private async void RunTweaker()
     {
-        string path = ResolveTweakerScriptPath();
-        if (!File.Exists(path))
+        if (_bundledTweakerRunning)
         {
-            _dialogs.ShowMessage(
-                "Скрипт твикера не найден",
-                "Win10Tweaker.cmd отсутствует в папке Scripts/.",
-                "Ожидаемый путь:\n" + path + "\n\nНажмите «Развернуть в Scripts/», чтобы создать скрипт из встроенного шаблона, или скопируйте файл вручную.",
-                DialogTone.Warning);
-            RefreshTweaker();
+            ShowToast("Резервный твикер уже запущен.", "#F59E0B");
             return;
         }
 
-        // Запуск без подтверждения (по запросу пользователя).
-
+        _bundledTweakerRunning = true;
         try
         {
-            var psi = new ProcessStartInfo
+            int code = await BundledTweakerScript.RunAsync(() =>
             {
-                FileName = path,
-                WorkingDirectory = Path.GetDirectoryName(path) ?? _paths.ScriptsDirectory,
-                UseShellExecute = true
-            };
+                TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] Запущен встроенный Win10Tweaker.";
+                _logger.Info("Tweaker", "Запущен встроенный Win10Tweaker; файлы из Scripts/ не исполняются.");
+                ShowToast("Встроенный Win10Tweaker запущен.", "#10B981");
+            });
 
-            Process.Start(psi);
-            TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] Запущен {Path.GetFileName(path)}.";
-            _logger.Info("Tweaker", $"Запущен скрипт твикера: {path}");
-            ShowToast("Win10Tweaker запущен.", "#10B981");
+            if (code != 0)
+            {
+                TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] Win10Tweaker завершился с кодом {code}.";
+                _logger.Warn("Tweaker", TweakerLastResultSummary);
+            }
         }
         catch (Exception ex)
         {
             TweakerLastResultSummary = $"[{DateTime.Now:HH:mm:ss}] Ошибка запуска: {ex.Message}";
-            _logger.Error("Tweaker", $"Не удалось запустить Win10Tweaker: {ex.Message}", ex);
-            _dialogs.ShowMessage(
-                "Не удалось запустить твикер",
-                "Ошибка при запуске Win10Tweaker.cmd.",
-                ex.Message,
-                DialogTone.Error);
+            _logger.Error("Tweaker", $"Не удалось запустить встроенный Win10Tweaker: {ex.Message}", ex);
+            _dialogs.ShowMessage("Не удалось запустить твикер", "Встроенный скрипт не был успешно запущен.",
+                ex.Message, DialogTone.Error);
+        }
+        finally
+        {
+            _bundledTweakerRunning = false;
         }
     }
 
@@ -3803,51 +3855,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void DeployTweakerScript()
     {
-        string targetPath = Path.Combine(_paths.ScriptsDirectory, TweakerScriptFileName);
-        // Перезаписываем без подтверждения (по запросу пользователя).
-
         try
         {
-            Directory.CreateDirectory(_paths.ScriptsDirectory);
-
-            var assembly = typeof(MainViewModel).Assembly;
-            string? resourceName = assembly.GetManifestResourceNames()
-                .FirstOrDefault(n => n.EndsWith("Win10Tweaker.cmd", StringComparison.OrdinalIgnoreCase));
-            using Stream? stream = resourceName is null ? null : assembly.GetManifestResourceStream(resourceName);
-            if (stream is null)
-            {
-                // Fallback: try to copy from Defaults folder next to the launcher.
-                string defaultsPath = Path.Combine(_paths.BaseDirectory, "Defaults", TweakerScriptFileName);
-                if (File.Exists(defaultsPath))
-                {
-                    File.Copy(defaultsPath, targetPath, overwrite: true);
-                }
-                else
-                {
-                    throw new FileNotFoundException(
-                        "Встроенный ресурс Win10Tweaker.cmd не найден. " +
-                        "Обновите Luma-ToolKit.exe или скопируйте скрипт в Scripts/ вручную.");
-                }
-            }
-            else
-            {
-                using var fileStream = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None);
-                stream.CopyTo(fileStream);
-            }
-
-            _logger.Info("Tweaker", $"Скрипт твикера развернут: {targetPath}");
+            string targetPath = BundledTweakerScript.Deploy(_paths.ScriptsDirectory, TweakerScriptFileName);
+            _logger.Info("Tweaker", $"Встроенный скрипт доступен в {targetPath}; существующие файлы сохранены.");
             RefreshTweaker();
             RefreshScripts();
-            ShowToast("Win10Tweaker.cmd развернут в папке Scripts/.", "#10B981");
+            ShowToast($"{Path.GetFileName(targetPath)} доступен в папке Scripts/.", "#10B981");
         }
         catch (Exception ex)
         {
             _logger.Error("Tweaker", $"Не удалось развернуть Win10Tweaker.cmd: {ex.Message}", ex);
-            _dialogs.ShowMessage(
-                "Не удалось развернуть скрипт",
-                "Ошибка при копировании Win10Tweaker.cmd в папку Scripts/.",
-                ex.Message,
-                DialogTone.Error);
+            _dialogs.ShowMessage("Не удалось развернуть скрипт",
+                "Ошибка при копировании Win10Tweaker.cmd в папку Scripts/.", ex.Message, DialogTone.Error);
         }
     }
 
@@ -3855,12 +3875,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void RefreshScripts()
     {
+        var result = _scriptCatalog.ListScripts();
         ScriptFiles.Clear();
-        foreach (var s in _scriptCatalog.ListScripts())
-        {
-            ScriptFiles.Add(s);
-        }
+        foreach (var script in result.Files)
+            ScriptFiles.Add(script);
 
+        ScriptCatalogWarnings.Clear();
+        foreach (string warning in result.Warnings)
+            ScriptCatalogWarnings.Add(warning);
+
+        HasScriptCatalogWarnings = ScriptCatalogWarnings.Count != 0;
         ScriptFilesCount = ScriptFiles.Count;
         OnPropertyChanged(nameof(IsScriptsEmpty));
         OnPropertyChanged(nameof(ActiveSectionSubtitle));
@@ -4182,19 +4206,29 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private bool SaveAppsConfig(out string? errorMessage)
+    private AppsConfig BuildAppsConfig(AppEntry? additionalEntry = null)
     {
-        var cfg = new AppsConfig
+        // Folder-derived cards are never serialized with paths tied to a drive.
+        var applications = _allCards
+            .Where(card => !card.Id.StartsWith("folder-", StringComparison.OrdinalIgnoreCase))
+            .Select(card => card.Entry)
+            .ToList();
+        if (additionalEntry is not null) applications.Add(additionalEntry);
+
+        return new AppsConfig
         {
             SchemaVersion = AppsConfig.CurrentSchemaVersion,
-            // Folder-derived cards are discovered at runtime and must not be serialized with paths
-            // tied to a drive the user may switch away from during the session.
-            Applications = _allCards
-                .Where(card => !card.Id.StartsWith("folder-", StringComparison.OrdinalIgnoreCase))
-                .Select(card => card.Entry)
-                .ToList()
+            Applications = applications,
+            ExtensionData = _appsConfig.ExtensionData
         };
-        return _configService.Save(cfg, out errorMessage);
+    }
+
+    private bool SaveAppsConfig(out string? errorMessage)
+    {
+        var cfg = BuildAppsConfig();
+        if (!_configService.Save(cfg, out errorMessage)) return false;
+        _appsConfig = cfg;
+        return true;
     }
 
     private bool SaveSourcesConfig(out string? errorMessage)

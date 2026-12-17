@@ -109,6 +109,10 @@ jobs:
             exit $exitCode
           }
 
+      - name: Verify fallback Tweaker recovery with simulated settings
+        shell: pwsh
+        run: .\scripts\Test-FallbackTweaker.ps1
+
       - name: Verify Defaults/ and usb-template/ JSON & README sync
         shell: pwsh
         run: |

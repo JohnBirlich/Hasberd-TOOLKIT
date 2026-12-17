@@ -625,9 +625,7 @@ public sealed partial class MainViewModel
         else
         {
             string safeFolder = UsbHierarchyCatalog.SanitizeFolderSegment(appName);
-            string requestedCategory = string.IsNullOrWhiteSpace(suggestedCategory) ? "Utilities" : suggestedCategory;
-            string safeCat = UsbHierarchyCatalog.KnownCategorySubfolders.FirstOrDefault(category =>
-                string.Equals(category, requestedCategory, StringComparison.OrdinalIgnoreCase)) ?? "Utilities";
+            string safeCat = UsbHierarchyCatalog.ResolveCategoryFolder(suggestedCategory);
             targetFolder = Path.Combine(_paths.ProgramsDirectory, safeCat, safeFolder, subfolder);
         }
 
@@ -663,8 +661,9 @@ public sealed partial class MainViewModel
             return string.Empty;
         }
 
-        _downloadCts = new CancellationTokenSource();
-        CancellationToken cancellationToken = _downloadCts.Token;
+        using var onlineDownload = new CancellationTokenSource();
+        _downloadCts = onlineDownload;
+        CancellationToken cancellationToken = onlineDownload.Token;
         RelayCommand.RaiseCanExecuteChanged();
 
         var progress = new Progress<DownloadProgressInfo>(p =>
@@ -682,10 +681,9 @@ public sealed partial class MainViewModel
 
         try
         {
-            using ZipInstallStaging? zip = targetFileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
-                ? new ZipInstallStaging(targetFolder, targetFileName)
-                : null;
-            DownloadResult dl = await _downloader.DownloadFileAsync(effectiveUrl, zip?.DownloadPath ?? destPath, progress, cancellationToken);
+            bool isZip = targetFileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+            using var staging = new ZipInstallStaging(targetFolder, targetFileName);
+            DownloadResult dl = await _downloader.DownloadFileAsync(effectiveUrl, staging.DownloadPath, progress, cancellationToken);
             if (!dl.Success || string.IsNullOrEmpty(dl.SavedFilePath))
             {
                 string err = dl.ErrorMessage ?? "Ошибка загрузки.";
@@ -703,7 +701,8 @@ public sealed partial class MainViewModel
             FileVerificationResult verify = await _verification.VerifyFileAsync(dl.SavedFilePath, expectedSha, publisher, cancellationToken);
 
             bool isArchive = FileVerificationService.IsArchiveContainer(dl.SavedFilePath);
-            bool badHash = verify.ExpectedHashMalformed || verify.HashMatches == false;
+            bool badHash = isArchive ? ZipInstallStaging.ArchiveHashRejected(verify)
+                : verify.ExpectedHashMalformed || verify.HashMatches == false;
             FileSecurityAssessment? directAssessment = isArchive
                 ? null
                 : SecurityGatePolicy.Evaluate(verify, requirePublisherMatch: !string.IsNullOrWhiteSpace(publisher));
@@ -735,74 +734,63 @@ public sealed partial class MainViewModel
             string extractInfo = string.Empty;
             FileVerificationResult effectiveVerify = verify;
 
-            // Optional safe ZIP extraction for portable archives (e.g. Telegram Portable, MemReduct, NvidiaProfileInspector)
-            if (zip is not null)
+            bool publishPayload = false;
+            if (isZip)
             {
-                if (_dialogs.ShowConfirm(
-                    "Распаковать скачанный ZIP-архив?",
-                    $"Архив «{Path.GetFileName(dl.SavedFilePath)}» успешно загружен и проверен.",
-                    $"Распаковать содержимое в папку:\n{targetFolder}\n\nEXE/MSI проверяется во временной папке. Только после проверки файлы будут перенесены в папку назначения; одноимённые файлы могут быть заменены. Автозапуска нет.",
-                    "Распаковать сейчас",
-                    "Оставить ZIP"))
+                ZipExtractResult extracted = await Task.Run(() => staging.Extract(_downloader), cancellationToken);
+                if (!extracted.Success)
                 {
-                    ZipExtractResult exRes = await Task.Run(() => zip.Extract(_downloader), cancellationToken);
-                    if (exRes.Success)
+                    string zipErr = $"Повреждённый или небезопасный ZIP-архив ({extracted.ErrorMessage}). Существующая папка не изменена.";
+                    if (sourceVm is not null) sourceVm.StatusMessage = zipErr;
+                    OnlineSearchStatus = zipErr;
+                    _dialogs.ShowMessage("Ошибка распаковки ZIP", zipErr, Path.GetFileName(dl.SavedFilePath), DialogTone.Error);
+                    return string.Empty;
+                }
+
+                string? expectedName = Path.GetFileName(linkedCard?.Entry.EffectiveExecutablePath);
+                string? primaryPath = extracted.DiscoveredExecutables.FirstOrDefault(path =>
+                    string.Equals(Path.GetFileName(path), expectedName, StringComparison.OrdinalIgnoreCase))
+                    ?? extracted.DiscoveredExecutables.FirstOrDefault();
+                var (primary, rejected) = await staging.VerifyPayloadAsync(
+                    _verification, primaryPath, publisher, cancellationToken);
+                if (rejected is not null)
+                {
+                    string innerBlock = $"Внутри архива обнаружен небезопасный файл «{Path.GetFileName(rejected.Verification.FilePath)}»: {rejected.UserReason} Существующая папка не изменена.";
+                    if (sourceVm is not null) sourceVm.StatusMessage = $"Заблокировано · {innerBlock}";
+                    OnlineSearchStatus = $"«{appName}»: {innerBlock}";
+                    _logger.Error("Download", $"«{appName}»: {innerBlock}");
+                    _dialogs.ShowMessage($"Архив «{appName}» заблокирован", innerBlock, rejected.Detail, DialogTone.Error);
+                    return string.Empty;
+                }
+
+                publishPayload = _dialogs.ShowConfirm(
+                    "Распаковать скачанный ZIP-архив?",
+                    $"Архив «{Path.GetFileName(dl.SavedFilePath)}» загружен и проверен.",
+                    $"Распаковать содержимое в папку:\n{targetFolder}\n\nОдноимённые файлы могут быть заменены. Автозапуска нет.",
+                    "Распаковать сейчас",
+                    "Оставить ZIP");
+                if (publishPayload)
+                {
+                    extractInfo = $"\nРаспаковано файлов: {extracted.ExtractedFileCount}.";
+                    if (primary is not null && primaryPath is not null)
                     {
-                        extractInfo = $"\nРаспаковано файлов: {exRes.ExtractedFileCount}.";
-                        if (exRes.DiscoveredExecutables.Count > 0)
-                        {
-                            finalExecutablePath = exRes.DiscoveredExecutables[0];
-                            extractInfo += $"\nНайден EXE: {Path.GetFileName(finalExecutablePath)}";
-
-                            FileVerificationResult innerVerify = await _verification.VerifyFileAsync(
-                                finalExecutablePath,
-                                expectedSha256: null,
-                                publisher,
-                                cancellationToken);
-                            FileSecurityAssessment innerAssessment = SecurityGatePolicy.Evaluate(
-                                innerVerify,
-                                requirePublisherMatch: !string.IsNullOrWhiteSpace(publisher));
-                            if (innerAssessment.IsHardBlocked)
-                            {
-                                string innerBlock = $"Внутри архива обнаружен небезопасный файл «{Path.GetFileName(finalExecutablePath)}»: {innerAssessment.UserReason} Существующая папка не изменена.";
-                                if (sourceVm is not null) sourceVm.StatusMessage = $"Заблокировано · {innerBlock}";
-                                OnlineSearchStatus = $"«{appName}»: {innerBlock}";
-                                _logger.Error("Download", $"«{appName}»: {innerBlock}");
-                                ReinspectAllCards(reloadIcons: false);
-                                SyncSourcesLinkedCards();
-
-                                _dialogs.ShowMessage(
-                                    $"Архив «{appName}» заблокирован",
-                                    innerBlock,
-                                    innerAssessment.Detail,
-                                    DialogTone.Error);
-                                return string.Empty;
-                            }
-
-                            effectiveVerify = innerVerify;
-                        }
-                    }
-                    else
-                    {
-                        string zipErr = $"Повреждённый или небезопасный ZIP-архив ({exRes.ErrorMessage}). Существующая папка не изменена.";
-                        if (sourceVm is not null) sourceVm.StatusMessage = zipErr;
-                        OnlineSearchStatus = $"«{appName}»: {zipErr}";
-                        _dialogs.ShowMessage("Ошибка распаковки ZIP", zipErr, dl.SavedFilePath, DialogTone.Error);
-                        return string.Empty;
+                        finalExecutablePath = primaryPath;
+                        extractInfo += $"\nНайден EXE/MSI: {Path.GetFileName(primaryPath)}";
+                        effectiveVerify = primary;
                     }
                 }
             }
 
-            string savedPath = dl.SavedFilePath;
-            if (zip is not null)
-            {
-                await Task.Run(() => zip.Commit(overwriteExisting: true, cancellationToken), cancellationToken);
-                savedPath = zip.CommittedArchivePath;
-                finalExecutablePath = string.Equals(finalExecutablePath, dl.SavedFilePath, StringComparison.Ordinal)
-                    ? savedPath : zip.CommittedExecutablePath(finalExecutablePath);
-                effectiveVerify = effectiveVerify with { FilePath = finalExecutablePath };
-            }
+            await Task.Run(() => staging.Commit(overwriteExisting: true, cancellationToken, includePayload: publishPayload),
+                cancellationToken);
+            string savedPath = staging.CommittedArchivePath;
+            finalExecutablePath = string.Equals(finalExecutablePath, dl.SavedFilePath, StringComparison.Ordinal)
+                ? savedPath : staging.CommittedExecutablePath(finalExecutablePath);
+            effectiveVerify = effectiveVerify with { FilePath = finalExecutablePath };
 
+            string digestDetails = string.Equals(savedPath, finalExecutablePath, StringComparison.Ordinal)
+                ? $"SHA-256: {verify.ActualSha256}"
+                : $"SHA-256 ZIP: {verify.ActualSha256}\nSHA-256 {Path.GetFileName(finalExecutablePath)}: {effectiveVerify.ActualSha256}";
             verify = effectiveVerify;
             string summary = verify.SignatureStatus == SignatureStatus.Unsigned && !FileVerificationService.IsArchiveContainer(finalExecutablePath)
                 ? $"Загружено (без подписи) · {verify.Summary}"
@@ -816,7 +804,7 @@ public sealed partial class MainViewModel
             _dialogs.ShowMessage(
                 $"Файл для «{appName}» загружен",
                 verify.Summary,
-                $"Путь: {savedPath}\nSHA-256: {verify.ActualSha256}{extractInfo}\n\nФайл НЕ запускался автоматически.",
+                $"Путь: {savedPath}\n{digestDetails}{extractInfo}\n\nФайл НЕ запускался автоматически.",
                 verify.HashMatches == false || verify.SignatureStatus == SignatureStatus.UntrustedOrInvalid
                     ? DialogTone.Warning
                     : DialogTone.Success);
@@ -829,7 +817,7 @@ public sealed partial class MainViewModel
             OnlineSearchStatus = $"Загрузка «{appName}» отменена.";
             return string.Empty;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             string error = $"Не удалось сохранить «{appName}»: {ex.Message}";
             if (sourceVm is not null) sourceVm.StatusMessage = error;
@@ -840,8 +828,7 @@ public sealed partial class MainViewModel
         }
         finally
         {
-            _downloadCts?.Dispose();
-            _downloadCts = null;
+            if (ReferenceEquals(_downloadCts, onlineDownload)) _downloadCts = null;
             RelayCommand.RaiseCanExecuteChanged();
         }
     }
@@ -856,15 +843,13 @@ public sealed partial class MainViewModel
         }
 
         string safeFolder = UsbHierarchyCatalog.SanitizeFolderSegment(result.Title);
-        string requestedCategory = string.IsNullOrWhiteSpace(result.SuggestedCategory) ? "Utilities" : result.SuggestedCategory;
-        string safeCat = UsbHierarchyCatalog.KnownCategorySubfolders.FirstOrDefault(category =>
-            string.Equals(category, requestedCategory, StringComparison.OrdinalIgnoreCase)) ?? "Utilities";
+        string safeCat = UsbHierarchyCatalog.ResolveCategoryFolder(result.SuggestedCategory);
         ProgramType pType = result.HasPortableVersion == false ? ProgramType.Installer : result.SuggestedProgramType;
         string sub = UsbHierarchyCatalog.GetStorageSubfolder(pType);
         string defaultFile = !string.IsNullOrWhiteSpace(result.SuggestedFileName)
             ? result.SuggestedFileName
             : $"{safeFolder}.exe";
-        string relPath = $"../Programs/{safeCat}/{safeFolder}/{sub}/{defaultFile}";
+        string relPath = $"../{_paths.CurrentFolderOverrides.Programs}/{safeCat}/{safeFolder}/{sub}/{defaultFile}";
 
         var draft = new AppEntry
         {
@@ -887,15 +872,16 @@ public sealed partial class MainViewModel
         created.Id = IdGenerator.EnsureUnique(created.Id, created.Name, usedIds);
         created.SourceId = created.Id;
 
-        _programsStructure.EnsureAppFolder(created, out _, out _);
+        if (!_programsStructure.EnsureAppFolder(created, out _, out string? folderError))
+        {
+            ReportOnlineImportFailure(created.Name, $"Не удалось подготовить папку приложения: {folderError}");
+            return;
+        }
 
-        var card = CreateCard(created);
-        _allCards.Add(card);
-        SaveAppsConfig(out _);
-
+        SourceEntry? source = null;
         if (!Sources.Any(s => string.Equals(s.Id, created.Id, StringComparison.OrdinalIgnoreCase)))
         {
-            var src = new SourceEntry
+            source = new SourceEntry
             {
                 Id = created.Id,
                 Name = created.Name,
@@ -911,15 +897,9 @@ public sealed partial class MainViewModel
                 DistributionNote = result.DistributionNote,
                 Notes = $"Добавлено через онлайн-поиск ({result.SourceKind})."
             };
-            Sources.Add(new SourceItemViewModel(src, _settings.AllowAlternativeSources));
-            SaveSourcesConfig(out _);
         }
 
-        RebuildProfileViews();
-        ApplyManageFilter();
-        SyncSourcesLinkedCards();
-        ApplySourcesFilter();
-        ShowToast($"Добавлено в каталог и sources.json: {created.Name}", "#10B981");
+        TryCommitOnlineImport(created, source);
     }
 
     private void AddOrUpdateCustomEntryFromOnline(
@@ -959,34 +939,70 @@ public sealed partial class MainViewModel
             Sha256 = candidate.Sha256 ?? string.Empty
         };
 
-        var card = CreateCard(entry);
-        _allCards.Add(card);
-        SaveAppsConfig(out _);
+        SourceEntry? src = Sources.Any(s => string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase))
+            ? null
+            : new SourceEntry
+            {
+                Id = id,
+                Name = result.Title,
+                Publisher = result.Publisher,
+                LicenseType = string.IsNullOrWhiteSpace(result.License) ? "Freeware" : result.License,
+                Architecture = candidate.Architecture,
+                OfficialWebsite = result.WebsiteUrl,
+                DirectDownloadUrl = result.DirectDownloadUrl ?? string.Empty,
+                GitHubRepo = result.GitHubRepo ?? string.Empty,
+                WingetId = result.WingetId ?? string.Empty,
+                Sha256 = candidate.Sha256 ?? string.Empty,
+                HasPortableVersion = result.HasPortableVersion,
+                DistributionNote = result.DistributionNote,
+                Notes = $"Загружено через {candidate.OriginLabel}."
+            };
+        TryCommitOnlineImport(entry, src);
+    }
 
-        var src = new SourceEntry
+    private void TryCommitOnlineImport(AppEntry entry, SourceEntry? newSource)
+    {
+        var card = CreateCard(entry);
+        AppsConfig nextApps = BuildAppsConfig(entry);
+        SourcesConfig? nextSources = null;
+        if (newSource is not null)
         {
-            Id = id,
-            Name = result.Title,
-            Publisher = result.Publisher,
-            LicenseType = string.IsNullOrWhiteSpace(result.License) ? "Freeware" : result.License,
-            Architecture = candidate.Architecture,
-            OfficialWebsite = result.WebsiteUrl,
-            DirectDownloadUrl = result.DirectDownloadUrl ?? string.Empty,
-            GitHubRepo = result.GitHubRepo ?? string.Empty,
-            WingetId = result.WingetId ?? string.Empty,
-            Sha256 = candidate.Sha256 ?? string.Empty,
-            HasPortableVersion = result.HasPortableVersion,
-            DistributionNote = result.DistributionNote,
-            Notes = $"Загружено через {candidate.OriginLabel}."
-        };
-        Sources.Add(new SourceItemViewModel(src, _settings.AllowAlternativeSources));
-        SaveSourcesConfig(out _);
+            nextSources = new SourcesConfig
+            {
+                SchemaVersion = SourcesConfig.CurrentSchemaVersion,
+                Sources = [.. Sources.Select(s => s.Entry), newSource],
+                ExtensionData = _sourcesConfig.ExtensionData
+            };
+        }
+
+        if (!OnlineCatalogPersistence.TrySaveImport(
+                _configService, _sourcesService, _paths.SourcesConfigPath, nextApps, nextSources, out string? saveError))
+        {
+            ReportOnlineImportFailure(entry.Name, saveError ?? "Неизвестная ошибка записи конфигурации.");
+            return;
+        }
+
+        _appsConfig = nextApps;
+        _allCards.Add(card);
+        if (newSource is not null && nextSources is not null)
+        {
+            _sourcesConfig = nextSources;
+            Sources.Add(new SourceItemViewModel(newSource, _settings.AllowAlternativeSources));
+        }
 
         RebuildProfileViews();
         ApplyManageFilter();
         SyncSourcesLinkedCards();
         ApplySourcesFilter();
         _ = card.LoadIconAsync(_iconExtractor, CancellationToken.None);
-        ShowToast($"«{result.Title}» добавлено в каталог!", "#10B981");
+        ShowToast($"«{entry.Name}» добавлено в каталог.", "#10B981");
+    }
+
+    private void ReportOnlineImportFailure(string appName, string error)
+    {
+        string message = $"«{appName}» не добавлено в каталог: {error}";
+        OnlineSearchStatus = message;
+        _logger.Warn("Catalog", message);
+        _dialogs.ShowMessage("Ошибка сохранения каталога", message, _paths.AppsConfigPath, DialogTone.Error);
     }
 }

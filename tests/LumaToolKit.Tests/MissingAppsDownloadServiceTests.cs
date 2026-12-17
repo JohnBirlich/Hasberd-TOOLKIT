@@ -34,6 +34,44 @@ public sealed class MissingAppsDownloadServiceTests : IDisposable
         try { if (Directory.Exists(_tempRoot)) Directory.Delete(_tempRoot, recursive: true); } catch { }
     }
 
+    [Theory]
+    [InlineData("Basic", "network", "Network")]
+    [InlineData("Advanced", "Advanced", "SystemTools")]
+    [InlineData("Shared", "../outside", "SystemTools")]
+    public async Task SingleDownload_WhenConfiguredPathCannotBeUsed_DoesNotCreatePhysicalProfileFolders(
+        string profile, string category, string expectedFolder)
+    {
+        var app = MakeApp("sample", "Sample", "Legacy/Installer/Sample.exe");
+        app.Category = category;
+        app.Profiles = [profile];
+        var source = new SourceEntry
+        {
+            Id = "sample",
+            OfficialWebsite = "https://example.test/",
+            DirectDownloadUrl = "https://example.test/Sample.exe"
+        };
+        var online = new FakeOnlineSearchService((_, _) => new OnlineResolveResult(
+            true, app.Id, app.Name, false, "", source.OfficialWebsite,
+            [MakeCandidate("Sample.exe", "https://example.test/Sample.exe", "example.test", "Official URL")],
+            [], "OK"));
+        var download = new FakeDownloadService((_, path) =>
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, "MZ-TEST"u8.ToArray());
+            return new DownloadResult(true, false, path, 7, null);
+        });
+        var service = new MissingAppsDownloadService(
+            _paths, new AppAvailabilityService(_paths), online, download, new StubTrustedVerifier(), _logger);
+
+        BatchDownloadItemResult result = await service.DownloadSingleMissingAsync(app, source);
+
+        Assert.Equal(BatchDownloadItemStatus.Downloaded, result.Status);
+        Assert.Equal(Path.Combine(_paths.ProgramsDirectory, expectedFolder, "Sample", "Installer", "Sample.exe"),
+            result.SavedFilePath);
+        foreach (string profileFolder in new[] { "Basic", "Advanced", "Shared" })
+            Assert.False(Directory.Exists(Path.Combine(_paths.ProgramsDirectory, profileFolder)));
+    }
+
     [Fact]
     public async Task SingleDownload_FallsBackToSecondaryUrlWhenPrimaryServerFails()
     {
@@ -67,7 +105,7 @@ public sealed class MissingAppsDownloadServiceTests : IDisposable
         });
 
         var svc = new MissingAppsDownloadService(
-            _paths, new AppAvailabilityService(_paths), fakeOnline, fakeDl, new FileVerificationService(), _logger);
+            _paths, new AppAvailabilityService(_paths), fakeOnline, fakeDl, new StubTrustedVerifier(), _logger);
 
         BatchDownloadItemResult res = await svc.DownloadSingleMissingAsync(app, src);
 
@@ -112,7 +150,7 @@ public sealed class MissingAppsDownloadServiceTests : IDisposable
         });
 
         var svc = new MissingAppsDownloadService(
-            _paths, new AppAvailabilityService(_paths), fakeOnline, fakeDl, new FileVerificationService(), _logger);
+            _paths, new AppAvailabilityService(_paths), fakeOnline, fakeDl, new StubTrustedVerifier(), _logger);
 
         BatchDownloadSummary summary = await svc.DownloadBatchAsync([broken, userApp, manualApp, healthy], sources);
 
@@ -163,7 +201,7 @@ public sealed class MissingAppsDownloadServiceTests : IDisposable
         });
 
         var svc = new MissingAppsDownloadService(
-            _paths, new AppAvailabilityService(_paths), fakeOnline, fakeDl, new FileVerificationService(), _logger);
+            _paths, new AppAvailabilityService(_paths), fakeOnline, fakeDl, new StubTrustedVerifier(), _logger);
 
         BatchDownloadItemResult res = await svc.DownloadSingleMissingAsync(app, src);
 
@@ -254,7 +292,7 @@ public sealed class MissingAppsDownloadServiceTests : IDisposable
             new OnlineResolveResult(false, app.Id, app.Name, true, "", src.OfficialWebsite, [], [], ""));
 
         var svc = new MissingAppsDownloadService(
-            _paths, new AppAvailabilityService(_paths), fakeOnline, realDl, new FileVerificationService(), _logger);
+            _paths, new AppAvailabilityService(_paths), fakeOnline, realDl, new StubTrustedVerifier(), _logger);
 
         BatchDownloadItemResult res = await svc.DownloadSingleMissingAsync(app, src);
 
@@ -263,6 +301,56 @@ public sealed class MissingAppsDownloadServiceTests : IDisposable
         Assert.NotNull(res.ResolvedExecutablePath);
         Assert.Equal("h2testw.exe", Path.GetFileName(res.ResolvedExecutablePath!));
         Assert.True(File.Exists(res.ResolvedExecutablePath!));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InstallQueue_SeparatesArchiveAndExecutableDigests(bool extract)
+    {
+        byte[] fixture;
+        using (var buffer = new MemoryStream())
+        {
+            using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+            using (var target = zip.CreateEntry("setup.exe").Open())
+                target.Write("FAKE-INSTALLER"u8);
+            fixture = buffer.ToArray();
+        }
+
+        string archiveHash = Convert.ToHexString(SHA256.HashData(fixture));
+        string executableHash = Convert.ToHexString(SHA256.HashData("FAKE-INSTALLER"u8));
+        var app = MakeApp("zip-queue", "Zip Queue", "Programs/Other/ZipQueue/Installer/setup.exe");
+        // Even when the same catalog metadata is visible to the queue, the archive
+        // hash must not be used in the executable verification step.
+        app.Sha256 = archiveHash;
+        var source = new SourceEntry
+        {
+            Id = app.Id,
+            OfficialWebsite = "https://example.com/",
+            DirectDownloadUrl = "https://example.com/setup.zip",
+            Sha256 = archiveHash
+        };
+        using var downloader = new DownloadService(_paths, _logger, new HttpClient(new StubHttpHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(fixture) })));
+        using var online = new FakeOnlineSearchService((_, _) =>
+            new OnlineResolveResult(false, app.Id, app.Name, false, "", source.OfficialWebsite, [], [], ""));
+        var trust = new StubTrustedVerifier();
+        var availability = new AppAvailabilityService(_paths);
+        var batch = new MissingAppsDownloadService(_paths, availability, online, downloader, trust, _logger);
+        var process = new FakeProcessRunner();
+        var queue = new InstallationQueueService(_paths, availability, process, _logger, batch, _ => source, trust);
+        var item = new InstallQueueItem { Entry = app, ProfileKey = ProfileKeys.Advanced };
+
+        await queue.ExecuteQueueAsync([item], new InstallExecutionOptions(PreferSilentWhenSupported: false,
+            SkipMissingInstallers: true, DownloadMissingFromOfficialSources: true, AutoExtractPortableZips: extract));
+
+        Assert.Equal(extract ? InstallItemStatus.Succeeded : InstallItemStatus.SkippedMissing, item.Status);
+        Assert.Equal(extract ? 1 : 0, process.LaunchedFiles.Count);
+        if (extract)
+        {
+            Assert.Equal(executableHash, item.VerificationResult?.ExpectedSha256);
+            Assert.Equal("setup.exe", Path.GetFileName(Assert.Single(process.LaunchedFiles)));
+        }
     }
 
     [Theory]

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using LumaToolKit.Core.Models;
 using LumaToolKit.Core.Services;
 using Xunit;
@@ -41,7 +42,7 @@ public sealed class VcRuntimesServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task RunInstallAllAsync_ExecutesWithPackageFolderAsWorkingDirectoryStreamsOutputAndLogs()
+    public async Task RunInstallAllAsync_ExecutesWithPackageFolderAsVerifiedWorkingDirectoryStreamsOutputAndLogs()
     {
         Directory.CreateDirectory(_paths.VcRuntimesDirectory);
         string batPath = Path.Combine(_paths.VcRuntimesDirectory, "install_all.bat");
@@ -54,12 +55,15 @@ public sealed class VcRuntimesServiceTests : IDisposable
         var runner = new CaptureRunner((req, emit) =>
         {
             captured = req;
+            Assert.NotEqual(_paths.VcRuntimesDirectory, req.WorkingDirectory);
+            Assert.Equal(batBody, File.ReadAllText(Path.Combine(req.WorkingDirectory, "install_all.bat")));
+            Assert.Equal(new byte[] { 1, 2, 3, 4 }, File.ReadAllBytes(Path.Combine(req.WorkingDirectory, "vcredist2022_x64.exe")));
             emit?.Invoke("Installing VC++ 2015-2022...");
             emit?.Invoke("Completed.");
             return new ProcessRunResult(true, false, 0, null, "Installing VC++ 2015-2022...\nCompleted.");
         });
 
-        var service = new VcRuntimesService(_paths, runner, _history, _logger);
+        var service = CreateWithFixtureManifest(runner);
 
         RuntimePackageStatus inspected = service.InspectPackage();
         Assert.True(inspected.FolderExists);
@@ -79,8 +83,8 @@ public sealed class VcRuntimesServiceTests : IDisposable
         Assert.False(result.CancelledByUser);
         Assert.Equal(0, result.ExitCode);
         Assert.NotNull(captured);
-        Assert.Equal(_paths.VcRuntimesDirectory, captured!.WorkingDirectory);
-        Assert.Contains("install_all.bat", captured.Arguments, StringComparison.OrdinalIgnoreCase);
+        Assert.False(Directory.Exists(captured!.WorkingDirectory));
+        Assert.Contains("install_all.bat", captured.Arguments + " " + captured.FileName, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(2, streamed.Count);
         Assert.NotNull(result.SavedOutputLogPath);
         Assert.True(File.Exists(result.SavedOutputLogPath));
@@ -91,6 +95,77 @@ public sealed class VcRuntimesServiceTests : IDisposable
         // Recorded in persistent install history
         var history = _history.LoadHistory();
         Assert.Contains(history, r => r.AppId == "vc-runtimes" && r.ExitCode == 0);
+    }
+
+    [Theory]
+    [InlineData("changed-bat")]
+    [InlineData("changed-exe")]
+    [InlineData("missing-companion")]
+    [InlineData("extra-file")]
+    public async Task RunInstallAllAsync_BlocksChangesAfterSuccessfulInspection(string mutation)
+    {
+        string folder = _paths.VcRuntimesDirectory;
+        Directory.CreateDirectory(folder);
+        string bat = Path.Combine(folder, VcRuntimesService.ScriptFileName);
+        string exe = Path.Combine(folder, "vcredist2022_x64.exe");
+        File.WriteAllText(bat, "@echo off");
+        File.WriteAllBytes(exe, [1, 2, 3]);
+        var service = CreateWithFixtureManifest(new CaptureRunner(_ => throw new InvalidOperationException("Unexpected launch")));
+
+        Assert.True(service.InspectPackage().IsReady);
+        switch (mutation)
+        {
+            case "changed-bat": File.WriteAllText(bat, "@echo yes"); break;
+            case "changed-exe": File.WriteAllBytes(exe, [1, 2, 4]); break;
+            case "missing-companion": File.Delete(exe); break;
+            case "extra-file": File.WriteAllText(Path.Combine(folder, "unexpected.dat"), "extra"); break;
+        }
+
+        Assert.False(service.InspectPackage().IsReady);
+        var result = await service.RunInstallAllAsync(true, ProfileKeys.Basic);
+        Assert.False(result.Succeeded);
+        Assert.True(result.VerificationBlocked);
+        Assert.False(result.ProcessStarted);
+    }
+
+    [Fact]
+    public async Task Queue_BlocksUnverifiedRuntimeEvenWhenManifestIsNotRequestedByUi()
+    {
+        string folder = _paths.VcRuntimesDirectory;
+        Directory.CreateDirectory(folder);
+        string bat = Path.Combine(folder, VcRuntimesService.ScriptFileName);
+        File.WriteAllText(bat, "@echo off");
+        File.WriteAllBytes(Path.Combine(folder, "vcredist2010_x64.exe"), [1, 2, 3]);
+        var runner = new CaptureRunner(_ => throw new InvalidOperationException("Unexpected launch"));
+        var queue = new InstallationQueueService(_paths, new AppAvailabilityService(_paths), runner, _logger);
+        var item = new InstallQueueItem
+        {
+            Entry = new AppEntry
+            {
+                Id = "vc-runtimes",
+                Name = "Visual C++ Runtimes",
+                Path = _paths.ToPortablePath(bat).Path,
+                IsRuntime = false
+            },
+            ProfileKey = ProfileKeys.Basic,
+            RunAsAdmin = true
+        };
+
+        await queue.ExecuteQueueAsync([item], new InstallExecutionOptions(false));
+        Assert.Equal(InstallItemStatus.BlockedSecurity, item.Status);
+    }
+
+    private VcRuntimesService CreateWithFixtureManifest(IProcessRunner runner)
+    {
+        var fixtureManifest = Directory.EnumerateFiles(_paths.VcRuntimesDirectory)
+            .ToDictionary(file => Path.GetFileName(file),
+                file =>
+                {
+                    byte[] bytes = File.ReadAllBytes(file);
+                    return (bytes.LongLength, Convert.ToHexString(SHA256.HashData(bytes)));
+                }, StringComparer.OrdinalIgnoreCase);
+
+        return new VcRuntimesService(_paths, runner, _history, _logger, fixtureManifest);
     }
 
     public void Dispose()

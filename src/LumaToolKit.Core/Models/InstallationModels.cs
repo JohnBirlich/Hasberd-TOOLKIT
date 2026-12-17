@@ -155,7 +155,11 @@ public sealed record RuntimeRunResult(
     double DurationSeconds,
     string OutputLog,
     string? SavedOutputLogPath,
-    string Summary);
+    string Summary)
+{
+    public bool VerificationBlocked { get; init; }
+    public bool ProcessStarted { get; init; }
+}
 
 /// <summary>
 /// Metadata describing a file located inside ../Scripts/.

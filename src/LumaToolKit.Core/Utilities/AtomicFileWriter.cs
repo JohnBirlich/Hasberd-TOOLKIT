@@ -10,7 +10,10 @@ public static class AtomicFileWriter
 {
     private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
-    public static void WriteAllText(string targetPath, string content)
+    public static void WriteAllText(string targetPath, string content) =>
+        WriteAllBytes(targetPath, Utf8NoBom.GetBytes(content));
+
+    public static void WriteAllBytes(string targetPath, ReadOnlySpan<byte> content)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(targetPath);
 
@@ -31,10 +34,8 @@ public static class AtomicFileWriter
                 FileShare.None,
                 bufferSize: 16 * 1024,
                 FileOptions.WriteThrough))
-            using (var writer = new StreamWriter(stream, Utf8NoBom))
             {
-                writer.Write(content);
-                writer.Flush();
+                stream.Write(content);
                 stream.Flush(flushToDisk: true);
             }
 

@@ -135,9 +135,20 @@ public sealed class AppAvailabilityAndVerificationTests : IDisposable
         var catalog = new ScriptCatalogService(_paths);
         var scripts = catalog.ListScripts();
 
-        var script = Assert.Single(scripts);
+        Assert.Empty(scripts.Warnings);
+        var script = Assert.Single(scripts.Files);
         Assert.Equal("check-net.ps1", script.FileName);
         Assert.EndsWith(".ps1", script.Extension);
+    }
+
+    [Fact]
+    public void ScriptCatalogService_ReportsUnavailableRootInsteadOfAnEmptyScan()
+    {
+        var result = new ScriptCatalogService(_paths).ListScripts();
+
+        Assert.Empty(result.Files);
+        Assert.Contains(result.Warnings, warning => warning.Contains(_paths.ScriptsDirectory));
+        Assert.False(Directory.Exists(_paths.ScriptsDirectory));
     }
 
     public void Dispose()
