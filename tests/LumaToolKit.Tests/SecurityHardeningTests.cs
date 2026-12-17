@@ -425,62 +425,115 @@ public sealed class SecurityHardeningTests : IDisposable
         Assert.False(File.Exists(saved));
     }
 
-    [Fact]
-    public async Task MissingAppsDownload_ZipChecksArchiveSha256ThenInnerExeSignature_AndDeletesUntrustedInnerExe()
+    [Theory]
+    [InlineData(SignatureStatus.Revoked)]
+    [InlineData(SignatureStatus.ValidTrusted)]
+    public async Task MissingAppsDownload_StagesZipBeforeReplacingExistingFiles(SignatureStatus payloadStatus)
     {
         var app = new AppEntry
         {
             Id = "zip-sec",
             Name = "ZipSec",
-            Category = "Utilities",
+            Category = "Diagnostics",
             Profiles = [ProfileKeys.Advanced],
             ProgramType = "Portable",
-            Path = "../Programs/Advanced/Utilities/ZipSec",
-            MainExecutable = "../Programs/Advanced/Utilities/ZipSec/Portable/tool.exe",
+            Path = "../Programs/Diagnostics/ZipSec",
+            MainExecutable = "../Programs/Diagnostics/ZipSec/Portable/tool.exe",
             SourceId = "zip-sec"
         };
 
         string srcZip = Path.Combine(_tempRoot, "fixture.zip");
         using (var z = ZipFile.Open(srcZip, ZipArchiveMode.Create))
         {
-            var e = z.CreateEntry("tool.exe");
-            using var s = e.Open();
-            s.Write("BAD-INNER-EXE"u8);
+            using (var s = z.CreateEntry("tool.exe").Open())
+                s.Write("NEW-PROGRAM"u8);
+            using (var s = z.CreateEntry("settings.txt").Open())
+                s.Write("NEW-SETTINGS"u8);
         }
-        string zipSha = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(srcZip)));
-
+        byte[] zipBytes = File.ReadAllBytes(srcZip);
         var src = new SourceEntry
         {
             Id = "zip-sec",
             Name = "ZipSec",
             DirectDownloadUrl = "https://official.example/tool.zip",
             OfficialWebsite = "https://official.example",
-            Sha256 = zipSha
+            Sha256 = Convert.ToHexString(SHA256.HashData(zipBytes))
         };
 
-        string downloadedZip = string.Empty;
-        var realExtractor = new DownloadService(_paths, _logger);
+        string folder = Path.Combine(_paths.ProgramsDirectory, "Diagnostics", "ZipSec", "Portable");
+        Directory.CreateDirectory(folder);
+        string originalExe = Path.Combine(folder, "tool.exe");
+        string originalSettings = Path.Combine(folder, "settings.txt");
+        string originalArchive = Path.Combine(folder, "tool.zip");
+        File.WriteAllText(originalExe, "ORIGINAL-PROGRAM");
+        File.WriteAllText(originalSettings, "ORIGINAL-SETTINGS");
+        File.WriteAllText(originalArchive, "ORIGINAL-ARCHIVE");
+
+        string stagedZip = string.Empty;
+        using var realExtractor = new DownloadService(_paths, _logger);
         var fakeDl = new StubDownloader((_, dest) =>
         {
-            downloadedZip = dest;
-            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-            File.Copy(srcZip, dest, overwrite: true);
-            return new DownloadResult(true, false, dest, new FileInfo(dest).Length, null);
+            stagedZip = dest;
+            Assert.NotEqual(originalArchive, stagedZip);
+            File.Copy(srcZip, dest, overwrite: false);
+            return new DownloadResult(true, false, dest, zipBytes.Length, null);
         }, realExtractor);
 
-        // Archive itself reports Unsigned (ZIP has no Authenticode), inner tool.exe reports Revoked!
         var verifier = new PerExtensionVerifier(ext =>
-            ext.Equals(".zip", StringComparison.OrdinalIgnoreCase) ? SignatureStatus.Unsigned : SignatureStatus.Revoked);
+        {
+            Assert.Equal("ORIGINAL-PROGRAM", File.ReadAllText(originalExe));
+            Assert.Equal("ORIGINAL-SETTINGS", File.ReadAllText(originalSettings));
+            Assert.Equal("ORIGINAL-ARCHIVE", File.ReadAllText(originalArchive));
+            return ext.Equals(".zip", StringComparison.OrdinalIgnoreCase) ? SignatureStatus.Unsigned : payloadStatus;
+        });
 
         var svc = new MissingAppsDownloadService(
             _paths, _availability, new EmptyOnlineSearch(), fakeDl, verifier, _logger);
 
-        var res = await svc.DownloadSingleMissingAsync(app, src);
+        var res = await svc.DownloadSingleMissingAsync(app, src, new BatchDownloadOptions(OverwriteExisting: true));
 
-        Assert.Equal(BatchDownloadItemStatus.BlockedSecurity, res.Status);
-        Assert.False(File.Exists(downloadedZip));
-        string extractedExe = Path.Combine(Path.GetDirectoryName(downloadedZip)!, "tool.exe");
-        Assert.False(File.Exists(extractedExe));
+        Assert.NotEmpty(stagedZip);
+        Assert.False(File.Exists(stagedZip));
+        Assert.Empty(Directory.GetDirectories(Path.GetDirectoryName(folder)!, ".luma-zip-*"));
+        if (payloadStatus == SignatureStatus.Revoked)
+        {
+            Assert.Equal(BatchDownloadItemStatus.BlockedSecurity, res.Status);
+            Assert.Equal("ORIGINAL-PROGRAM", File.ReadAllText(originalExe));
+            Assert.Equal("ORIGINAL-SETTINGS", File.ReadAllText(originalSettings));
+            Assert.Equal("ORIGINAL-ARCHIVE", File.ReadAllText(originalArchive));
+        }
+        else
+        {
+            Assert.Equal(BatchDownloadItemStatus.Downloaded, res.Status);
+            Assert.Equal(originalExe, res.Verification?.FilePath);
+            Assert.Equal("NEW-PROGRAM", File.ReadAllText(originalExe));
+            Assert.Equal("NEW-SETTINGS", File.ReadAllText(originalSettings));
+            Assert.Equal(zipBytes, File.ReadAllBytes(originalArchive));
+        }
+    }
+
+    [Fact]
+    public void ZipInstallStaging_CancelsAndRefusesConflictsBeforeChangingExistingFiles()
+    {
+        string folder = Path.Combine(_tempRoot, "installed");
+        Directory.CreateDirectory(folder);
+        string existing = Path.Combine(folder, "settings.txt");
+        File.WriteAllText(existing, "original");
+
+        using var download = new DownloadService(_paths, _logger);
+        using var zip = new ZipInstallStaging(folder, "bundle.zip");
+        using (var archive = ZipFile.Open(zip.DownloadPath, ZipArchiveMode.Create))
+        {
+            using (var stream = archive.CreateEntry("new.txt").Open()) stream.Write("new"u8);
+            using (var stream = archive.CreateEntry("settings.txt").Open()) stream.Write("replacement"u8);
+        }
+
+        Assert.True(zip.Extract(download).Success);
+        Assert.Throws<IOException>(() => zip.Commit(overwriteExisting: false, CancellationToken.None));
+        Assert.Throws<OperationCanceledException>(() => zip.Commit(overwriteExisting: true, new CancellationToken(canceled: true)));
+        Assert.Equal("original", File.ReadAllText(existing));
+        Assert.False(File.Exists(zip.CommittedArchivePath));
+        Assert.False(File.Exists(Path.Combine(folder, "new.txt")));
     }
 
     [Fact]
