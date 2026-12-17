@@ -10,12 +10,15 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-windows:
     name: Test, Build & Single-File Publish (Windows x64)
     runs-on: windows-latest
+    outputs:
+      release_artifact_id: ${{ steps.release_artifact.outputs.artifact-id }}
+      release_tag: ${{ steps.version.outputs.tag }}
 
     steps:
       - name: Checkout repository
@@ -28,6 +31,8 @@ jobs:
 
       - name: Read single-source version from Directory.Build.props
         id: version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         shell: pwsh
         run: |
           [xml]$props = Get-Content -Path "Directory.Build.props" -Encoding UTF8
@@ -35,7 +40,7 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($ver)) {
             throw "Failed to read <ToolkitVersion> from Directory.Build.props"
           }
-          $tag = "${{ github.event.release.tag_name }}"
+          $tag = $env:RELEASE_TAG
           if ([string]::IsNullOrWhiteSpace($tag)) {
             $tag = "v$ver"
           }
@@ -190,9 +195,11 @@ jobs:
 
       - name: Assemble portable USB distribution package & SHA-256 checksums
         id: package
+        env:
+          BUILD_TAG: ${{ steps.version.outputs.tag }}
         shell: pwsh
         run: |
-          $versionTag = "${{ steps.version.outputs.tag }}"
+          $versionTag = $env:BUILD_TAG
           $semver = "${{ steps.version.outputs.semver }}"
           $pkgDir = "dist\package"
           $portableDir = Join-Path $pkgDir "PortableLauncher"
@@ -240,10 +247,12 @@ jobs:
           Get-Content "dist\SHA256SUMS.txt"
 
       - name: Write workflow summary & generated release notes snippet
+        env:
+          BUILD_TAG: ${{ steps.version.outputs.tag }}
         shell: pwsh
         run: |
           $bt = [char]96
-          $tag = "${{ steps.version.outputs.tag }}"
+          $tag = $env:BUILD_TAG
           $semver = "${{ steps.version.outputs.semver }}"
           $warns = "${{ steps.build.outputs.warning_count }}"
           $total = "${{ steps.tests.outputs.total }}"
@@ -282,6 +291,7 @@ jobs:
           retention-days: 30
 
       - name: Upload build artifacts
+        id: release_artifact
         uses: actions/upload-artifact@v4
         with:
           name: Luma-ToolKit-${{ steps.version.outputs.tag }}-win-x64-portable
@@ -290,15 +300,51 @@ jobs:
             dist/Luma-ToolKit-*-win-x64-portable.zip
             dist/SHA256SUMS.txt
             dist/RELEASE_NOTES_SUMMARY.md
+          if-no-files-found: error
+          overwrite: true
           retention-days: 30
 
-      - name: Attach assets to GitHub Release (on release published)
-        if: github.event_name == 'release'
+  publish-release:
+    name: Attach assets to the published release
+    needs: build-windows
+    if: github.event_name == 'release' && github.event.action == 'published'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Confirm the build produced the requested release artifact
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: pwsh
+          ARTIFACT_ID: ${{ needs.build-windows.outputs.release_artifact_id }}
+          BUILD_TAG: ${{ needs.build-windows.outputs.release_tag }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          $tag = "${{ github.event.release.tag_name }}"
-          $zipFile = (Get-ChildItem "dist\Luma-ToolKit-*-win-x64-portable.zip" | Select-Object -First 1).FullName
-          $exeFile = (Get-ChildItem "dist\Luma-ToolKit-*.exe" | Select-Object -First 1).FullName
-          gh release upload $tag $exeFile $zipFile "dist\SHA256SUMS.txt" --clobber
+          if [[ ! "$ARTIFACT_ID" =~ ^[0-9]+$ || -z "$RELEASE_TAG" || "$BUILD_TAG" != "$RELEASE_TAG" ]]; then
+            echo "::error::Missing artifact ID or release tag mismatch."
+            exit 1
+          fi
+
+      - name: Download the artifact produced by this run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.build-windows.outputs.release_artifact_id }}
+          merge-multiple: true
+          path: release-assets
+
+      - name: Verify and attach EXE, ZIP and SHA-256 checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          cd release-assets
+          exe="Luma-ToolKit-${RELEASE_TAG}.exe"
+          zip="Luma-ToolKit-${RELEASE_TAG}-win-x64-portable.zip"
+          checksums="SHA256SUMS.txt"
+          for file in "$exe" "$zip" "$checksums"; do
+            if [[ ! -s "$file" ]]; then
+              echo "::error::Missing or empty release artifact: $file"
+              exit 1
+            fi
+          done
+          diff -u <(tr -d '\r' < "$checksums") <(sha256sum -- "$exe" "$zip")
+          gh release upload --repo "$GITHUB_REPOSITORY" --clobber -- "$RELEASE_TAG" "$exe" "$zip" "$checksums"

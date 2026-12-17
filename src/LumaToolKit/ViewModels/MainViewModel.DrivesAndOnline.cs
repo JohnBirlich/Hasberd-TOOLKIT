@@ -663,8 +663,8 @@ public sealed partial class MainViewModel
             return string.Empty;
         }
 
-        Directory.CreateDirectory(targetFolder);
         _downloadCts = new CancellationTokenSource();
+        CancellationToken cancellationToken = _downloadCts.Token;
         RelayCommand.RaiseCanExecuteChanged();
 
         var progress = new Progress<DownloadProgressInfo>(p =>
@@ -682,7 +682,10 @@ public sealed partial class MainViewModel
 
         try
         {
-            DownloadResult dl = await _downloader.DownloadFileAsync(effectiveUrl, destPath, progress, _downloadCts.Token);
+            using ZipInstallStaging? zip = targetFileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                ? new ZipInstallStaging(targetFolder, targetFileName)
+                : null;
+            DownloadResult dl = await _downloader.DownloadFileAsync(effectiveUrl, zip?.DownloadPath ?? destPath, progress, cancellationToken);
             if (!dl.Success || string.IsNullOrEmpty(dl.SavedFilePath))
             {
                 string err = dl.ErrorMessage ?? "Ошибка загрузки.";
@@ -697,7 +700,7 @@ public sealed partial class MainViewModel
                 : (sourceVm is { HasExpectedSha256: true } ? sourceVm.Sha256 : linkedCard?.Entry.Sha256);
 
             if (sourceVm is not null) sourceVm.StatusMessage = "Проверка SHA-256 и цифровой подписи Windows...";
-            FileVerificationResult verify = await _verification.VerifyFileAsync(dl.SavedFilePath, expectedSha, publisher);
+            FileVerificationResult verify = await _verification.VerifyFileAsync(dl.SavedFilePath, expectedSha, publisher, cancellationToken);
 
             bool isArchive = FileVerificationService.IsArchiveContainer(dl.SavedFilePath);
             bool badHash = verify.ExpectedHashMalformed || verify.HashMatches == false;
@@ -733,17 +736,16 @@ public sealed partial class MainViewModel
             FileVerificationResult effectiveVerify = verify;
 
             // Optional safe ZIP extraction for portable archives (e.g. Telegram Portable, MemReduct, NvidiaProfileInspector)
-            if (dl.SavedFilePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            if (zip is not null)
             {
                 if (_dialogs.ShowConfirm(
                     "Распаковать скачанный ZIP-архив?",
                     $"Архив «{Path.GetFileName(dl.SavedFilePath)}» успешно загружен и проверен.",
-                    $"Распаковать содержимое в папку:\n{targetFolder}\n\nЗащита от ZipSlip включена. Файлы не запускаются автоматически. После распаковки будет проверена цифровая подпись извлечённого EXE/MSI.",
+                    $"Распаковать содержимое в папку:\n{targetFolder}\n\nEXE/MSI проверяется во временной папке. Только после проверки файлы будут перенесены в папку назначения; одноимённые файлы могут быть заменены. Автозапуска нет.",
                     "Распаковать сейчас",
                     "Оставить ZIP"))
                 {
-                    ZipExtractResult exRes = await Task.Run(() =>
-                        _downloader.ExtractZipSafely(dl.SavedFilePath, targetFolder, deleteArchiveAfterExtract: false));
+                    ZipExtractResult exRes = await Task.Run(() => zip.Extract(_downloader), cancellationToken);
                     if (exRes.Success)
                     {
                         extractInfo = $"\nРаспаковано файлов: {exRes.ExtractedFileCount}.";
@@ -755,19 +757,14 @@ public sealed partial class MainViewModel
                             FileVerificationResult innerVerify = await _verification.VerifyFileAsync(
                                 finalExecutablePath,
                                 expectedSha256: null,
-                                publisher);
+                                publisher,
+                                cancellationToken);
                             FileSecurityAssessment innerAssessment = SecurityGatePolicy.Evaluate(
                                 innerVerify,
                                 requirePublisherMatch: !string.IsNullOrWhiteSpace(publisher));
                             if (innerAssessment.IsHardBlocked)
                             {
-                                foreach (string badExe in exRes.DiscoveredExecutables)
-                                {
-                                    try { if (File.Exists(badExe)) File.Delete(badExe); } catch { /* ignore */ }
-                                }
-                                try { if (File.Exists(dl.SavedFilePath)) File.Delete(dl.SavedFilePath); } catch { /* ignore */ }
-
-                                string innerBlock = $"Внутри архива обнаружен небезопасный файл «{Path.GetFileName(finalExecutablePath)}»: {innerAssessment.UserReason} Файлы удалены.";
+                                string innerBlock = $"Внутри архива обнаружен небезопасный файл «{Path.GetFileName(finalExecutablePath)}»: {innerAssessment.UserReason} Существующая папка не изменена.";
                                 if (sourceVm is not null) sourceVm.StatusMessage = $"Заблокировано · {innerBlock}";
                                 OnlineSearchStatus = $"«{appName}»: {innerBlock}";
                                 _logger.Error("Download", $"«{appName}»: {innerBlock}");
@@ -787,14 +784,23 @@ public sealed partial class MainViewModel
                     }
                     else
                     {
-                        try { if (File.Exists(dl.SavedFilePath)) File.Delete(dl.SavedFilePath); } catch { /* ignore */ }
-                        string zipErr = $"Повреждённый или небезопасный ZIP-архив ({exRes.ErrorMessage}). Архив удалён.";
+                        string zipErr = $"Повреждённый или небезопасный ZIP-архив ({exRes.ErrorMessage}). Существующая папка не изменена.";
                         if (sourceVm is not null) sourceVm.StatusMessage = zipErr;
                         OnlineSearchStatus = $"«{appName}»: {zipErr}";
                         _dialogs.ShowMessage("Ошибка распаковки ZIP", zipErr, dl.SavedFilePath, DialogTone.Error);
                         return string.Empty;
                     }
                 }
+            }
+
+            string savedPath = dl.SavedFilePath;
+            if (zip is not null)
+            {
+                await Task.Run(() => zip.Commit(overwriteExisting: true, cancellationToken), cancellationToken);
+                savedPath = zip.CommittedArchivePath;
+                finalExecutablePath = string.Equals(finalExecutablePath, dl.SavedFilePath, StringComparison.Ordinal)
+                    ? savedPath : zip.CommittedExecutablePath(finalExecutablePath);
+                effectiveVerify = effectiveVerify with { FilePath = finalExecutablePath };
             }
 
             verify = effectiveVerify;
@@ -810,12 +816,27 @@ public sealed partial class MainViewModel
             _dialogs.ShowMessage(
                 $"Файл для «{appName}» загружен",
                 verify.Summary,
-                $"Путь: {dl.SavedFilePath}\nSHA-256: {verify.ActualSha256}{extractInfo}\n\nФайл НЕ запускался автоматически.",
+                $"Путь: {savedPath}\nSHA-256: {verify.ActualSha256}{extractInfo}\n\nФайл НЕ запускался автоматически.",
                 verify.HashMatches == false || verify.SignatureStatus == SignatureStatus.UntrustedOrInvalid
                     ? DialogTone.Warning
                     : DialogTone.Success);
 
             return finalExecutablePath;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            if (sourceVm is not null) sourceVm.StatusMessage = "Загрузка отменена пользователем.";
+            OnlineSearchStatus = $"Загрузка «{appName}» отменена.";
+            return string.Empty;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            string error = $"Не удалось сохранить «{appName}»: {ex.Message}";
+            if (sourceVm is not null) sourceVm.StatusMessage = error;
+            OnlineSearchStatus = error;
+            _logger.Error("Download", error);
+            _dialogs.ShowMessage("Ошибка сохранения", error, destPath, DialogTone.Error);
+            return string.Empty;
         }
         finally
         {

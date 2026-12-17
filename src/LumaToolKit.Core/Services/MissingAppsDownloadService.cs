@@ -8,8 +8,7 @@ namespace LumaToolKit.Core.Services;
 /// Security guarantees:
 /// - Resolves candidates exclusively from verified official sources (GitHub Releases -> winget-pkgs -> HTTPS URLs).
 /// - Validates SHA-256 against manifest/configured hash; deletes corrupted/tampered files immediately.
-/// - For .zip archives: validates archive SHA-256 first, extracts safely with ZipSlip protection,
-///   then validates Authenticode signature of the extracted executable.
+/// - For .zip archives: validates SHA-256 and the extracted executable in staging before publishing.
 /// - For executables: evaluates <see cref="SecurityGatePolicy"/>; deletes and rejects files with
 ///   invalid, tampered, revoked, or untrusted Authenticode signatures; never treats verification errors as success.
 /// - Preserves unsigned files with an explicit warning badge so the user can approve/decline per-file before launch.
@@ -189,13 +188,15 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
 
             try
             {
-                Directory.CreateDirectory(targetFolder);
+                using ZipInstallStaging? zip = targetFileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                    ? new ZipInstallStaging(targetFolder, targetFileName)
+                    : null;
                 using var dlCts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
                 using var linkedDl = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, dlCts.Token);
 
                 DownloadResult dl = await _downloader.DownloadFileAsync(
                     cand.DownloadUrl,
-                    destPath,
+                    zip?.DownloadPath ?? destPath,
                     fileProgress,
                     linkedDl.Token).ConfigureAwait(false);
 
@@ -272,15 +273,10 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
                     }
                 }
 
-                if (options.AutoExtractPortableZips &&
-                    dl.SavedFilePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                if (options.AutoExtractPortableZips && zip is not null)
                 {
-                    ZipExtractResult ex = await Task.Run(
-                        () => _downloader.ExtractZipSafely(
-                            dl.SavedFilePath,
-                            targetFolder,
-                            deleteArchiveAfterExtract: false),
-                        cancellationToken).ConfigureAwait(false);
+                    ZipExtractResult ex = await Task.Run(() => zip.Extract(_downloader), cancellationToken)
+                        .ConfigureAwait(false);
                     if (ex.Success)
                     {
                         extractedCount = ex.ExtractedFileCount;
@@ -304,13 +300,7 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
                                     requirePublisherMatch: !string.IsNullOrWhiteSpace(source.Publisher));
                                 if (exeAssessment.IsHardBlocked)
                                 {
-                                    // Delete extracted executable + untrusted archive
-                                    foreach (string badExe in ex.DiscoveredExecutables)
-                                    {
-                                        TryDeleteFile(badExe);
-                                    }
-                                    TryDeleteFile(dl.SavedFilePath);
-                                    string secErr = $"{cand.Host}: внутри ZIP обнаружен небезопасный файл «{Path.GetFileName(matchedExe)}» — {exeAssessment.UserReason} (удалён)";
+                                    string secErr = $"{cand.Host}: внутри ZIP обнаружен небезопасный файл «{Path.GetFileName(matchedExe)}» — {exeAssessment.UserReason} (распаковка не применена)";
                                     securityReasons.Add(secErr);
                                     lastSecurityVerification = exeVerify;
                                     _logger.Error("BatchDownload", $"«{app.Name}»: {secErr}");
@@ -323,12 +313,22 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
                     }
                     else
                     {
-                        TryDeleteFile(dl.SavedFilePath);
                         string zipErr = $"{cand.Host}: повреждённый или небезопасный ZIP-архив ({ex.ErrorMessage}).";
                         failureReasons.Add(zipErr);
                         _logger.Warn("BatchDownload", $"«{app.Name}»: {zipErr}");
                         continue;
                     }
+                }
+
+                string savedPath = dl.SavedFilePath;
+                if (zip is not null)
+                {
+                    await Task.Run(() => zip.Commit(options.OverwriteExisting, cancellationToken), cancellationToken).ConfigureAwait(false);
+                    savedPath = zip.CommittedArchivePath;
+                    resolvedExe = string.Equals(resolvedExe, dl.SavedFilePath, StringComparison.Ordinal)
+                        ? savedPath : zip.CommittedExecutablePath(resolvedExe);
+                    if (finalVerification is not null)
+                        finalVerification = finalVerification with { FilePath = resolvedExe };
                 }
 
                 string? actualSha = finalVerification?.ActualSha256;
@@ -344,14 +344,14 @@ public sealed class MissingAppsDownloadService : IMissingAppsDownloadService
                         ? $"{cand.OriginLabel} ({sizeStr})"
                         : $"{cand.OriginLabel} ({sizeStr}) • {verifyNote}{unsignedHint}";
 
-                _logger.Info("BatchDownload", $"«{app.Name}» загружено: {dl.SavedFilePath} ({okMsg})");
+                _logger.Info("BatchDownload", $"«{app.Name}» загружено: {savedPath} ({okMsg})");
                 return new BatchDownloadItemResult(
                     app.Id,
                     app.Name,
                     BatchDownloadItemStatus.Downloaded,
                     okMsg,
                     cand.OriginLabel,
-                    dl.SavedFilePath,
+                    savedPath,
                     resolvedExe,
                     actualSha,
                     officialSite,
